@@ -4663,6 +4663,12 @@ body.role-company #company-card{
   color:var(--text, #111);
 }
 .leaderboard-periods { display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
+.leaderboard-actions { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+.leaderboard-actions label { display:flex; align-items:center; gap:6px; }
+.leaderboard-actions label.hidden { display:none; }
+.leaderboard-actions button:disabled { opacity:.55; cursor:default; }
+.leaderboard-actions input,
+.leaderboard-actions button,
 .leaderboard-periods button {
   border:1px solid #64748b;
   border-radius:6px;

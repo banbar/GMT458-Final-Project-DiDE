@@ -5151,11 +5151,26 @@ app.get('/api/leaderboard', tryAuth, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'invalid_period' });
     }
 
+    const date = req.query.date;
+    if (date !== undefined) {
+      if (period === 'all' || typeof date !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+      const parsed = new Date(date + 'T00:00:00Z');
+      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+    }
+
     if (period !== 'all') {
       const { rows } = await pool.query(`
-        WITH bounds AS (
-          SELECT date_trunc($1::text, now() AT TIME ZONE 'Europe/Istanbul')
-                 AT TIME ZONE 'Europe/Istanbul' AS starts_at
+        WITH period_start AS (
+          SELECT date_trunc($1::text, COALESCE($4::date::timestamp, now() AT TIME ZONE 'Europe/Istanbul')) AS local_start
+        ),
+        bounds AS (
+          SELECT local_start AT TIME ZONE 'Europe/Istanbul' AS starts_at,
+                 (local_start + ('1 ' || $1::text)::interval) AT TIME ZONE 'Europe/Istanbul' AS ends_at
+          FROM period_start
         ),
         period_agrees AS (
           SELECT a.agreed_user_id, ev.created_by_id,
@@ -5164,13 +5179,13 @@ app.get('/api/leaderboard', tryAuth, async (req, res) => {
           JOIN public.event ev ON ev.event_id = a.event_id
           CROSS JOIN bounds b
           WHERE a.agree_removed_date IS NULL
-            AND a.agree_date BETWEEN b.starts_at AND now()
-            AND ev.created_at BETWEEN b.starts_at AND now()
+            AND a.agree_date >= b.starts_at AND a.agree_date < b.ends_at AND a.agree_date <= now()
+            AND ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
         ),
         awards AS (
           SELECT ev.created_by_id AS user_id, 1 AS points
           FROM public.event ev, bounds b
-          WHERE ev.created_at >= b.starts_at AND ev.created_at <= now()
+          WHERE ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
             AND ${EVENT_KEEPS_POINTS_SQL}
           UNION ALL
           SELECT created_by_id, 2 FROM period_agrees WHERE keeps_points
@@ -5189,7 +5204,7 @@ app.get('/api/leaderboard', tryAuth, async (req, res) => {
         SELECT id, username, points, rank FROM ranked
         WHERE rank <= $2 OR id = $3
         ORDER BY rank
-      `, [period, limit, req.user?.role === 'user' ? req.user.id : null]);
+      `, [period, limit, req.user?.role === 'user' ? req.user.id : null, date ?? null]);
       const entries = [];
       let me = null;
       for (const { id, ...entry } of rows) {

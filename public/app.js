@@ -16924,6 +16924,53 @@ function _lbRowHtml(e, isMe){
 }
 
 let leaderboardRequest = 0;
+const leaderboardSelections = {};
+
+const LEADERBOARD_PICKERS = {
+  day: { type: 'date', label: 'lbToday', pattern: '[0-9]{4}-[0-9]{2}-[0-9]{2}', example: '2026-12-04' },
+  week: { type: 'week', label: 'lbWeek', pattern: '[0-9]{4}-W[0-9]{2}', example: '2026-W49' },
+  month: { type: 'month', label: 'lbMonth', pattern: '[0-9]{4}-[0-9]{2}', example: '2026-12' }
+};
+
+function leaderboardWeekValue(date) {
+  const thursday = new Date(date + 'T00:00:00Z');
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const year = thursday.getUTCFullYear();
+  const week = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+function leaderboardPeriodDate(period, value) {
+  if (period === 'week') {
+    const match = /^([1-9]\d{3})-W(\d{2})$/.exec(value);
+    if (!match) return '';
+    const monday = new Date(Date.UTC(Number(match[1]), 0, 4));
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) + (Number(match[2]) - 1) * 7);
+    const date = monday.toISOString().slice(0, 10);
+    return leaderboardWeekValue(date) === value ? date : '';
+  }
+  const date = period === 'month' ? value + '-01' : value;
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) return '';
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : '';
+}
+
+function downloadLeaderboardCsv(entries, period, date) {
+  const csvCell = value => {
+    const raw = String(value);
+    const safe = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  const rows = [[t('lbRank'), t('lbUsername'), t('lbPoints')]];
+  for (const { rank, username, points } of entries) rows.push([rank, username, points]);
+  const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = period === 'all' ? 'dide-leaderboard-all.csv' : `dide-leaderboard-${period}-${date}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 async function openLeaderboard(period = 'all'){
   const ov = qs('#leaderboard-overlay');
@@ -16932,6 +16979,31 @@ async function openLeaderboard(period = 'all'){
   ov.querySelectorAll('[data-lb-period]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.lbPeriod === period));
   });
+  const dateInput = qs('#leaderboard-date');
+  const dateField = qs('#leaderboard-date-field');
+  const csvButton = qs('#leaderboard-csv');
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date());
+  const picker = LEADERBOARD_PICKERS[period];
+  dateField.classList.toggle('hidden', !picker);
+  const params = new URLSearchParams({ limit: LEADERBOARD_LIMIT, period });
+  let selection = '';
+  if (picker) {
+    const latest = period === 'week' ? leaderboardWeekValue(today) : period === 'month' ? today.slice(0, 7) : today;
+    selection = leaderboardSelections[period] || latest;
+    dateInput.type = picker.type;
+    dateInput.max = latest;
+    dateInput.pattern = picker.pattern;
+    dateInput.placeholder = picker.example;
+    dateInput.title = picker.example;
+    dateInput.setCustomValidity('');
+    dateInput.value = selection;
+    const label = qs('#leaderboard-date-label');
+    label.dataset.i18n = picker.label;
+    label.textContent = t(picker.label);
+    params.set('date', leaderboardPeriodDate(period, selection));
+  }
+  csvButton.disabled = true;
+  csvButton.onclick = null;
   const list = qs('#leaderboard-list');
   const meEl = qs('#leaderboard-me');
   if (list) list.innerHTML = `<div class="lb-empty">${escapeHtml(t('lbLoading'))}</div>`;
@@ -16941,17 +17013,19 @@ async function openLeaderboard(period = 'all'){
 
   let data = null;
   try {
-    const r = await fetch(`/api/leaderboard?limit=${LEADERBOARD_LIMIT}&period=${period}`);
+    const r = await fetch(`/api/leaderboard?${params}`);
     if (r.ok) data = await r.json();
   } catch (e) { console.warn('leaderboard', e); }
 
   if (request !== leaderboardRequest) return;
   const entries = (data && Array.isArray(data.entries)) ? data.entries : [];
+  csvButton.disabled = entries.length === 0;
+  if (entries.length) csvButton.onclick = () => downloadLeaderboardCsv(entries, period, selection);
   const myName = (data && data.me && data.me.username) ? data.me.username : null;
   if (list) {
     list.innerHTML = entries.length
       ? entries.map(e => _lbRowHtml(e, myName && e.username === myName)).join('')
-      : `<div class="lb-empty">${escapeHtml(t('noLeaderboardData'))}</div>`;
+      : `<div class="lb-empty">${escapeHtml(t(data ? 'noLeaderboardData' : 'lbLoadError'))}</div>`;
   }
   if (meEl) {
     if (data && data.me) {
@@ -16974,6 +17048,23 @@ function closeLeaderboard(){
 }
 
 (function wireLeaderboard(){
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'leaderboard-date') return;
+    const selected = qs('#leaderboard-periods [aria-pressed="true"]');
+    const period = selected?.dataset.lbPeriod;
+    if (!period || period === 'all') return;
+    const input = e.target;
+    input.setCustomValidity('');
+    const value = input.value;
+    const valid = value && value <= input.max && leaderboardPeriodDate(period, value);
+    if (!valid) {
+      input.setCustomValidity(t('lbInvalidDate'));
+      input.reportValidity();
+      return;
+    }
+    leaderboardSelections[period] = value;
+    openLeaderboard(period);
+  });
   document.addEventListener('click', (e) => {
     const tg = e.target;
     if (!tg || !tg.closest) return;
