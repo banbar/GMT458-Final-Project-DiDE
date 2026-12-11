@@ -643,6 +643,10 @@ Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştı
 
 DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Gün**, **Hafta** ve **Ay** seçeneklerini ekler. Her sekme kendi seçim alanını gösterir. Gün sekmesinde takvim günü, Hafta sekmesinde yıl ve ISO hafta numarası, Ay sekmesinde yıl ve ay seçilir. Gün, Hafta ve Ay sekmelerinde ilk seçim içinde bulunulan dönemdir. **CSV indir**, görüntülenen ilk 10 sırayı sıra, kullanıcı adı ve puan sütunlarıyla kaydeder. **Genel** seçeneği toplam puanı göstermeye devam eder.
 
+![Gün sekmesinde tarih seçici ve boş liderlik tablosu](images/ss/liderlik-tablosu-gun.png)
+
+Seçilen günde puan kaydı olmadığı için CSV indirme düğmesi pasif.
+
 ### Tasarım gerekçesi
 
 Hamari ve arkadaşlarının (2014) derlemesi, oyunlaştırma sonuçlarının uygulama bağlamına ve kullanıcılarına göre değişebildiğini bildirir. Mekler ve arkadaşlarının (2017) deneyinde puan, seviye ve liderlik tablosu katılımcıların ürettiği iş miktarını artırmış, içsel motivasyon üzerinde anlamlı etki saptanmamıştır. DiDe'de kısa dönem seçeneklerinin amacı, kullanıcıya yakın zamandaki katkıları hakkında geri bildirim vermektir. Kullanıcı katılımına etkisi ayrıca ölçülebilir. Bu sürümün kapsamı sıralama ve puan hesabıdır.
