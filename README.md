@@ -188,6 +188,20 @@ Display_Attribute=                                 # Column(s) shown in the aggr
 # ── QFIELD SYNC ──
 QFIELD_SYNC_ROOT=                                  # Absolute path to the QField sync folder; leave empty to disable
                                                    # Example: QFIELD_SYNC_ROOT=/var/www/dide/qfield-sync
+
+                                                   
+# Restrict GNSS? False: Data input by clicking on the map is okay.
+restrictGNSS=False
+
+OPEN_DATA=False
+LICENSE_CITIZEN=citizen_license.txt
+LICENSE_EXPERT=expert_license.txt
+LICENSE_SUPERVISOR=expert_license.txt
+
+EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936fd341e
+
+# ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
+EVENT_TYPE_VALIDITY_UNITS=seconds
 ```
 
 > **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.
