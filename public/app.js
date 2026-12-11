@@ -16923,9 +16923,15 @@ function _lbRowHtml(e, isMe){
     </div>`;
 }
 
-async function openLeaderboard(){
+let leaderboardRequest = 0;
+
+async function openLeaderboard(period = 'all'){
   const ov = qs('#leaderboard-overlay');
   if (!ov) return;
+  const request = ++leaderboardRequest;
+  ov.querySelectorAll('[data-lb-period]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.lbPeriod === period));
+  });
   const list = qs('#leaderboard-list');
   const meEl = qs('#leaderboard-me');
   if (list) list.innerHTML = `<div class="lb-empty">${escapeHtml(t('lbLoading'))}</div>`;
@@ -16935,10 +16941,11 @@ async function openLeaderboard(){
 
   let data = null;
   try {
-    const r = await fetch(`/api/leaderboard?limit=${LEADERBOARD_LIMIT}`);
+    const r = await fetch(`/api/leaderboard?limit=${LEADERBOARD_LIMIT}&period=${period}`);
     if (r.ok) data = await r.json();
   } catch (e) { console.warn('leaderboard', e); }
 
+  if (request !== leaderboardRequest) return;
   const entries = (data && Array.isArray(data.entries)) ? data.entries : [];
   const myName = (data && data.me && data.me.username) ? data.me.username : null;
   if (list) {
@@ -16959,6 +16966,7 @@ async function openLeaderboard(){
 }
 
 function closeLeaderboard(){
+  leaderboardRequest++;
   const ov = qs('#leaderboard-overlay');
   if (!ov) return;
   ov.classList.add('hidden');
@@ -16970,6 +16978,8 @@ function closeLeaderboard(){
     const tg = e.target;
     if (!tg || !tg.closest) return;
     if (tg.closest('#btn-leaderboard') || tg.closest('#profile-trophy-btn')) { openLeaderboard(); return; }
+    const periodButton = tg.closest('[data-lb-period]');
+    if (periodButton) { openLeaderboard(periodButton.dataset.lbPeriod); return; }
     if (tg.closest('#leaderboard-close')) { closeLeaderboard(); return; }
   });
   document.addEventListener('keydown', (e) => {

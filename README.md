@@ -638,3 +638,28 @@ Bu komutlar `dide-web:local` imajını oluşturur ve DiDe ile PostGIS'i başlat�
 ![Docker web ve veritabanı servislerinin durumu](images/ss/docker-servisleri.png)
 
 Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştır.
+
+## Katkı: Dönemsel liderlik tablosu
+
+DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Bugün**, **Bu hafta** ve **Bu ay** seçeneklerini ekler. **Genel** seçeneği toplam puanı göstermeye devam eder.
+
+### Tasarım gerekçesi
+
+Hamari ve arkadaşlarının (2014) derlemesi, oyunlaştırma sonuçlarının uygulama bağlamına ve kullanıcılarına göre değişebildiğini bildirir. Mekler ve arkadaşlarının (2017) deneyinde puan, seviye ve liderlik tablosu katılımcıların ürettiği iş miktarını artırmış, içsel motivasyon üzerinde anlamlı etki saptanmamıştır. DiDe'de kısa dönem seçeneklerinin amacı, kullanıcıya yakın zamandaki katkıları hakkında geri bildirim vermektir. Kullanıcı katılımına etkisi ayrıca ölçülebilir. Bu sürümün kapsamı sıralama ve puan hesabıdır.
+
+### Puan hesabı
+
+Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir. Hafta pazartesi başlar. Bir oy, bildirimin oluşturulma tarihi ve oyun verilme tarihi seçilen dönemin içindeyse o dönemin puan hesabına girer. Mevcut kurallara göre puana sayılan bir bildirim sahibine 1 puan, sayılan bir oy bildirim sahibine 2 ve oy verene 1 puan kazandırır.
+
+Örneğin pazartesi oluşturulan ve salı günü oy alan bir bildirim, salı gününün **Bugün** tablosunda iki kullanıcıya da oy puanı getirmez. Pazartesi ve salı aynı hafta içindeyse **Bu hafta** tablosu bu oyu hesaba katar. **Bu ay** tablosunda aynı kural takvim ayına uygulanır.
+
+### Yerel doğrulama
+
+1. DiDe'yi Docker ile başlatıp kupa simgesinden dört dönemi aç.
+2. İstersen sunucu yanıtlarını `GET /api/leaderboard?period=day` adresi üzerinden kontrol et. Diğer dönem değerleri `week`, `month` ve `all`.
+3. Yerel doğrulamada dört dönem isteği başarılı yanıt verdi. PostgreSQL'de geçici test kayıtlarıyla aynı gün, farklı gün, farklı hafta ve farklı ay senaryolarında puanların beklenen dönemlere girdiği kontrol edildi. Test kayıtları işlem sonunda geri alındı.
+
+### Kaynaklar
+
+1. Hamari, J., Koivisto, J., & Sarsa, H. (2014). Does Gamification Work? A Literature Review of Empirical Studies on Gamification. 47th Hawaii International Conference on System Sciences, 3025–3034. [DOI kaydı](https://doi.org/10.1109/HICSS.2014.377)
+2. Mekler, E. D., Brühlmann, F., Tuch, A. N., & Opwis, K. (2017). Towards understanding the effects of individual gamification elements on intrinsic motivation and performance. Computers in Human Behavior, 71, 525–534. [DOI kaydı](https://doi.org/10.1016/j.chb.2015.08.048)

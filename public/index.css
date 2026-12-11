@@ -4662,6 +4662,18 @@ body.role-company #company-card{
   font-weight:800;
   color:var(--text, #111);
 }
+.leaderboard-periods { display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
+.leaderboard-periods button {
+  border:1px solid #64748b;
+  border-radius:6px;
+  background:#fff;
+  color:#1e293b;
+  padding:4px 8px;
+  font:inherit;
+  font-size:.85rem;
+  cursor:pointer;
+}
+.leaderboard-periods button[aria-pressed="true"] { background:#1d4ed8; color:#fff; }
 .leaderboard-list{ display:flex; flex-direction:column; gap:clamp(4px, .8vh, 8px); }
 .lb-row{
   display:flex;
