@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -611,6 +610,31 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
+## Docker ile çalıştırma
+
+Docker Desktop'ı aç ve terminali proje klasöründe başlat. Aşağıdaki PowerShell bloğu ilk kurulumda yerel `.env` dosyasını oluşturur. Daha önce `.env` oluşturduysan listelenen ayarların dosyada bulunduğunu kontrol et. `.env` dosyasını GitHub'a yükleme.
+
+```powershell
+if (-not (Test-Path .env)) {
+  @(
+    'CASE_STUDY=Hacettepe'
+    "DIDE_DB_PASSWORD=$([guid]::NewGuid().ToString('N'))"
+    "DIDE_JWT_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
+    "EMAIL_ENCRYPTION_KEY=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
+  ) | Set-Content -Encoding ascii .env
+}
+
+docker compose -f compose.dide.yml up -d --build --wait
+docker compose -f compose.dide.yml ps
+```
+
+Bu komutlar `dide-web:local` imajını oluşturur ve DiDe ile PostGIS'i başlatır. İlk açılışta veritabanı tabloları otomatik oluşturulur. Servis listesinde `web` ve `db` için `healthy` görünür.
+
+[DiDe ana sayfasını](http://localhost:3000) aç. [Sağlık kontrolü](http://localhost:3000/health) `OK` döndürüyorsa DiDe veritabanına bağlanabiliyor.
+
+![Yerelde çalışan DiDe ana sayfası](images/ss/dide-ana-sayfa.png)
+
+![Docker web ve veritabanı servislerinin durumu](images/ss/docker-servisleri.png)
+
+Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştır.

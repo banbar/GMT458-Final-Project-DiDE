@@ -1,0 +1,59 @@
+services:
+  web:
+    image: dide-web:local
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      PGHOST: db
+      PGUSER: dide
+      PGPASSWORD: ${DIDE_DB_PASSWORD:?Set DIDE_DB_PASSWORD in .env}
+      PGDATABASE: dide_db
+      JWT_SECRET: ${DIDE_JWT_SECRET:?Set DIDE_JWT_SECRET in .env}
+      EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:?Set EMAIL_ENCRYPTION_KEY in .env}
+      restrictGNSS: "false"
+      EVENT_TYPE_VALIDITY_UNITS: "days;months;seconds"
+      DEFAULT_LANG: TR
+      SITE_TITLE: DiDe
+      SITE_LOGO_URL: /DiDe-Logo.png
+      CASE_STUDY: ${CASE_STUDY:-Hacettepe}
+      MAP_INITIAL_LAT: "39.869"
+      MAP_INITIAL_LNG: "32.734"
+      MAP_INITIAL_ZOOM: "15"
+      OSRM_AUTOSTART: "false"
+      OSRM_CAR_URL: http://osrm-car:5000
+      OSRM_BIKE_URL: http://osrm-bike:5000
+      OSRM_FOOT_URL: http://osrm-foot:5000
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./case_study:/app/case_study:ro
+      - uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: dide
+      POSTGRES_PASSWORD: ${DIDE_DB_PASSWORD:?Set DIDE_DB_PASSWORD in .env}
+      POSTGRES_DB: dide_db
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20-dide.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dide -d dide_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  database:
+  uploads:
