@@ -639,6 +639,17 @@ Bu komutlar `dide-web:local` imajını oluşturur ve DiDe ile PostGIS'i başlat�
 
 Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştır.
 
+### Yayımlanan Docker imajını kullanma
+
+Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:a8cf130` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
+
+```powershell
+docker compose -f compose.dide.yml -f compose.published.yml pull
+docker compose -f compose.dide.yml -f compose.published.yml up -d --no-build --wait
+```
+
+[DiDe ana sayfası](http://localhost:3000) ve [sağlık kontrolü](http://localhost:3000/health) ile kurulumu doğrula. Compose, uygulamanın yanında PostGIS'i başlatır ve ilk açılışta proje şemasını yükler. Durdurmak için aynı iki `-f` seçeneğiyle `down` komutunu çalıştır.
+
 ## Katkı: Dönemsel liderlik tablosu
 
 DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Gün**, **Hafta** ve **Ay** seçeneklerini ekler. Her sekme kendi seçim alanını gösterir. Gün sekmesinde takvim günü, Hafta sekmesinde yıl ve ISO hafta numarası, Ay sekmesinde yıl ve ay seçilir. Gün, Hafta ve Ay sekmelerinde ilk seçim içinde bulunulan dönemdir. **CSV indir**, görüntülenen ilk 10 sırayı sıra, kullanıcı adı ve puan sütunlarıyla kaydeder. **Genel** seçeneği toplam puanı göstermeye devam eder.
