@@ -639,6 +639,12 @@ Bu komutlar `dide-web:local` imajını oluşturur ve DiDe ile PostGIS'i başlat�
 
 Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştır.
 
+### Canlı HTTPS demosu
+
+DiDe web uygulaması Render'da, PostgreSQL ve PostGIS veritabanı Neon'da çalışır. Ana sayfa, veritabanı sağlık kontrolü ve geçmiş tarihli liderlik sorgusu HTTPS üzerinden doğrulandı. [DiDe canlı demo](https://dide-final.onrender.com) · [Sağlık kontrolü](https://dide-final.onrender.com/health)
+
+Render'ın ücretsiz servisi kullanılmadığında uykuya geçebilir. Bu durumda ilk açılış biraz sürebilir.
+
 ### Yayımlanan Docker imajını kullanma
 
 Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:a8cf130` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
