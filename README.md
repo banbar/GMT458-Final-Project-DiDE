@@ -720,3 +720,13 @@ Uygulama veya Docker yapılandırması değişip `2220674056-docker` dalına gö
 [CI/CD iş akışı](.github/workflows/publish-docker.yml) · [GitHub Actions çalıştırmaları](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/workflows/publish-docker.yml) · [Canlı sürüm kimliği](https://dide-final.onrender.com/deployment-version.txt)
 
 İlk otomatik dağıtımda Render canlı servisi `a86d391` sürümüne geçti ve sağlık kontrolü `OK` döndürdü. [Doğrulanan GitHub Actions çalıştırması](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/runs/48793506570)
+
+## Yapay Zekâ Kullanımı
+
+DiDe final projesinde yapay zekâdan kurulum, hata ayıklama ve dokümantasyon konularında destek aldım. Depoyu kendi GitHub hesabıma fork ettim, bilgisayarıma indirdim ve Docker kurulumunu yerelde doğruladım. Liderlik tablosuna gün, hafta ve ay seçenekleri eklemeyi ben önerdim. Dönemsel oy puanı için bildirimin ve oyun aynı döneme ait olması kuralına da ben karar verdim. Kodun uygulanmasında yapay zekâ desteği aldım. Canlı sitede demo hesabıyla konumlu bildirim ekledim, günlük puanın güncellendiğini gördüm ve CSV dosyasını indirdim.
+
+**3. madde (JMeter):** Test planını, örnek veri setini ve yük testi çalıştırmasını yapay zekâ hazırladı. Java ve JMeter’ı kurdum, sonuç dosyasını JMeter’da açtım ve ekran görüntüsünü aldım. Tek kullanıcılı ön testin isteklerin çalıştığını doğruladığını, yük testinin ise eşzamanlı kullanıcılar altında yanıt sürelerini ölçtüğünü öğrendim. Sonuç tablosunda istek sayısını, hata oranını ve yanıt süresini karşılaştırdım.
+
+**6. madde (CI/CD):** GitHub Actions iş akışını yapay zekâ hazırladı. Render’ın dağıtım bağlantısını GitHub’a gizli değer olarak ben ekledim. İş akışının DiDe imajını derlediğini, PostGIS ile test ettiğini, başarılı imajı kayıt deposuna yayımladığını ve ardından Render’a dağıttığını öğrendim. Canlı sürüm kimliği ve sağlık kontrolü, beklenen sürümün yayına geçtiğini doğruladı.
+
+**Karşılaştığım hatalar:** Java kurulunca açık PowerShell penceresi `java` komutunu tanımadı. Pencereyi yeniden açıp sürümü kontrol ettim. Neon’da ilk demo hesabı sorgusu DiDe’nin parola denetimine takıldı. Yapay zekâ sorguyu parola denetimine uygun biçimde düzeltti. Düzeltilen sorguyu çalıştırıp canlı sitede giriş yapabildim.
