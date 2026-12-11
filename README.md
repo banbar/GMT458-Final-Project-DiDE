@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -625,6 +624,123 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
+## Docker ile çalıştırma
+
+Docker Desktop'ı aç ve terminali proje klasöründe başlat. Aşağıdaki PowerShell bloğu ilk kurulumda yerel `.env` dosyasını oluşturur. Daha önce `.env` oluşturduysan listelenen ayarların dosyada bulunduğunu kontrol et. `.env` dosyasını GitHub'a yükleme.
+
+```powershell
+if (-not (Test-Path .env)) {
+  @(
+    'CASE_STUDY=Hacettepe'
+    "DIDE_DB_PASSWORD=$([guid]::NewGuid().ToString('N'))"
+    "DIDE_JWT_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
+    "EMAIL_ENCRYPTION_KEY=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
+  ) | Set-Content -Encoding ascii .env
+}
+
+docker compose -f compose.dide.yml up -d --build --wait
+docker compose -f compose.dide.yml ps
+```
+
+Bu komutlar `dide-web:local` imajını oluşturur ve DiDe ile PostGIS'i başlatır. İlk açılışta veritabanı tabloları otomatik oluşturulur. Servis listesinde `web` ve `db` için `healthy` görünür.
+
+[DiDe ana sayfasını](http://localhost:3000) aç. [Sağlık kontrolü](http://localhost:3000/health) `OK` döndürüyorsa DiDe veritabanına bağlanabiliyor.
+
+![Yerelde çalışan DiDe ana sayfası](images/ss/dide-ana-sayfa.png)
+
+![Docker web ve veritabanı servislerinin durumu](images/ss/docker-servisleri.png)
+
+Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştır.
+
+### Canlı HTTPS demosu
+
+DiDe web uygulaması Render'da, PostgreSQL ve PostGIS veritabanı Neon'da çalışır. Ana sayfa, veritabanı sağlık kontrolü ve geçmiş tarihli liderlik sorgusu HTTPS üzerinden doğrulandı. [DiDe canlı demo](https://dide-final.onrender.com) · [Sağlık kontrolü](https://dide-final.onrender.com/health)
+
+Render'ın ücretsiz servisi kullanılmadığında uykuya geçebilir. Bu durumda ilk açılış biraz sürebilir.
+
+#### Konumlu bildirim ve CSV testi
+
+Canlı HTTPS sitesinde demo hesabıyla giriş yapıldı ve haritadan bir konum seçilerek **Demo Bildirimi** eklendi. Günlük liderlik tablosunda bildirimin 1 puan olarak göründüğü ve aynı kaydın CSV olarak indirilebildiği doğrulandı. Bildirim eklemeyi denemek için demo hesabının giriş bilgilerini proje sahibinden isteyebilirsin.
+
+![Canlı DiDe demosunda günlük liderlik tablosu ve CSV indirme seçeneği](images/ss/canli-demo-liderlik.png)
+
+### Yayımlanan Docker imajını kullanma
+
+Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:a8cf130` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
+
+```powershell
+docker compose -f compose.dide.yml -f compose.published.yml pull
+docker compose -f compose.dide.yml -f compose.published.yml up -d --no-build --wait
+```
+
+[DiDe ana sayfası](http://localhost:3000) ve [sağlık kontrolü](http://localhost:3000/health) ile kurulumu doğrula. Compose, uygulamanın yanında PostGIS'i başlatır ve ilk açılışta proje şemasını yükler. Durdurmak için aynı iki `-f` seçeneğiyle `down` komutunu çalıştır.
+
+## Katkı: Dönemsel liderlik tablosu
+
+DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Gün**, **Hafta** ve **Ay** seçeneklerini ekler. Her sekme kendi seçim alanını gösterir. Gün sekmesinde takvim günü, Hafta sekmesinde yıl ve ISO hafta numarası, Ay sekmesinde yıl ve ay seçilir. Gün, Hafta ve Ay sekmelerinde ilk seçim içinde bulunulan dönemdir. **CSV indir**, görüntülenen ilk 10 sırayı sıra, kullanıcı adı ve puan sütunlarıyla kaydeder. **Genel** seçeneği toplam puanı göstermeye devam eder.
+
+![Gün sekmesinde tarih seçici ve boş liderlik tablosu](images/ss/liderlik-tablosu-gun.png)
+
+Seçilen günde puan kaydı olmadığı için CSV indirme düğmesi pasif.
+
+### Tasarım gerekçesi
+
+Hamari ve arkadaşlarının (2014) derlemesi, oyunlaştırma sonuçlarının uygulama bağlamına ve kullanıcılarına göre değişebildiğini bildirir. Mekler ve arkadaşlarının (2017) deneyinde puan, seviye ve liderlik tablosu katılımcıların ürettiği iş miktarını artırmış, içsel motivasyon üzerinde anlamlı etki saptanmamıştır. DiDe'de kısa dönem seçeneklerinin amacı, kullanıcıya yakın zamandaki katkıları hakkında geri bildirim vermektir. Kullanıcı katılımına etkisi ayrıca ölçülebilir. Bu sürümün kapsamı sıralama ve puan hesabıdır.
+
+### Puan hesabı
+
+Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir. Hafta pazartesi başlar. Bir oy, bildirimin oluşturulma tarihi ve oyun verilme tarihi seçilen dönemin içindeyse o dönemin puan hesabına girer. Mevcut kurallara göre puana sayılan bir bildirim sahibine 1 puan, sayılan bir oy bildirim sahibine 2 ve oy verene 1 puan kazandırır.
+
+Örneğin pazartesi oluşturulan ve salı günü oy alan bir bildirim, salı gününün **Gün** tablosunda iki kullanıcıya da oy puanı getirmez. Pazartesi ve salı aynı hafta içindeyse **Hafta** tablosu bu oyu hesaba katar. **Ay** tablosunda aynı kural takvim ayına uygulanır.
+
+### Yerel doğrulama
+
+1. DiDe'yi Docker ile başlatıp kupa simgesinden dört dönemi aç.
+2. İstersen sunucu yanıtlarını `GET /api/leaderboard?period=day` adresi üzerinden kontrol et. Diğer dönem değerleri `week`, `month` ve `all`. Geçmiş bir dönem için `day`, `week` veya `month` isteğine `date=2026-12-01` gibi bir tarih ekle.
+3. Yerel doğrulamada dört dönem isteği başarılı yanıt verdi. PostgreSQL'de geçici test kayıtlarıyla aynı gün, farklı gün, farklı hafta ve farklı ay senaryolarında puanların beklenen dönemlere girdiği kontrol edildi. Test kayıtları işlem sonunda geri alındı.
+
+### Kaynaklar
+
+1. Hamari, J., Koivisto, J., & Sarsa, H. (2014). Does Gamification Work? A Literature Review of Empirical Studies on Gamification. 47th Hawaii International Conference on System Sciences, 3025–3034. [DOI kaydı](https://doi.org/10.1109/HICSS.2014.377) · [Scopus kaydı](https://www.scopus.com/pages/publications/84902291971)
+2. Mekler, E. D., Brühlmann, F., Tuch, A. N., & Opwis, K. (2017). Towards understanding the effects of individual gamification elements on intrinsic motivation and performance. Computers in Human Behavior, 71, 525–534. [DOI kaydı](https://doi.org/10.1016/j.chb.2015.08.048) · [Scopus kaydı](https://www.scopus.com/pages/publications/84940859888)
+
+## JMeter performans testi
+
+Apache JMeter 5.6.3 ile yerel Docker test kurulumunda liderlik tablosunun dört sorgusu ölçüldü. Ayrı PostGIS veritabanına 100 örnek kullanıcı, 2.000 bildirim ve 4.000 oy eklendi. Ölçüm öncesindeki 40 ısınma isteği ayrı tutuldu. 10 sanal kullanıcı aynı anda başlatıldı. Her kullanıcı 25 turda Genel, Gün, Hafta ve Ay sorgularını birer kez çalıştırdı. Test, dönemlerin güncel görünümünü ölçtü.
+
+| Sorgu | İstek | Ortalama (ms) | P95 (ms) | En yüksek (ms) | Hata oranı |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Genel | 250 | 9,16 | 19 | 48 | %0 |
+| Gün | 250 | 10,64 | 18 | 22 | %0 |
+| Hafta | 250 | 11,42 | 18 | 24 | %0 |
+| Ay | 250 | 12,28 | 21 | 26 | %0 |
+
+Toplam 1.000 isteğin tamamı HTTP 200 döndürdü. P95, isteklerin yaklaşık %95'inin tamamlandığı süreyi gösterir. Sonuçlar yerel Docker ortamındaki kısa süreli testi ve örnek veri kümesini kapsar.
+
+[JMeter test planı](performance/DiDe-Liderlik-Yuk-Testi.jmx) · [Ham test sonuçları](performance/DiDe-JMeter-10-Kullanici.jtl)
+
+![JMeter Summary Report, 1000 istek ve %0 hata](images/ss/jmeter-yuk-testi.png)
+
+## GitHub Actions ile CI/CD
+
+Uygulama veya Docker yapılandırması değişip `2220674056-docker` dalına gönderildiğinde GitHub Actions iş akışı çalışır.
+
+1. DiDe imajı derlenir. Geçici PostGIS veritabanıyla başlatılan uygulamanın `/health` yanıtı kontrol edilir.
+2. Sağlık kontrolü geçerse imaj, kısa commit kimliği ve `latest` etiketleriyle GitHub Container Registry'ye yayımlanır.
+3. İş akışı, GitHub Actions secret olarak saklanan Render Deploy Hook üzerinden **o çalıştırmada yayımlanan imaj etiketini** dağıtır.
+4. Canlı HTTPS sitesinin aynı commit kimliğini bildirmesi ve `/health` adresinin `OK` döndürmesi beklenir.
+
+[CI/CD iş akışı](.github/workflows/publish-docker.yml) · [GitHub Actions çalıştırmaları](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/workflows/publish-docker.yml) · [Canlı sürüm kimliği](https://dide-final.onrender.com/deployment-version.txt)
+
+İlk otomatik dağıtımda Render canlı servisi `a86d391` sürümüne geçti ve sağlık kontrolü `OK` döndürdü. [Doğrulanan GitHub Actions çalıştırması](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/runs/48793506570)
+
+## Yapay Zekâ Kullanımı
+
+DiDe final projesinde yapay zekâdan kurulum, hata ayıklama ve dokümantasyon konularında destek aldım. Depoyu kendi GitHub hesabıma fork ettim, bilgisayarıma indirdim ve Docker kurulumunu yerelde doğruladım. Liderlik tablosuna gün, hafta ve ay seçenekleri eklemeyi ben önerdim. Dönemsel oy puanı için bildirimin ve oyun aynı döneme ait olması kuralına da ben karar verdim. Kodun uygulanmasında yapay zekâ desteği aldım. Canlı sitede demo hesabıyla konumlu bildirim ekledim, günlük puanın güncellendiğini gördüm ve CSV dosyasını indirdim.
+
+**3. madde (JMeter):** Test planını, örnek veri setini ve yük testi çalıştırmasını yapay zekâ hazırladı. Java ve JMeter’ı kurdum, sonuç dosyasını JMeter’da açtım ve ekran görüntüsünü aldım. Tek kullanıcılı ön testin isteklerin çalıştığını doğruladığını, yük testinin ise eşzamanlı kullanıcılar altında yanıt sürelerini ölçtüğünü öğrendim. Sonuç tablosunda istek sayısını, hata oranını ve yanıt süresini karşılaştırdım.
+
+**6. madde (CI/CD):** GitHub Actions iş akışını yapay zekâ hazırladı. Render’ın dağıtım bağlantısını GitHub’a gizli değer olarak ben ekledim. İş akışının DiDe imajını derlediğini, PostGIS ile test ettiğini, başarılı imajı kayıt deposuna yayımladığını ve ardından Render’a dağıttığını öğrendim. Canlı sürüm kimliği ve sağlık kontrolü, beklenen sürümün yayına geçtiğini doğruladı.
+
+**Karşılaştığım hatalar:** Java kurulunca açık PowerShell penceresi `java` komutunu tanımadı. Pencereyi yeniden açıp sürümü kontrol ettim. Neon’da ilk demo hesabı sorgusu DiDe’nin parola denetimine takıldı. Yapay zekâ sorguyu parola denetimine uygun biçimde düzeltti. Düzeltilen sorguyu çalıştırıp canlı sitede giriş yapabildim.

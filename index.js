@@ -5146,6 +5146,74 @@ app.get('/api/leaderboard', tryAuth, async (req, res) => {
     if (!Number.isInteger(limit) || limit < 1) limit = 10;
     if (limit > 50) limit = 50;
 
+    const period = req.query.period ?? 'all';
+    if (!['all', 'day', 'week', 'month'].includes(period)) {
+      return res.status(400).json({ ok: false, error: 'invalid_period' });
+    }
+
+    const date = req.query.date;
+    if (date !== undefined) {
+      if (period === 'all' || typeof date !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+      const parsed = new Date(date + 'T00:00:00Z');
+      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+    }
+
+    if (period !== 'all') {
+      const { rows } = await pool.query(`
+        WITH period_start AS (
+          SELECT date_trunc($1::text, COALESCE($4::date::timestamp, now() AT TIME ZONE 'Europe/Istanbul')) AS local_start
+        ),
+        bounds AS (
+          SELECT local_start AT TIME ZONE 'Europe/Istanbul' AS starts_at,
+                 (local_start + ('1 ' || $1::text)::interval) AT TIME ZONE 'Europe/Istanbul' AS ends_at
+          FROM period_start
+        ),
+        period_agrees AS (
+          SELECT a.agreed_user_id, ev.created_by_id,
+                 ${EVENT_KEEPS_POINTS_SQL} AS keeps_points
+          FROM public.agrees a
+          JOIN public.event ev ON ev.event_id = a.event_id
+          CROSS JOIN bounds b
+          WHERE a.agree_removed_date IS NULL
+            AND a.agree_date >= b.starts_at AND a.agree_date < b.ends_at AND a.agree_date <= now()
+            AND ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
+        ),
+        awards AS (
+          SELECT ev.created_by_id AS user_id, 1 AS points
+          FROM public.event ev, bounds b
+          WHERE ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
+            AND ${EVENT_KEEPS_POINTS_SQL}
+          UNION ALL
+          SELECT created_by_id, 2 FROM period_agrees WHERE keeps_points
+          UNION ALL
+          SELECT agreed_user_id, 1 FROM period_agrees
+        ),
+        totals AS (
+          SELECT user_id, SUM(points)::int AS points FROM awards GROUP BY user_id
+        ),
+        ranked AS (
+          SELECT u.id, u.username, t.points,
+                 ROW_NUMBER() OVER (ORDER BY t.points DESC, lower(btrim(u.username)), u.id)::int AS rank
+          FROM totals t JOIN public.users u ON u.id = t.user_id
+          WHERE u.role = 'user' AND COALESCE(u.is_active, true) AND u.username IS NOT NULL
+        )
+        SELECT id, username, points, rank FROM ranked
+        WHERE rank <= $2 OR id = $3
+        ORDER BY rank
+      `, [period, limit, req.user?.role === 'user' ? req.user.id : null, date ?? null]);
+      const entries = [];
+      let me = null;
+      for (const { id, ...entry } of rows) {
+        if (entry.rank <= limit) entries.push(entry);
+        if (String(id) === String(req.user?.id)) me = entry;
+      }
+      return res.json({ ok: true, limit, entries, me });
+    }
+
     const top = await pool.query(
       `SELECT username, COALESCE(posts_point,0)::int AS points
          FROM public.users

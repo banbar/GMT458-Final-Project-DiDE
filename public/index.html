@@ -1174,6 +1174,19 @@
               aria-label="Close" data-i18n-title="close" title="Close">&#10005;</button>
       <div class="leaderboard-content">
         <h3 class="leaderboard-title" data-i18n="leaderboardTitle">Leaderboard</h3>
+        <div id="leaderboard-periods" class="leaderboard-periods" role="group" data-i18n-aria-label="lbPeriodLabel">
+          <button type="button" data-lb-period="day" data-i18n="lbToday">Day</button>
+          <button type="button" data-lb-period="week" data-i18n="lbWeek">Week</button>
+          <button type="button" data-lb-period="month" data-i18n="lbMonth">Month</button>
+          <button type="button" data-lb-period="all" data-i18n="lbAll" aria-pressed="true">Overall</button>
+        </div>
+        <div class="leaderboard-actions">
+          <label id="leaderboard-date-field" class="hidden">
+            <span id="leaderboard-date-label" data-i18n="lbToday">Day</span>
+            <input id="leaderboard-date" type="date" />
+          </label>
+          <button id="leaderboard-csv" type="button" data-i18n="lbDownloadCsv" disabled>Download CSV</button>
+        </div>
         <div id="leaderboard-list" class="leaderboard-list"></div>
         <div id="leaderboard-me" class="leaderboard-me hidden"></div>
       </div>

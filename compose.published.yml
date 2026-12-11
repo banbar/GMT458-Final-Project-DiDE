@@ -1,0 +1,3 @@
+services:
+  web:
+    image: ghcr.io/teddyyoga/dide-web:a8cf130
