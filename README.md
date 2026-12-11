@@ -707,3 +707,16 @@ Toplam 1.000 isteğin tamamı HTTP 200 döndürdü. P95, isteklerin yaklaşık %
 [JMeter test planı](performance/DiDe-Liderlik-Yuk-Testi.jmx) · [Ham test sonuçları](performance/DiDe-JMeter-10-Kullanici.jtl)
 
 ![JMeter Summary Report, 1000 istek ve %0 hata](images/ss/jmeter-yuk-testi.png)
+
+## GitHub Actions ile CI/CD
+
+Uygulama veya Docker yapılandırması değişip `2220674056-docker` dalına gönderildiğinde GitHub Actions iş akışı çalışır.
+
+1. DiDe imajı derlenir. Geçici PostGIS veritabanıyla başlatılan uygulamanın `/health` yanıtı kontrol edilir.
+2. Sağlık kontrolü geçerse imaj, kısa commit kimliği ve `latest` etiketleriyle GitHub Container Registry'ye yayımlanır.
+3. İş akışı, GitHub Actions secret olarak saklanan Render Deploy Hook üzerinden **o çalıştırmada yayımlanan imaj etiketini** dağıtır.
+4. Canlı HTTPS sitesinin aynı commit kimliğini bildirmesi ve `/health` adresinin `OK` döndürmesi beklenir.
+
+[CI/CD iş akışı](.github/workflows/publish-docker.yml) · [GitHub Actions çalıştırmaları](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/workflows/publish-docker.yml) · [Canlı sürüm kimliği](https://dide-final.onrender.com/deployment-version.txt)
+
+İlk otomatik dağıtımda Render canlı servisi `a86d391` sürümüne geçti ve sağlık kontrolü `OK` döndürdü. [Doğrulanan GitHub Actions çalıştırması](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/runs/48793506570)
