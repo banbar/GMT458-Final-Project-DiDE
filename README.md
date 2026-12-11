@@ -688,8 +688,8 @@ Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir.
 
 ### Kaynaklar
 
-1. Hamari, J., Koivisto, J., & Sarsa, H. (2014). Does Gamification Work? A Literature Review of Empirical Studies on Gamification. 47th Hawaii International Conference on System Sciences, 3025–3034. [DOI kaydı](https://doi.org/10.1109/HICSS.2014.377)
-2. Mekler, E. D., Brühlmann, F., Tuch, A. N., & Opwis, K. (2017). Towards understanding the effects of individual gamification elements on intrinsic motivation and performance. Computers in Human Behavior, 71, 525–534. [DOI kaydı](https://doi.org/10.1016/j.chb.2015.08.048)
+1. Hamari, J., Koivisto, J., & Sarsa, H. (2014). Does Gamification Work? A Literature Review of Empirical Studies on Gamification. 47th Hawaii International Conference on System Sciences, 3025–3034. [DOI kaydı](https://doi.org/10.1109/HICSS.2014.377) · [Scopus kaydı](https://www.scopus.com/pages/publications/84902291971)
+2. Mekler, E. D., Brühlmann, F., Tuch, A. N., & Opwis, K. (2017). Towards understanding the effects of individual gamification elements on intrinsic motivation and performance. Computers in Human Behavior, 71, 525–534. [DOI kaydı](https://doi.org/10.1016/j.chb.2015.08.048) · [Scopus kaydı](https://www.scopus.com/pages/publications/84940859888)
 
 ## JMeter performans testi
 
