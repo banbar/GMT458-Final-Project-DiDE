@@ -667,3 +667,20 @@ Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir.
 
 1. Hamari, J., Koivisto, J., & Sarsa, H. (2014). Does Gamification Work? A Literature Review of Empirical Studies on Gamification. 47th Hawaii International Conference on System Sciences, 3025–3034. [DOI kaydı](https://doi.org/10.1109/HICSS.2014.377)
 2. Mekler, E. D., Brühlmann, F., Tuch, A. N., & Opwis, K. (2017). Towards understanding the effects of individual gamification elements on intrinsic motivation and performance. Computers in Human Behavior, 71, 525–534. [DOI kaydı](https://doi.org/10.1016/j.chb.2015.08.048)
+
+## JMeter performans testi
+
+Apache JMeter 5.6.3 ile yerel Docker test kurulumunda liderlik tablosunun dört sorgusu ölçüldü. Ayrı PostGIS veritabanına 100 örnek kullanıcı, 2.000 bildirim ve 4.000 oy eklendi. Ölçüm öncesindeki 40 ısınma isteği ayrı tutuldu. 10 sanal kullanıcı aynı anda başlatıldı. Her kullanıcı 25 turda Genel, Gün, Hafta ve Ay sorgularını birer kez çalıştırdı. Test, dönemlerin güncel görünümünü ölçtü.
+
+| Sorgu | İstek | Ortalama (ms) | P95 (ms) | En yüksek (ms) | Hata oranı |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Genel | 250 | 9,16 | 19 | 48 | %0 |
+| Gün | 250 | 10,64 | 18 | 22 | %0 |
+| Hafta | 250 | 11,42 | 18 | 24 | %0 |
+| Ay | 250 | 12,28 | 21 | 26 | %0 |
+
+Toplam 1.000 isteğin tamamı HTTP 200 döndürdü. P95, isteklerin yaklaşık %95'inin tamamlandığı süreyi gösterir. Sonuçlar yerel Docker ortamındaki kısa süreli testi ve örnek veri kümesini kapsar.
+
+[JMeter test planı](performance/DiDe-Liderlik-Yuk-Testi.jmx) · [Ham test sonuçları](performance/DiDe-JMeter-10-Kullanici.jtl)
+
+![JMeter Summary Report, 1000 istek ve %0 hata](images/ss/jmeter-yuk-testi.png)
