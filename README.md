@@ -645,6 +645,12 @@ DiDe web uygulaması Render'da, PostgreSQL ve PostGIS veritabanı Neon'da çalı
 
 Render'ın ücretsiz servisi kullanılmadığında uykuya geçebilir. Bu durumda ilk açılış biraz sürebilir.
 
+#### Konumlu bildirim ve CSV testi
+
+Canlı HTTPS sitesinde demo hesabıyla giriş yapıldı ve haritadan bir konum seçilerek **Demo Bildirimi** eklendi. Günlük liderlik tablosunda bildirimin 1 puan olarak göründüğü ve aynı kaydın CSV olarak indirilebildiği doğrulandı. Bildirim eklemeyi denemek için demo hesabının giriş bilgilerini proje sahibinden isteyebilirsin.
+
+![Canlı DiDe demosunda günlük liderlik tablosu ve CSV indirme seçeneği](images/ss/canli-demo-liderlik.png)
+
 ### Yayımlanan Docker imajını kullanma
 
 Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:a8cf130` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
