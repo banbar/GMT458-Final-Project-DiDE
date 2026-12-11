@@ -641,7 +641,7 @@ Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştı
 
 ## Katkı: Dönemsel liderlik tablosu
 
-DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Bugün**, **Bu hafta** ve **Bu ay** seçeneklerini ekler. **Genel** seçeneği toplam puanı göstermeye devam eder.
+DiDe'nin genel liderlik tablosu kullanıcıları toplam kazanılan puana göre sıralar. Bu katkı, yakın zamandaki bildirim ve oyları görünür kılmak için kupa ekranına **Gün**, **Hafta** ve **Ay** seçeneklerini ekler. Her sekme kendi seçim alanını gösterir. Gün sekmesinde takvim günü, Hafta sekmesinde yıl ve ISO hafta numarası, Ay sekmesinde yıl ve ay seçilir. Gün, Hafta ve Ay sekmelerinde ilk seçim içinde bulunulan dönemdir. **CSV indir**, görüntülenen ilk 10 sırayı sıra, kullanıcı adı ve puan sütunlarıyla kaydeder. **Genel** seçeneği toplam puanı göstermeye devam eder.
 
 ### Tasarım gerekçesi
 
@@ -651,12 +651,12 @@ Hamari ve arkadaşlarının (2014) derlemesi, oyunlaştırma sonuçlarının uyg
 
 Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir. Hafta pazartesi başlar. Bir oy, bildirimin oluşturulma tarihi ve oyun verilme tarihi seçilen dönemin içindeyse o dönemin puan hesabına girer. Mevcut kurallara göre puana sayılan bir bildirim sahibine 1 puan, sayılan bir oy bildirim sahibine 2 ve oy verene 1 puan kazandırır.
 
-Örneğin pazartesi oluşturulan ve salı günü oy alan bir bildirim, salı gününün **Bugün** tablosunda iki kullanıcıya da oy puanı getirmez. Pazartesi ve salı aynı hafta içindeyse **Bu hafta** tablosu bu oyu hesaba katar. **Bu ay** tablosunda aynı kural takvim ayına uygulanır.
+Örneğin pazartesi oluşturulan ve salı günü oy alan bir bildirim, salı gününün **Gün** tablosunda iki kullanıcıya da oy puanı getirmez. Pazartesi ve salı aynı hafta içindeyse **Hafta** tablosu bu oyu hesaba katar. **Ay** tablosunda aynı kural takvim ayına uygulanır.
 
 ### Yerel doğrulama
 
 1. DiDe'yi Docker ile başlatıp kupa simgesinden dört dönemi aç.
-2. İstersen sunucu yanıtlarını `GET /api/leaderboard?period=day` adresi üzerinden kontrol et. Diğer dönem değerleri `week`, `month` ve `all`.
+2. İstersen sunucu yanıtlarını `GET /api/leaderboard?period=day` adresi üzerinden kontrol et. Diğer dönem değerleri `week`, `month` ve `all`. Geçmiş bir dönem için `day`, `week` veya `month` isteğine `date=2026-12-01` gibi bir tarih ekle.
 3. Yerel doğrulamada dört dönem isteği başarılı yanıt verdi. PostgreSQL'de geçici test kayıtlarıyla aynı gün, farklı gün, farklı hafta ve farklı ay senaryolarında puanların beklenen dönemlere girdiği kontrol edildi. Test kayıtları işlem sonunda geri alındı.
 
 ### Kaynaklar
