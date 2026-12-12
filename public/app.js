@@ -11661,8 +11661,76 @@ function normalizeUploadUrl(u){
   return s.startsWith('/uploads/') ? s : `/uploads/${s.replace(/^uploads\//, '')}`;
 }
 
+/* ==================== VIEWPORT (BBOX) LOADING — GMT458 contribution ====================
+   Instead of downloading every event, the map asks the server only for the events inside
+   the visible area (plus a margin), and asks again when the user pans/zooms outside it.
+   Turned off with VIEWPORT_LOADING=false in .env (then all events are loaded as before). */
+const __viewport = { lastOpts: {}, loadedBounds: null, loadedZoom: null, seq: 0, timer: null, wired: false, clusterLayer: null };
+// More events than this in the view → the server sends grid clusters instead of points
+const VIEWPORT_MAX_POINTS = 2000;
+
+// Draws the server's grid clusters (one labelled circle per cell). Clicking zooms in.
+function renderViewportClusters(cells) {
+  if (!__viewport.clusterLayer) __viewport.clusterLayer = L.layerGroup().addTo(map);
+  __viewport.clusterLayer.clearLayers();
+  (cells || []).forEach(c => {
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
+    const size = c.count >= 1000 ? 52 : c.count >= 100 ? 44 : 36;
+    const label = c.count >= 10000 ? Math.round(c.count / 1000) + 'k'
+                : c.count >= 1000 ? (c.count / 1000).toFixed(1) + 'k' : String(c.count);
+    const icon = L.divIcon({
+      className: 'dide-vp-cluster',
+      html: `<div style="width:${size}px;height:${size}px;line-height:${size}px;border-radius:50%;
+               background:rgba(37,125,224,.85);color:#fff;font:600 12px/inherit system-ui,sans-serif;
+               text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`,
+      iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    });
+    L.marker([c.lat, c.lng], { icon, keyboard: false })
+      .on('click', () => map.setView([c.lat, c.lng], Math.min(map.getZoom() + 2, map.getMaxZoom())))
+      .addTo(__viewport.clusterLayer);
+  });
+}
+function clearViewportClusters() {
+  if (__viewport.clusterLayer) __viewport.clusterLayer.clearLayers();
+}
+
+function viewportLoadingEnabled() {
+  return !!(map && APP_CONFIG && APP_CONFIG.viewportLoading !== false && APP_CONFIG.viewportLoading !== 'false');
+}
+
+// Bounds of the current view, enlarged by half a screen on every side so that small pans
+// do not need a new request. Clamped to valid WGS84 limits.
+function viewportQueryBounds() {
+  const b = map.getBounds().pad(0.5);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return L.latLngBounds(
+    [clamp(b.getSouth(), -90, 90), clamp(b.getWest(), -180, 180)],
+    [clamp(b.getNorth(), -90, 90), clamp(b.getEast(), -180, 180)]
+  );
+}
+
+function wireViewportLoading() {
+  if (__viewport.wired || !map) return;
+  __viewport.wired = true;
+  map.on('moveend', () => {
+    if (!viewportLoadingEnabled()) return;
+    clearTimeout(__viewport.timer);
+    __viewport.timer = setTimeout(() => {
+      // Still inside the area we already loaded → nothing to fetch
+      // (a zoom change always reloads: points ↔ clusters depend on how much is visible)
+      if (__viewport.loadedBounds && __viewport.loadedZoom === map.getZoom() &&
+          __viewport.loadedBounds.contains(map.getBounds())) return;
+      // Do not reload while a pop-up is open (opening a pop-up pans the map and would close it)
+      if (document.querySelector('.leaflet-popup')) return;
+      loadExistingEvents(__viewport.lastOpts);
+    }, 300);
+  });
+}
+
 async function loadExistingEvents(opts = {}) {
   const publicMode = !!opts.publicMode;
+  __viewport.lastOpts = { ...opts };
+  const __reqSeq = ++__viewport.seq;
   
   if (publicMode) {
     const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11675,9 +11743,32 @@ async function loadExistingEvents(opts = {}) {
     }
   }
   try {
-    const resp = await fetch('/api/events_all');
+    let url = '/api/events_all';
+    let requestedBounds = null;
+    if (viewportLoadingEnabled()) {
+      wireViewportLoading();
+      requestedBounds = viewportQueryBounds();
+      const bbox = [requestedBounds.getWest(), requestedBounds.getSouth(),
+                    requestedBounds.getEast(), requestedBounds.getNorth()]
+        .map(v => v.toFixed(6)).join(',');
+      url += `?bbox=${encodeURIComponent(bbox)}&max=${VIEWPORT_MAX_POINTS}`;
+    }
+    const resp = await fetch(url);
     if (!resp.ok) throw 0;
     let events = await resp.json();
+    // A newer request was started while this one was running (fast panning) → drop this answer
+    if (__reqSeq !== __viewport.seq) return;
+    __viewport.loadedBounds = requestedBounds;
+    __viewport.loadedZoom = map ? map.getZoom() : null;
+
+    // Too many events in view → server sent grid clusters; show those instead of markers
+    if (events && events.clustered) {
+      eventIndex.clear();
+      if (markersLayer) markersLayer.clearLayers();
+      renderViewportClusters(events.cells);
+      return;
+    }
+    clearViewportClusters();
 
     if (publicMode) {
       const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
