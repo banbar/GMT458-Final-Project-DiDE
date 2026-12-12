@@ -1,0 +1,132 @@
+# CI/CD for DiDE (GMT458 final project)
+#  1. test   – starts PostGIS + the app, seeds synthetic events and runs the API tests
+#  2. docker – builds the Docker image; on main it is also published to GitHub Container Registry
+#  3. deploy – after the tests and the image build pass, asks Render to deploy the new version
+#     (Render auto-deploy is off; needs the RENDER_DEPLOY_HOOK_URL repository secret)
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: API tests (Node 22 + PostGIS)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust   # throwaway CI database, no password
+          POSTGRES_DB: dide_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dide_db"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: dide_db
+      PORT: 3000
+      CASE_STUDY: Milano
+      OSRM_AUTOSTART: 'false'
+      DEFAULT_LANG: EN
+      SHOW_EVENTS_ON_LOGIN: 'True'
+      EVENT_TYPE_VALIDITY_UNITS: seconds
+      restrictGNSS: 'False'
+      OPEN_DATA: 'False'
+      LICENSE_CITIZEN: citizen_license.txt
+      LICENSE_EXPERT: expert_license.txt
+      LICENSE_SUPERVISOR: expert_license.txt
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate throwaway secrets for this run
+        run: |
+          for v in JWT_SECRET EMAIL_ENCRYPTION_KEY; do
+            val=$(openssl rand -hex 32)
+            echo "::add-mask::$val"
+            echo "$v=$val" >> "$GITHUB_ENV"
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --omit=dev
+
+      - name: Create the database schema and test data
+        run: |
+          for f in 1_database_tables.sql 2_example_experts.sql 5_performance_indexes.sql; do
+            psql -v ON_ERROR_STOP=1 -q -f docs/initial_setup/$f
+          done
+          psql -v ON_ERROR_STOP=1 -q -v n=3000 -f performance/seed_events.sql
+
+      - name: Start the application
+        run: |
+          node index.js > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/config > /dev/null && echo "app is up" && exit 0
+            sleep 1
+          done
+          echo "app did not start"; cat app.log; exit 1
+
+      - name: Run API tests
+        run: npm test
+
+      - name: Show application log
+        if: always()
+        run: cat app.log || true
+
+  docker:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t dide-app:ci .
+
+      - name: Publish to GitHub Container Registry (main only)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/dide-app
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag dide-app:ci $IMAGE:latest
+          docker tag dide-app:ci $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
+          docker push $IMAGE:${{ github.sha }}
+
+  deploy:
+    name: Deploy to Render
+    needs: docker
+    # Render is set to deploy the contribution branch, so deploy from it as well as from main
+    if: >-
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+      || github.ref == 'refs/heads/2210674008-spatial-index-bbox')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set – skipping deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Deploy triggered."

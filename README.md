@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -36,6 +35,9 @@
 - [Production Deployment (Ubuntu Server)](#production-deployment--ubuntu-server)
 - [Data Integration (Case Study)](#data-integration--case-study)
 - [WFS Service Setup](#wfs-service-setup)
+- [Viewport Loading and Spatial Indexes](#viewport-loading-and-spatial-indexes)
+- [Docker](#docker)
+- [Tests and CI](#tests-and-ci)
 - [Security](#security)
 - [Project Structure](#project-structure)
 
@@ -202,6 +204,10 @@ EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936f
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
+
+# ── MAP LOADING ──
+VIEWPORT_LOADING=true                              # Web map loads only the events of the visible area (bbox).
+                                                   # Set to false to go back to loading every event at once.
 ```
 
 > **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.
@@ -563,6 +569,74 @@ WFS is protected by the credentials of active users with the `supervisor` role i
 
 ---
 
+## Viewport Loading and Spatial Indexes
+
+Previously the web map called `GET /api/events_all` and drew **every** event at once. With 50,000 events that is a
+27.5 MB JSON response; the browser froze and Safari reloaded the page because it ran out of memory. The map now asks
+only for what the user can see.
+
+**API (backwards compatible — without the new parameters the endpoint behaves exactly as before):**
+
+| Request | Result |
+|---|---|
+| `GET /api/events_all` | all events (unchanged) |
+| `GET /api/events_all?bbox=minLon,minLat,maxLon,maxLat` | only events inside the box (`geom && ST_MakeEnvelope(...)`, uses the GiST index) |
+| `GET /api/events_all?bbox=...&max=2000` | if more than 2,000 events are in the box: `{"clustered":true,"total":N,"cells":[{"lat","lng","count"}]}` built with `ST_SnapToGrid` on a 16×16 grid; otherwise the normal event list |
+| invalid `bbox` / `max` | `400` with `invalid_bbox` / `invalid_max` |
+
+**Web map (`public/app.js`):** on `moveend` (debounced 300 ms) the map requests the visible area padded by 50 %; it
+does not reload while the view stays inside the already loaded area, ignores out-of-date responses, and keeps open
+popups. Zoomed out, numbered cluster circles are shown; clicking one zooms in. `/api/config` exposes
+`viewportLoading`, controlled by the `VIEWPORT_LOADING` environment variable (default `true`).
+
+**Indexes** (`docs/initial_setup/5_performance_indexes.sql`, also created automatically at start-up with
+`CREATE INDEX IF NOT EXISTS`):
+
+- `event_active_geom_gix` — partial GiST index on `geom` for active events (map queries)
+- `event_geog_gix` — GiST index on `geom::geography` (`ST_DWithin` in `/api/nearby/records`)
+- `event_event_type_idx`, `event_created_by_id_idx` — B-tree indexes for the joins/filters
+
+**Measured effect** (50,000 events, JMeter, 40 concurrent users — details in [`performance/RESULTS.md`](performance/RESULTS.md)):
+
+| | Before | After |
+|---|---|---|
+| Map request size | 27.5 MB (1.63 MB gzip) | 0.59 MB (36 KB gzip) |
+| Mean response time | 9,372 ms | 11 ms |
+| Throughput | 2.0 req/s | 40.8 req/s |
+| Errors | 3.5 % (HTTP 500) | 0 % |
+
+To repeat the test: load test data with `psql -v n=50000 -f performance/seed_events.sql`, then run
+`performance/run_jmeter.sh` (Apache JMeter 5.6+).
+
+---
+
+## Docker
+
+```bash
+cp docker.env.example docker.env      # then fill in PGPASSWORD, JWT_SECRET, EMAIL_ENCRYPTION_KEY (and SMTP_* if needed)
+docker compose --env-file docker.env -f docker-compose.app.yml up --build
+```
+
+This starts PostGIS (`imresamu/postgis:16-3.4`, multi-arch, works on Apple Silicon) and the app on
+<http://localhost:3000>. On the first start the database is initialised with `1_database_tables.sql`,
+`2_example_experts.sql` and `5_performance_indexes.sql`. Data, uploads and cache are kept in named volumes.
+
+---
+
+## Tests and CI
+
+`npm test` runs API integration tests (`tests/api.test.mjs`, Node's built-in test runner) against a running
+instance (`BASE_URL`, default `http://localhost:3000`): bbox results, equality with a manual filter, invalid
+parameters, cluster counts adding up to the total, etc.
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **test** — PostGIS service container, schema + 3,000 seeded events, app start, `npm test` (the secrets are random values generated for each run, nothing is stored in the repository)
+2. **docker** — builds the image; on `main` pushes it to `ghcr.io/<owner>/dide-app`
+3. **deploy** — calls a Render deploy hook if the `RENDER_DEPLOY_HOOK_URL` secret is set (skipped otherwise)
+
+---
+
 ## Security
 
 - Passwords hashed with **bcrypt** (10 salt rounds)
@@ -625,6 +699,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
