@@ -75,7 +75,9 @@ SELECT ST_Y(r.geom), ST_X(r.geom), r.geom,
 FROM rows r, types t, experts e;
 
 COMMIT;
-ANALYZE public.event;
+-- Reclaim the rows deleted above, so a smaller dataset after a larger one is not
+-- measured on a bloated table.
+VACUUM (ANALYZE) public.event;
 
 SELECT count(*) AS seeded_events,
        count(*) FILTER (WHERE t."public_") AS public_events
