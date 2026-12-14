@@ -30,7 +30,10 @@
 - [Tech Stack](#tech-stack)
 - [System Requirements](#system-requirements)
 - [Environment Variables](#environment-variables)
+- [Quick Start (Docker)](#quick-start--docker)
 - [Quick Start (Localhost)](#quick-start--localhost)
+- [Tests and CI/CD](#tests-and-cicd)
+- [Event Feed Cache](#event-feed-cache)
 - [Adding Supervisors and Users](#adding-supervisors-and-users)
 - [Production Deployment (Ubuntu Server)](#production-deployment--ubuntu-server)
 - [Data Integration (Case Study)](#data-integration--case-study)
@@ -201,9 +204,33 @@ EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936f
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
+
+# ── EVENT FEED CACHE (optional, see "Event Feed Cache") ──
+FEED_CACHE=true                                    # false = original behaviour (no cache, no ETag)
+FEED_CACHE_MAX_AGE_MS=60000                        # cache entries are never older than this
+EXPIRY_SWEEP_INTERVAL_MS=15000                     # time-dependent expiry runs at most this often on reads
 ```
 
 > **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.
+
+---
+
+## Quick Start — Docker
+
+The quickest way to try DiDe: PostgreSQL/PostGIS and the app run as two containers, and the
+database tables are created automatically.
+
+```bash
+git clone https://github.com/banbar/GMT458-Final-Project-DiDE.git
+cd GMT458-Final-Project-DiDE
+docker compose -f docker-compose.app.yml --profile demo up -d --build
+```
+
+Open `http://localhost:3000`. The `demo` profile adds 5 event types, 500 events inside the
+Hacettepe boundary and 8 test users (`expert1` … `expert8`, password `Expert123.`). Leave
+`--profile demo` out for an empty installation. For a server, copy `.env.docker.example` to
+`.env` and set real secrets; `deploy/` holds an HTTPS (Caddy) override for production.
+The routing containers in `docker-compose.yml` are separate and optional.
 
 ---
 
@@ -256,6 +283,39 @@ Open your browser and navigate to `http://localhost:3000`. The system will be up
 
 ---
 
+## Tests and CI/CD
+
+```bash
+npm test                                   # unit tests (no database needed)
+TEST_DATABASE_URL=postgres://postgres:<password>@127.0.0.1:5432/postgres npm test
+                                           # + integration tests on a throw-away database
+```
+
+The integration tests create a temporary database, load `docs/initial_setup/1_database_tables.sql`,
+start `index.js` and call the API over HTTP; the database is dropped afterwards.
+`.github/workflows/ci-cd.yml` runs the tests on every push and pull request, builds the Docker
+images and, on `main`, publishes them to GHCR and deploys them when `DEPLOY_ENABLED` is set.
+
+---
+
+## Event Feed Cache
+
+`GET /api/events_all` feeds the map. Citizens call it on every page load, and the earlier load
+tests in `Artillery-Analysis/` showed it as the slowest endpoint. It now:
+
+- answers **304 Not Modified** when the browser already has the current feed (ETag),
+- builds the anonymous feed **once per data change** and shares it between visitors,
+- learns about data changes from **PostgreSQL triggers + LISTEN/NOTIFY** on `event`,
+  `event_type` and `agrees`, so edits from the API, QField, the expiry sweep, other workers
+  and pgAdmin all refresh it,
+- runs the time-dependent expiry `UPDATE` at most every `EXPIRY_SWEEP_INTERVAL_MS`
+  instead of on every request,
+- accepts an optional `?bbox=minLng,minLat,maxLng,maxLat` filter (GIST index).
+
+The JSON returned is unchanged. Details and JMeter results: [docs/event-feed-cache.md](docs/event-feed-cache.md).
+
+---
+
 ## Adding Supervisors and Users
 
 When the system is first installed, there are no users. Users and supervisors must be added manually.
@@ -271,6 +331,10 @@ Go to the site and click the **Sign Up** button to create a new user.
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
 2. Click **File** → **Open File**, navigate to `docs/initial_setup/2_example_experts.sql`, and open it
 3. Click **▶ Execute** to run. This adds 8 test users (default password: `12345Aa`).
+
+> **Note:** the password policy that the application installs in the database requires at least
+> 8 characters with upper case, lower case and a symbol, so `12345Aa` is rejected once the app has
+> started once. Use a password such as `Expert123.` in that case.
 
 *On Ubuntu Server (terminal):*
 ```bash
