@@ -16,6 +16,7 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const eventFeed = require('./lib/eventFeed');
 
 
 const app = express();
@@ -1102,6 +1103,46 @@ async function deactivateExpiredEvents(db = pool) {
   } catch (e) {
     console.error('[expiry] deactivateExpiredEvents error:', e.message);
     return 0;
+  }
+}
+
+/* ===================== Olay akışı önbelleği (lib/eventFeed.js) ===================== */
+// FEED_CACHE=false            → önbellek/ETag kapalı, eski davranış (karşılaştırma ve sorun giderme için)
+// FEED_CACHE_MAX_AGE_MS=60000  → bir NOTIFY kaçsa bile önbellek en fazla bu kadar eski kalabilir
+// EXPIRY_SWEEP_INTERVAL_MS=15000 → okuma sırasında süre dolumu taraması en fazla bu aralıkla çalışır
+const FEED_CACHE_ENABLED = String(process.env.FEED_CACHE ?? 'true').trim().toLowerCase() !== 'false';
+const FEED_CACHE_MAX_AGE_MS = (() => {
+  const n = parseInt(process.env.FEED_CACHE_MAX_AGE_MS, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 60000;
+})();
+const EXPIRY_SWEEP_INTERVAL_MS = (() => {
+  const n = parseInt(process.env.EXPIRY_SWEEP_INTERVAL_MS, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 15000;
+})();
+const feedCache = new eventFeed.FeedCache(32);
+const feedFlight = eventFeed.singleFlight();
+const sweepExpiredEventsThrottled = eventFeed.throttleAsync(() => deactivateExpiredEvents(), EXPIRY_SWEEP_INTERVAL_MS);
+let feedListener = null;
+
+async function startEventFeedCache() {
+  if (!FEED_CACHE_ENABLED) {
+    console.log('[FEED] Event feed cache disabled (FEED_CACHE=false).');
+    return;
+  }
+  // The tables may still be created by other startup tasks; retry a few times.
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await eventFeed.ensureFeedTriggers(pool);
+      feedListener = eventFeed.startFeedListener(pool, { maxAgeMs: FEED_CACHE_MAX_AGE_MS });
+      console.log(`[FEED] Event feed cache on (max age ${FEED_CACHE_MAX_AGE_MS} ms, expiry sweep every ${EXPIRY_SWEEP_INTERVAL_MS} ms).`);
+      return;
+    } catch (e) {
+      if (attempt === 5) {
+        console.error('[FEED] Could not set up change triggers; event feed cache stays off:', e.message);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
   }
 }
 
@@ -4735,101 +4776,153 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
   }
 });
 
+/* =============== Olay akışı (GET /api/events_all) ===============
+   Vatandaş haritası her açılışta ve yenilemede bu ucu çağırır. Hız için (bkz. lib/eventFeed.js):
+     - ETag + 304: veri değişmediyse sorgu hiç çalışmaz, gövde gönderilmez.
+     - Giriş yapmamış ziyaretçi yanıtı veri sürümü başına BİR kez üretilir (JSON + gzip) ve paylaşılır.
+     - Veri sürümünü PostgreSQL tetikleyicileri (NOTIFY) artırır → API, QField, süre dolumu,
+       diğer worker'lar ve pgAdmin'den elle yapılan değişikliklerin hepsi önbelleği geçersiz kılar.
+     - Süre dolumu taraması (UPDATE) her istekte değil, en fazla EXPIRY_SWEEP_INTERVAL_MS'de bir çalışır.
+     - İsteğe bağlı ?bbox=minLng,minLat,maxLng,maxLat → yalnızca o dikdörtgendeki olaylar (GIST indeksi).
+   FEED_CACHE=false → eski davranış (her istekte tarama + sorgu, önbellek/ETag yok). */
+async function loadEventFeedRows({ isAnon, myId, myUser, bbox }) {
+  const params = [myId, myUser, myId];
+  let extraWhere = '';
+  if (isAnon) {
+    // Ziyaretçi süzgeci SQL'de: herkese açık olmayan satırlar veritabanından hiç çıkmaz.
+    if (SHOW_GOOD_EVENTS_ON_LOGIN && !SHOW_BAD_EVENTS_ON_LOGIN) extraWhere += ` AND l."public_" IS TRUE`;
+    else if (!SHOW_GOOD_EVENTS_ON_LOGIN && SHOW_BAD_EVENTS_ON_LOGIN) extraWhere += ` AND l."public_" IS NOT TRUE`;
+  }
+  if (bbox) {
+    params.push(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat);
+    extraWhere += ` AND o.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326)`;
+  }
+
+  const r = await pool.query(
+    `
+    SELECT
+      o.event_id,
+      o.latitude,
+      o.longitude,
+      o.event_type AS event_type_id,
+      l.event_type_name     AS event_type_name,
+      l.event_type_name_translations AS event_type_name_translations,
+      l."public_"      AS event_type_public,
+      COALESCE(l.time_dependent, false) AS event_type_time_dependent,
+      l.valid_time          AS event_type_valid_time,
+      o.description,
+      o.direction,
+      o.created_by_id              AS created_by_id,
+      o.created_by_name            AS created_by_username,
+      o.created_by_role_name       AS created_by_role_name,
+      o.created_at,
+      o.updated_by_name,
+      o.updated_by_role_name,
+      o.photo_urls,
+      o.video_urls,
+      COALESCE(o.num_agrees, 0) AS num_agrees,
+      EXISTS (SELECT 1 FROM public.agrees a
+               WHERE a.event_id = o.event_id
+                 AND a.agreed_user_id = $3::int
+                 AND a.agree_removed_date IS NULL) AS i_agreed,
+      ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n      ')}${POLYGON_PKS.length > 0 ? ',' : ''}
+      ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
+    FROM event o
+    LEFT JOIN event_type l ON l.event_type_id = o.event_type
+    WHERE COALESCE(o.active, true) = true${extraWhere}
+    ORDER BY o.event_id DESC
+    `,
+    params
+  );
+
+  return r.rows.map((row) => {
+    const mapped = {
+      ...row,
+      photo_urls: parseJsonText(row.photo_urls),
+      video_urls: parseJsonText(row.video_urls),
+    };
+    for (const p of POLYGON_PKS) {
+      mapped[p.name] = row[p.safeName] ?? null;
+    }
+    if (isAnon) {
+      mapped.created_by_id = null;
+      mapped.created_by_username = null;
+      mapped.updated_by_name = null;
+      mapped.updated_by_role_name = null;
+      mapped.is_mine = false;
+    }
+    return mapped;
+  });
+}
+
+function sendFeedEntry(req, res, entry, cacheState) {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  res.set('X-Feed-Cache', cacheState);
+  res.append('Vary', 'Accept-Encoding');
+  if (_acceptsGzip(req)) {
+    res.set('Content-Encoding', 'gzip');
+    res.set('Content-Length', String(entry.gzip.length));
+    return res.end(entry.gzip);
+  }
+  res.set('Content-Length', String(entry.json.length));
+  return res.end(entry.json);
+}
+
 app.get('/api/events_all', tryAuth, async (req, res) => {
   const isAnon = !req.user;
 
-  if (isAnon) {
-    const showGood = SHOW_GOOD_EVENTS_ON_LOGIN;
-    const showBad = SHOW_BAD_EVENTS_ON_LOGIN;
-    
-    
-    if (!showGood && !showBad) {
-      return res.status(401).json({ error: 'unauthenticated', message: getErrorMessage(req, 'unauthenticated') });
-    }
+  if (isAnon && !SHOW_GOOD_EVENTS_ON_LOGIN && !SHOW_BAD_EVENTS_ON_LOGIN) {
+    return res.status(401).json({ error: 'unauthenticated', message: getErrorMessage(req, 'unauthenticated') });
+  }
+
+  const bbox = eventFeed.parseBbox(req.query.bbox);
+  if (bbox && bbox.error) {
+    return res.status(400).json({ error: 'gecersiz_bbox', message: bbox.error });
   }
 
   try {
-    // Deactivate any time-dependent events whose lifetime has elapsed so they
-    // dynamically disappear from the map and the query below (active=true only).
-    await deactivateExpiredEvents();
+    // Deactivate time-dependent events whose lifetime has elapsed so they disappear from
+    // the map. With the cache on this runs at most once per EXPIRY_SWEEP_INTERVAL_MS
+    // (and the 60 s background timer keeps running); with FEED_CACHE=false on every request.
+    if (FEED_CACHE_ENABLED) await sweepExpiredEventsThrottled();
+    else await deactivateExpiredEvents();
 
     const myId = req.user?.id || 0;
     const myUser = req.user?.username || '';
-    
-    const r = await pool.query(
-      `
-      SELECT
-        o.event_id,
-        o.latitude,
-        o.longitude,
-        o.event_type AS event_type_id,
-        l.event_type_name     AS event_type_name,
-        l.event_type_name_translations AS event_type_name_translations,
-        l."public_"      AS event_type_public,
-        COALESCE(l.time_dependent, false) AS event_type_time_dependent,
-        l.valid_time          AS event_type_valid_time,
-        o.description,
-        o.direction,
-        o.created_by_id              AS created_by_id,
-        o.created_by_name            AS created_by_username,
-        o.created_by_role_name       AS created_by_role_name,
-        o.created_at,
-        o.updated_by_name,
-        o.updated_by_role_name,
-        o.photo_urls,
-        o.video_urls,
-        COALESCE(o.num_agrees, 0) AS num_agrees,
-        EXISTS (SELECT 1 FROM public.agrees a
-                 WHERE a.event_id = o.event_id
-                   AND a.agreed_user_id = $3::int
-                   AND a.agree_removed_date IS NULL) AS i_agreed,
-        ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
-        ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
-      FROM event o
-      LEFT JOIN event_type l ON l.event_type_id = o.event_type
-      WHERE COALESCE(o.active, true) = true
-      ORDER BY o.event_id DESC
-      `,
-      [myId, myUser, myId]
-    );
+    const fv = feedListener && feedListener.version;
 
-    let rows = r.rows.map((row) => {
-      const mapped = {
-        ...row,
-        photo_urls: parseJsonText(row.photo_urls),
-        video_urls: parseJsonText(row.video_urls),
-      };
-      // Add dynamic PK values
-      for (const p of POLYGON_PKS) {
-        mapped[p.name] = row[p.safeName] ?? null;
+    if (FEED_CACHE_ENABLED && fv && fv.ready) {
+      const version = fv.current();
+      const viewerKey = isAnon ? 'anon' : `u:${myId}:${myUser}:${req.user?.role || ''}`;
+      const etag = eventFeed.makeEtag(version, viewerKey, bbox);
+      res.set('ETag', etag);
+      res.set('Cache-Control', 'private, no-cache');
+      res.append('Vary', 'Cookie, Authorization');
+
+      if (eventFeed.etagMatches(req.headers['if-none-match'], etag)) {
+        res.set('X-Feed-Cache', 'not-modified');
+        return res.status(304).end();
       }
-      return mapped;
-    });
 
-    if (isAnon) {
-      const showGood = SHOW_GOOD_EVENTS_ON_LOGIN;
-      const showBad = SHOW_BAD_EVENTS_ON_LOGIN;
-      
-      rows = rows.filter(row => {
-        const isGood = row.event_type_public === true || row.event_type_public === 'true' || row.event_type_public === 1;
-        
-        if (showGood && showBad) return true; 
-        if (showGood && isGood) return true;  
-        if (showBad && !isGood) return true;  
-        return false;
-      });
-      
-      rows = rows.map((row) => ({
-        ...row,
-        created_by_id: null,
-        created_by_username: null,
-        updated_by_name: null,
-        updated_by_role_name: null,
-        is_mine: false,
-      }));
-      
+      if (isAnon) {
+        const key = `${version}|${eventFeed.bboxKey(bbox)}`;
+        let entry = feedCache.get(key);
+        let state = 'hit';
+        if (!entry) {
+          state = 'miss';
+          entry = await feedFlight(key, async () => {
+            const rows = await loadEventFeedRows({ isAnon, myId, myUser, bbox });
+            const built = eventFeed.buildEntry(rows, etag);
+            feedCache.set(key, built);
+            return built;
+          });
+        }
+        return sendFeedEntry(req, res, entry, state);
+      }
+      res.set('X-Feed-Cache', 'bypass');
     }
 
+    const rows = await loadEventFeedRows({ isAnon, myId, myUser, bbox });
     res.json(rows);
   } catch (e) {
     console.error('GET /api/events_all error:', e);
@@ -8693,6 +8786,7 @@ ensureOlaylarSchema().then(() => {
   try { if (String(process.env.OSRM_AUTOSTART || 'true').toLowerCase() === 'false') logRoutingMapStatus(); } catch {}
 
   const server = app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
+  startEventFeedCache().catch(() => {});
 
   // Yuk altinda baglanti kopmasini onle
   server.keepAliveTimeout = 65000;
@@ -8715,6 +8809,7 @@ if (process.env.WORKER_ID === '0') {
 }
 
 const shutdown = async () => {
+  try { if (feedListener) await feedListener.stop(); } catch {}
   try { if (listenClient) listenClient.release(); } catch {}
   try { await pool.end(); } catch {}
   process.exit(0);
