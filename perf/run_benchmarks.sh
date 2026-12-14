@@ -65,6 +65,7 @@ for n in $SIZES; do
       rm -rf "$OUT/$name.jtl" "$OUT/reports/$name"
       jmeter -n -t perf/jmeter/citizen_map.jmx \
         -JPORT="$port" -JTHREADS="$THREADS" -JRAMP="$RAMP" -JDURATION="$DURATION" -JFRESH="$fresh" \
+        -Jjmeter.reportgenerator.overall_granularity=2000 \
         -l "$OUT/$name.jtl" -j "$OUT/$name.jmeter.log" -e -o "$OUT/reports/$name" | grep -E "^summary =" || true
     done
     stop_server "$PWD/$log" "$port"
