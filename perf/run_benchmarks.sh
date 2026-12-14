@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Before/after load test of GET /api/events_all with Apache JMeter.
+#
+# For every dataset size it seeds the database, then runs the same JMeter plan against
+#   baseline = upstream DiDE (commit 6606e85), started from BASELINE_DIR
+#   feedcache = this branch
+# in two visitor modes: FRESH=true (first visit, no browser cache) and FRESH=false
+# (returning visitor that revalidates with If-None-Match).
+# Only one server runs at a time so both get the same CPU.
+#
+# Usage (from the repository root):
+#   PSQL="docker exec -i dide-pg psql -U postgres -d dide_db" \
+#   BASELINE_DIR=../baseline perf/run_benchmarks.sh
+#
+# Environment: SIZES (default "1000 10000 50000"), THREADS (100), DURATION (60), RAMP (10)
+set -euo pipefail
+
+PSQL=${PSQL:?set PSQL to a psql command for the DiDe database}
+BASELINE_DIR=${BASELINE_DIR:?set BASELINE_DIR to a checkout of upstream DiDe}
+SIZES=${SIZES:-"1000 10000 50000"}
+THREADS=${THREADS:-100}
+DURATION=${DURATION:-60}
+RAMP=${RAMP:-10}
+OUT=perf/results
+mkdir -p "$OUT/reports"
+
+wait_up() { for _ in $(seq 1 60); do curl -fs "http://localhost:$1/health" >/dev/null && return 0; sleep 1; done; echo "server on $1 did not start" >&2; return 1; }
+
+start_server() {  # $1 dir  $2 port  $3 logfile
+  ( cd "$1" && PORT=$2 CORS_ORIGIN="http://localhost:$2" nohup node index.js >"$3" 2>&1 & echo $! >"$3.pid" )
+  wait_up "$2"; sleep 3
+}
+stop_server() { kill "$(cat "$1.pid")" 2>/dev/null || true; sleep 2; rm -f "$1.pid"; }
+
+for n in $SIZES; do
+  echo "== seeding $n events"
+  $PSQL -v n="$n" < perf/seed/seed_events.sql >/dev/null
+  for version in baseline feedcache; do
+    if [ "$version" = baseline ]; then dir=$BASELINE_DIR; port=3001; else dir=.; port=3000; fi
+    log="$OUT/server-$version.log"
+    start_server "$dir" "$port" "$PWD/$log"
+    for fresh in true false; do
+      mode=$([ "$fresh" = true ] && echo first-visit || echo returning)
+      name="n${n}-${version}-${mode}"
+      echo "== $name"
+      rm -rf "$OUT/$name.jtl" "$OUT/reports/$name"
+      jmeter -n -t perf/jmeter/citizen_map.jmx \
+        -JPORT="$port" -JTHREADS="$THREADS" -JRAMP="$RAMP" -JDURATION="$DURATION" -JFRESH="$fresh" \
+        -l "$OUT/$name.jtl" -j "$OUT/$name.jmeter.log" -e -o "$OUT/reports/$name" | grep -E "^summary =" || true
+    done
+    stop_server "$PWD/$log"
+  done
+done
+python3 perf/summarize.py "$OUT" > "$OUT/summary.md"
+cat "$OUT/summary.md"
