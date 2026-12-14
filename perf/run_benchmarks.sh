@@ -25,12 +25,28 @@ OUT=perf/results
 mkdir -p "$OUT/reports"
 
 wait_up() { for _ in $(seq 1 60); do curl -fs "http://localhost:$1/health" >/dev/null && return 0; sleep 1; done; echo "server on $1 did not start" >&2; return 1; }
+port_free() { ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 start_server() {  # $1 dir  $2 port  $3 logfile
-  ( cd "$1" && PORT=$2 CORS_ORIGIN="http://localhost:$2" nohup node index.js >"$3" 2>&1 & echo $! >"$3.pid" )
-  wait_up "$2"; sleep 3
+  port_free "$2" || { echo "port $2 is already in use" >&2; exit 1; }
+  ( cd "$1" && PORT=$2 CORS_ORIGIN="http://localhost:$2" exec node index.js >"$3" 2>&1 ) &
+  echo $! >"$3.pid"
+  wait_up "$2"
+  # make sure the process that answers is the one we started
+  lsof -nP -iTCP:"$2" -sTCP:LISTEN -t | grep -qx "$(cat "$3.pid")" || { echo "unexpected process on $2" >&2; exit 1; }
+  sleep 3
 }
-stop_server() { kill "$(cat "$1.pid")" 2>/dev/null || true; sleep 2; rm -f "$1.pid"; }
+
+# index.js shuts down gracefully (pool.end waits for queued queries), which can take minutes
+# after an overload; wait for it, then force it, so the next run starts on an idle machine.
+stop_server() {  # $1 logfile  $2 port
+  local pid; pid=$(cat "$1.pid")
+  kill "$pid" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$pid" 2>/dev/null || true
+  for _ in $(seq 1 10); do port_free "$2" && break; sleep 1; done
+  rm -f "$1.pid"; sleep 5
+}
 
 for n in $SIZES; do
   echo "== seeding $n events"
@@ -48,7 +64,7 @@ for n in $SIZES; do
         -JPORT="$port" -JTHREADS="$THREADS" -JRAMP="$RAMP" -JDURATION="$DURATION" -JFRESH="$fresh" \
         -l "$OUT/$name.jtl" -j "$OUT/$name.jmeter.log" -e -o "$OUT/reports/$name" | grep -E "^summary =" || true
     done
-    stop_server "$PWD/$log"
+    stop_server "$PWD/$log" "$port"
   done
 done
 python3 perf/summarize.py "$OUT" > "$OUT/summary.md"

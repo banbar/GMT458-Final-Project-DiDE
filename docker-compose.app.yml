@@ -93,7 +93,7 @@ services:
       PGPASSWORD: ${PGPASSWORD:-dide_local_only}
     volumes:
       - ./perf/seed:/seed:ro
-    entrypoint: ["psql", "-v", "n=${SEED_EVENTS:-500}", "-f", "/seed/seed_events.sql"]
+    entrypoint: ["psql", "-v", "n=${SEED_EVENTS:-500}", "-v", "area=${SEED_AREA:-campus}", "-f", "/seed/seed_events.sql"]
     restart: "no"
 
 volumes:

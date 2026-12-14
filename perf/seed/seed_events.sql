@@ -1,6 +1,8 @@
 -- =========================================================
 -- Load-test data for DiDE (GMT 458 final, events feed study)
 -- Usage:  psql -d dide_db -v n=10000 -f perf/seed/seed_events.sql
+--         add -v area=campus to keep the points on the Beytepe campus (nicer demo map);
+--         by default they are spread over the whole case-study boundary.
 -- Creates 5 event types (3 public, 2 restricted), 8 test experts (password Expert123.) and
 -- :n random events inside the case-study boundary. Safe to re-run:
 -- previously seeded rows (description LIKE 'seed:%') are replaced.
@@ -9,6 +11,10 @@
 \if :{?n}
 \else
   \set n 10000
+\endif
+\if :{?area}
+\else
+  \set area all
 \endif
 
 BEGIN;
@@ -31,13 +37,19 @@ WHERE NOT EXISTS (SELECT 1 FROM public.users u WHERE u.username = 'expert' || g)
 
 DELETE FROM public.event WHERE description LIKE 'seed:%';
 
--- Random points inside the boundary polygon if the app has loaded it,
--- otherwise inside the Hacettepe Beytepe campus bounding box.
+-- Random points inside the boundary polygon if the app has loaded it (optionally clipped to
+-- the Hacettepe Beytepe campus), otherwise inside the campus bounding box.
 CREATE TEMP TABLE _area AS
-SELECT COALESCE(
-  (SELECT ST_Union(geom) FROM public.dide_boundary WHERE to_regclass('public.dide_boundary') IS NOT NULL),
-  ST_MakeEnvelope(32.722, 39.858, 32.752, 39.878, 4326)
-) AS g;
+WITH b AS (
+  SELECT COALESCE(
+    (SELECT ST_Union(geom) FROM public.dide_boundary WHERE to_regclass('public.dide_boundary') IS NOT NULL),
+    ST_MakeEnvelope(32.722, 39.858, 32.752, 39.878, 4326)) AS g
+)
+SELECT CASE
+         WHEN :'area' = 'campus' THEN ST_Intersection(b.g, ST_MakeEnvelope(32.722, 39.858, 32.752, 39.878, 4326))
+         ELSE b.g
+       END AS g
+FROM b;
 
 WITH pts AS (
   SELECT (ST_Dump(ST_GeneratePoints((SELECT g FROM _area), :n))).geom AS geom
