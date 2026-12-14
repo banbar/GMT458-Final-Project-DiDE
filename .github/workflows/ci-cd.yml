@@ -35,8 +35,8 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 3s --health-timeout 3s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -55,22 +55,22 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - name: Lower-case image names
         run: |
           echo "IMAGE_APP=${IMAGE_APP,,}" >> "$GITHUB_ENV"
           echo "IMAGE_DB=${IMAGE_DB,,}" >> "$GITHUB_ENV"
       - name: Log in to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build (and on main push) the database image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: docker/db
           platforms: linux/amd64,linux/arm64
@@ -80,7 +80,7 @@ jobs:
           cache-from: type=gha,scope=db
           cache-to: type=gha,mode=max,scope=db
       - name: Build (and on main push) the app image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64

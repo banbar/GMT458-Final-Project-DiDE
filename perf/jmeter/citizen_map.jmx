@@ -73,7 +73,7 @@
       </ThreadGroup>
       <hashTree>
         <CacheManager guiclass="CacheManagerGui" testclass="CacheManager" testname="Browser cache (ETag / If-None-Match)">
-          <boolProp name="clearEachIteration">${__P(FRESH,false)}</boolProp>
+          <stringProp name="clearEachIteration">${__P(FRESH,false)}</stringProp>
           <boolProp name="useExpires">true</boolProp>
           <boolProp name="CacheManager.controlledByThread">false</boolProp>
           <intProp name="maxSize">100</intProp>
