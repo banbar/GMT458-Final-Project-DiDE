@@ -12,7 +12,8 @@
 #   PSQL="docker exec -i dide-pg psql -U postgres -d dide_db" \
 #   BASELINE_DIR=../baseline perf/run_benchmarks.sh
 #
-# Environment: SIZES (default "1000 10000 50000"), THREADS (100), DURATION (60), RAMP (10)
+# Environment: SIZES (default "1000 10000 50000"), THREADS (100), DURATION (60), RAMP (10),
+#              HEAP (JMeter JVM heap, default -Xmx4g)
 set -euo pipefail
 
 PSQL=${PSQL:?set PSQL to a psql command for the DiDe database}
@@ -22,6 +23,8 @@ THREADS=${THREADS:-100}
 DURATION=${DURATION:-60}
 RAMP=${RAMP:-10}
 OUT=perf/results
+# JMeter keeps response data in memory; give it room so the client is never the bottleneck.
+export HEAP=${HEAP:-"-Xms1g -Xmx4g -XX:MaxMetaspaceSize=256m"}
 mkdir -p "$OUT/reports"
 
 wait_up() { for _ in $(seq 1 60); do curl -fs "http://localhost:$1/health" >/dev/null && return 0; sleep 1; done; echo "server on $1 did not start" >&2; return 1; }
