@@ -12,7 +12,7 @@ name: dide
 
 services:
   db:
-    image: ghcr.io/dilamakar/dide-postgis:17
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide-postgis:17
     build: ./docker/db
     restart: unless-stopped
     environment:
@@ -29,7 +29,7 @@ services:
       retries: 40
 
   app:
-    image: ghcr.io/dilamakar/dide:${DIDE_TAG:-latest}
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide:${DIDE_TAG:-latest}
     build: .
     restart: unless-stopped
     depends_on:
@@ -82,7 +82,7 @@ services:
   # One-shot demo data: 5 event types, 8 experts (expert1..expert8 / Expert123.), N events.
   seed:
     profiles: ["demo"]
-    image: ghcr.io/dilamakar/dide-postgis:17
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide-postgis:17
     depends_on:
       app:
         condition: service_healthy
