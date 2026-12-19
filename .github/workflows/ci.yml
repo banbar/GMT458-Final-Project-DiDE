@@ -1,6 +1,6 @@
 # CI/CD for DiDE (GMT458 final project)
 #  1. test   – starts PostGIS + the app, seeds synthetic events and runs the API tests
-#  2. docker – builds the Docker image; on main it is also published to GitHub Container Registry
+#  2. docker – builds the Docker image; on the default branch it is also published (amd64 + arm64) to GitHub Container Registry
 #  3. deploy – after the tests and the image build pass, asks Render to deploy the new version
 #     (Render auto-deploy is off; needs the RENDER_DEPLOY_HOOK_URL repository secret)
 name: CI/CD
@@ -48,7 +48,7 @@ jobs:
       LICENSE_EXPERT: expert_license.txt
       LICENSE_SUPERVISOR: expert_license.txt
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Generate throwaway secrets for this run
         run: |
@@ -58,7 +58,7 @@ jobs:
             echo "$v=$val" >> "$GITHUB_ENV"
           done
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -97,20 +97,31 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Build the image
         run: docker build -t dide-app:ci .
 
-      - name: Publish to GitHub Container Registry (main only)
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+      # Publish only from pushes to the repository's default branch (main upstream, the report branch in my fork).
+      # The published image is multi-architecture, so it runs natively on Intel/AMD and on Apple Silicon.
+      - name: Set up QEMU (for the arm64 build)
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        uses: docker/setup-buildx-action@v3
+
+      - name: Publish to GitHub Container Registry (amd64 + arm64)
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
         run: |
           IMAGE=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/dide-app
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker tag dide-app:ci $IMAGE:latest
-          docker tag dide-app:ci $IMAGE:${{ github.sha }}
-          docker push $IMAGE:latest
-          docker push $IMAGE:${{ github.sha }}
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.description=DiDE participatory GIS web application" \
+            -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" --push .
+          echo "Published $IMAGE:latest"
 
   deploy:
     name: Deploy to Render

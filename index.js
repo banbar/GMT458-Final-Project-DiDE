@@ -4845,19 +4845,30 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         // browser asks for the visible view plus half a screen on every side)
         const cellX = (bbox[2] - bbox[0]) / 16;
         const cellY = (bbox[3] - bbox[1]) / 16;
+        // One row per cell, with the number of events of each event type in that cell
+        // (so the map can show e.g. "Air pollution 60 · Water pollution 58" for a cluster).
         const cl = await pool.query(
-          `SELECT count(*)::int AS count,
-                  avg(ST_X(o.geom)) AS lng,
-                  avg(ST_Y(o.geom)) AS lat
-             ${fromWhere}
-            GROUP BY ST_SnapToGrid(o.geom, $5, $6)
+          `WITH per AS (
+             SELECT ST_SnapToGrid(o.geom, $5, $6) AS cell,
+                    l.event_type_name AS tname, l.event_type_name_translations AS tname_en,
+                    count(*) AS n, sum(ST_X(o.geom)) AS sx, sum(ST_Y(o.geom)) AS sy
+               ${fromWhere}
+              GROUP BY 1, 2, 3)
+           SELECT sum(n)::int AS count,
+                  sum(sx) / sum(n) AS lng,
+                  sum(sy) / sum(n) AS lat,
+                  json_agg(json_build_object('name', tname, 'name_en', tname_en, 'count', n)
+                           ORDER BY n DESC) AS types
+             FROM per
+            GROUP BY cell
             ORDER BY count DESC`,
           [...bbox, cellX, cellY]
         );
         return res.json({
           clustered: true,
           total,
-          cells: cl.rows.map(r => ({ lat: Number(r.lat), lng: Number(r.lng), count: r.count })),
+          cells: cl.rows.map(r => ({ lat: Number(r.lat), lng: Number(r.lng), count: r.count,
+                                     types: (r.types || []).map(t => ({ ...t, count: Number(t.count) })) })),
         });
       }
     }

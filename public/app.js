@@ -8359,7 +8359,28 @@ async function refreshAdminUsers(){
   }
 }
 
+/* GMT458: the supervisor's "Olaylar" table and the regions tab need the full event list.
+   It used to be downloaded on every login and after every change (twice at login, also for
+   normal users), which froze or crashed the browser with 50,000 events. Now it is fetched
+   only while one of those tabs is on screen; otherwise it is just marked as stale and
+   loaded when the tab is opened. */
+let __adminEventsStale = true;
+function adminEventsTabVisible(){
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'supervisor')) return false;
+  if (document.body.classList.contains('supervisor-mode-form')) return false;   // supervisor is on the map view
+  return ['events-tab', 'regions-tab'].some(id => {
+    const el = qs('#' + id);
+    return !!(el && el.classList.contains('active'));
+  });
+}
+function refreshAdminEventsIfStale(){
+  const empty = !(tableStates.events && Array.isArray(tableStates.events.data) && tableStates.events.data.length);
+  if (__adminEventsStale || empty) refreshAdminEvents();
+}
+
 async function refreshAdminEvents(){
+  if (!adminEventsTabVisible()) { __adminEventsStale = true; return; }
+  __adminEventsStale = false;
   try {
     const r = await fetch('/api/events_all');
     if (!r.ok) throw 0;
@@ -9752,6 +9773,8 @@ function initTabs() {
       btn.classList.add('active');
       const targetContent = qs(`#${targetTab}`);
       if (targetContent) targetContent.classList.add('active');
+      // GMT458: load the full event list only when a tab that shows it is opened
+      if (targetTab === 'events-tab' || targetTab === 'regions-tab') setTimeout(refreshAdminEventsIfStale, 0);
 
       // Full reset of region state when switching away from regions tab
       if (targetTab !== 'regions-tab') {
@@ -11667,9 +11690,18 @@ function normalizeUploadUrl(u){
    Turned off with VIEWPORT_LOADING=false in .env (then all events are loaded as before). */
 const __viewport = { lastOpts: {}, loadedBounds: null, loadedZoom: null, seq: 0, timer: null, wired: false, clusterLayer: null };
 // More events than this in the view → the server sends grid clusters instead of points
-const VIEWPORT_MAX_POINTS = 2000;
+const VIEWPORT_MAX_POINTS = 500;   // was 2000: with dense data ~500 markers covered the whole screen
+
+// One fixed colour per event type (chosen from the type name, so a type keeps its colour in every view)
+const VP_TYPE_COLORS = ['#16a34a', '#ea580c', '#9333ea', '#db2777', '#ca8a04', '#0891b2', '#dc2626', '#4b5563'];   // no blue: the circle itself is blue
+function vpTypeColor(name) {
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return VP_TYPE_COLORS[h % VP_TYPE_COLORS.length];
+}
 
 // Draws the server's grid clusters (one labelled circle per cell). Clicking zooms in.
+// The ring around a circle shows the share of each event type in that cell; hovering lists the counts.
 function renderViewportClusters(cells) {
   if (!__viewport.clusterLayer) __viewport.clusterLayer = L.layerGroup().addTo(map);
   __viewport.clusterLayer.clearLayers();
@@ -11678,16 +11710,36 @@ function renderViewportClusters(cells) {
     const size = c.count >= 1000 ? 52 : c.count >= 100 ? 44 : 36;
     const label = c.count >= 10000 ? Math.round(c.count / 1000) + 'k'
                 : c.count >= 1000 ? (c.count / 1000).toFixed(1) + 'k' : String(c.count);
+    const types = Array.isArray(c.types) ? c.types : [];
+    // ring: conic gradient with one slice per event type
+    let acc = 0;
+    const slices = types.map(tp => {
+      const from = acc; acc += 360 * (tp.count / (c.count || 1));
+      return `${vpTypeColor(tp.name)} ${from.toFixed(1)}deg ${acc.toFixed(1)}deg`;
+    });
+    const ring = slices.length ? `conic-gradient(${slices.join(',')})` : 'rgba(37,125,224,.85)';
+    const inner = size - 10;
     const icon = L.divIcon({
       className: 'dide-vp-cluster',
-      html: `<div style="width:${size}px;height:${size}px;line-height:${size}px;border-radius:50%;
-               background:rgba(37,125,224,.85);color:#fff;font:600 12px/inherit system-ui,sans-serif;
-               text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${label}</div>`,
+      html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${ring};
+               display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35)">
+               <div style="width:${inner}px;height:${inner}px;line-height:${inner}px;border-radius:50%;
+                 background:rgba(37,125,224,.92);color:#fff;font:600 12px/inherit system-ui,sans-serif;
+                 text-align:center">${label}</div></div>`,
       iconSize: [size, size], iconAnchor: [size / 2, size / 2],
     });
-    L.marker([c.lat, c.lng], { icon, keyboard: false })
-      .on('click', () => map.setView([c.lat, c.lng], Math.min(map.getZoom() + 2, map.getMaxZoom())))
-      .addTo(__viewport.clusterLayer);
+    const m = L.marker([c.lat, c.lng], { icon, keyboard: false })
+      .on('click', () => { map.closePopup(); map.setView([c.lat, c.lng], Math.min(map.getZoom() + 2, map.getMaxZoom())); });
+    if (types.length) {
+      const rows = types.map(tp => {
+        const nm = etName({ event_type_name: tp.name, event_type_name_translations: tp.name_en }, '?');
+        return `<div style="display:flex;align-items:center;gap:6px;white-space:nowrap">
+                  <span style="width:10px;height:10px;border-radius:50%;background:${vpTypeColor(tp.name)}"></span>
+                  <span>${escapeHtml(nm)}</span><b style="margin-left:auto;padding-left:10px">${tp.count}</b></div>`;
+      }).join('');
+      m.bindTooltip(`<div style="font:12px system-ui,sans-serif">${rows}</div>`, { direction: 'top', offset: [0, -size / 2] });
+    }
+    m.addTo(__viewport.clusterLayer);
   });
 }
 function clearViewportClusters() {
@@ -11712,6 +11764,9 @@ function viewportQueryBounds() {
 function wireViewportLoading() {
   if (__viewport.wired || !map) return;
   __viewport.wired = true;
+  // Remember the pop-up that is open on THIS map (opening a pop-up pans the map; that pan must not reload)
+  map.on('popupopen', e => { __viewport.popup = e.popup; });
+  map.on('popupclose', e => { if (__viewport.popup === e.popup) __viewport.popup = null; });
   map.on('moveend', () => {
     if (!viewportLoadingEnabled()) return;
     clearTimeout(__viewport.timer);
@@ -11721,7 +11776,11 @@ function wireViewportLoading() {
       if (__viewport.loadedBounds && __viewport.loadedZoom === map.getZoom() &&
           __viewport.loadedBounds.contains(map.getBounds())) return;
       // Do not reload while a pop-up is open (opening a pop-up pans the map and would close it)
-      if (document.querySelector('.leaflet-popup')) return;
+      // Skip only the small pan caused by opening a pop-up on this map. (The old check looked for ANY pop-up
+      // in the page, so a pop-up left open – even off-screen or on another map – stopped all reloads and
+      // the clusters of the previous zoom level stayed on the street-level view.)
+      const pp = __viewport.popup;
+      if (pp && __viewport.loadedZoom === map.getZoom() && map.getBounds().contains(pp.getLatLng())) return;
       loadExistingEvents(__viewport.lastOpts);
     }, 300);
   });
@@ -14004,6 +14063,7 @@ function setSupervisorMode(mode) {
     show(olayCard);
     
     setTimeout(async () => {
+      try { refreshAdminEventsIfStale(); } catch (e) {}   // GMT458: see refreshAdminEvents
       try {
         ensureEventsMap(); 
         ensureEventsExportControl(); 
