@@ -18,4 +18,7 @@ CREATE INDEX IF NOT EXISTS event_geog_gix
 CREATE INDEX IF NOT EXISTS event_event_type_idx    ON public.event (event_type);
 CREATE INDEX IF NOT EXISTS event_created_by_id_idx ON public.event (created_by_id);
 
+-- Date filter of the map (?days=N): only events of the last N days
+CREATE INDEX IF NOT EXISTS event_created_at_idx    ON public.event (created_at);
+
 ANALYZE public.event;

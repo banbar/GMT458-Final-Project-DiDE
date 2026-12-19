@@ -1727,6 +1727,7 @@ async function ensureEventPerformanceIndexes() {
     ['event_geog_gix',        `CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography))`],
     ['event_event_type_idx',  `CREATE INDEX IF NOT EXISTS event_event_type_idx ON public.event (event_type)`],
     ['event_created_by_id_idx', `CREATE INDEX IF NOT EXISTS event_created_by_id_idx ON public.event (created_by_id)`],
+    ['event_created_at_idx',  `CREATE INDEX IF NOT EXISTS event_created_at_idx ON public.event (created_at)`],
   ];
   const existing = await pool.query(`SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename='event'`);
   const have = new Set(existing.rows.map(r => r.indexname));
@@ -4808,6 +4809,26 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
     }
   }
 
+  // GMT458: content filters, applied in PostGIS together with bbox / clusters, so they work on ALL
+  // events and not only on the ones already in the browser:
+  //   ?types=3,5   only these event type ids      ?media=photo|video|any   only events with media
+  //   ?days=30     only events of the last N days
+  const fTypes = String(req.query.types || '').split(',').map(v => v.trim()).filter(Boolean);
+  if (fTypes.some(v => !/^\d{1,9}$/.test(v))) {
+    return res.status(400).json({ error: 'invalid_types', message: 'types must be a comma-separated list of event type ids' });
+  }
+  const fMedia = req.query.media ? String(req.query.media) : '';
+  if (fMedia && !['photo', 'video', 'any'].includes(fMedia)) {
+    return res.status(400).json({ error: 'invalid_media', message: 'media must be photo, video or any' });
+  }
+  let fDays = null;
+  if (req.query.days != null && req.query.days !== '') {
+    fDays = Number(req.query.days);
+    if (!Number.isInteger(fDays) || fDays < 1 || fDays > 36500) {
+      return res.status(400).json({ error: 'invalid_days', message: 'days must be an integer 1..36500' });
+    }
+  }
+
   try {
     // Deactivate any time-dependent events whose lifetime has elapsed so they
     // dynamically disappear from the map and the query below (active=true only).
@@ -4825,6 +4846,14 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
       params.push(...bbox);
       extraWhere.push(`o.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326)`);
     }
+    // content filters – the values were validated above (integers / fixed words), so they are written into the SQL
+    if (fTypes.length) extraWhere.push(`o.event_type IN (${fTypes.map(Number).join(',')})`);
+    const hasPhoto = `COALESCE(o.photo_urls, '[]') NOT IN ('', '[]')`;
+    const hasVideo = `COALESCE(o.video_urls, '[]') NOT IN ('', '[]')`;
+    if (fMedia === 'photo') extraWhere.push(hasPhoto);
+    if (fMedia === 'video') extraWhere.push(hasVideo);
+    if (fMedia === 'any') extraWhere.push(`(${hasPhoto} OR ${hasVideo})`);
+    if (fDays) extraWhere.push(`o.created_at >= now() - make_interval(days => ${fDays})`);
     if (isAnon && SHOW_GOOD_EVENTS_ON_LOGIN && !SHOW_BAD_EVENTS_ON_LOGIN) {
       extraWhere.push(`l."public_" = TRUE`);
     } else if (isAnon && !SHOW_GOOD_EVENTS_ON_LOGIN && SHOW_BAD_EVENTS_ON_LOGIN) {

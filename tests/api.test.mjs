@@ -87,3 +87,29 @@ test('max without bbox or out of range is rejected with 400', async () => {
     assert.equal(body.error, 'invalid_max');
   }
 });
+
+test('clusters carry the event-type mix, and its counts add up to the cluster count', async () => {
+  const { body } = await get(`/api/events_all?bbox=${ANKARA}&max=100`);
+  assert.equal(body.clustered, true);
+  for (const c of body.cells) {
+    assert.ok(Array.isArray(c.types), 'each cell has a types list');
+    assert.equal(c.types.reduce((s, t) => s + t.count, 0), c.count);
+  }
+});
+
+test('days filter returns only recent events, and fewer than without it', async () => {
+  const all = await get(`/api/events_all?bbox=${STREET}`);
+  const recent = await get(`/api/events_all?bbox=${STREET}&days=30`);
+  assert.equal(recent.status, 200);
+  assert.ok(recent.body.length < all.body.length, 'the date filter removes older events');
+  const limit = Date.now() - 31 * 24 * 3600 * 1000;
+  for (const e of recent.body) assert.ok(new Date(e.created_at).getTime() >= limit);
+});
+
+test('invalid filter values are rejected with 400', async () => {
+  for (const [q, err] of [['types=1;DROP', 'invalid_types'], ['media=audio', 'invalid_media'], ['days=-3', 'invalid_days']]) {
+    const { status, body } = await get(`/api/events_all?bbox=${STREET}&${q}`);
+    assert.equal(status, 400, q);
+    assert.equal(body.error, err);
+  }
+});

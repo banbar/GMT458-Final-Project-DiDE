@@ -65,6 +65,15 @@ LANGUAGE sql AS $$
         WHERE COALESCE(o.active, true) = true
           AND o.geom && ST_MakeEnvelope(32.50, 39.80, 33.00, 40.10, 4326)
         GROUP BY ST_SnapToGrid(o.geom, 0.03125, 0.01875)$q$) b
+  UNION ALL
+  SELECT state, b.* FROM pg_temp.bench(
+    'Q4 city view, date filter: last 30 days (?days=30)',
+    $q$SELECT count(*), avg(ST_X(o.geom)), avg(ST_Y(o.geom))
+         FROM event o LEFT JOIN event_type l ON l.event_type_id = o.event_type
+        WHERE COALESCE(o.active, true) = true
+          AND o.geom && ST_MakeEnvelope(32.50, 39.80, 33.00, 40.10, 4326)
+          AND o.created_at >= now() - make_interval(days => 30)
+        GROUP BY ST_SnapToGrid(o.geom, 0.03125, 0.01875)$q$) b
 $$;
 
 SELECT count(*) AS events_in_table FROM event;
@@ -73,7 +82,7 @@ BEGIN;
 
 SELECT * FROM pg_temp.bench_all('1 new indexes');
 
-DROP INDEX IF EXISTS event_active_geom_gix, event_geog_gix, event_event_type_idx, event_created_by_id_idx;
+DROP INDEX IF EXISTS event_active_geom_gix, event_geog_gix, event_event_type_idx, event_created_by_id_idx, event_created_at_idx;
 SELECT * FROM pg_temp.bench_all('2 original DiDE');
 
 DROP INDEX IF EXISTS event_geom_gix;
