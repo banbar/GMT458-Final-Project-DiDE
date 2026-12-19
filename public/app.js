@@ -8359,7 +8359,28 @@ async function refreshAdminUsers(){
   }
 }
 
+/* GMT458: the supervisor's "Olaylar" table and the regions tab need the full event list.
+   It used to be downloaded on every login and after every change (twice at login, also for
+   normal users), which froze or crashed the browser with 50,000 events. Now it is fetched
+   only while one of those tabs is on screen; otherwise it is just marked as stale and
+   loaded when the tab is opened. */
+let __adminEventsStale = true;
+function adminEventsTabVisible(){
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'supervisor')) return false;
+  if (document.body.classList.contains('supervisor-mode-form')) return false;   // supervisor is on the map view
+  return ['events-tab', 'regions-tab'].some(id => {
+    const el = qs('#' + id);
+    return !!(el && el.classList.contains('active'));
+  });
+}
+function refreshAdminEventsIfStale(){
+  const empty = !(tableStates.events && Array.isArray(tableStates.events.data) && tableStates.events.data.length);
+  if (__adminEventsStale || empty) refreshAdminEvents();
+}
+
 async function refreshAdminEvents(){
+  if (!adminEventsTabVisible()) { __adminEventsStale = true; return; }
+  __adminEventsStale = false;
   try {
     const r = await fetch('/api/events_all');
     if (!r.ok) throw 0;
@@ -9752,6 +9773,8 @@ function initTabs() {
       btn.classList.add('active');
       const targetContent = qs(`#${targetTab}`);
       if (targetContent) targetContent.classList.add('active');
+      // GMT458: load the full event list only when a tab that shows it is opened
+      if (targetTab === 'events-tab' || targetTab === 'regions-tab') setTimeout(refreshAdminEventsIfStale, 0);
 
       // Full reset of region state when switching away from regions tab
       if (targetTab !== 'regions-tab') {
@@ -11661,8 +11684,207 @@ function normalizeUploadUrl(u){
   return s.startsWith('/uploads/') ? s : `/uploads/${s.replace(/^uploads\//, '')}`;
 }
 
+/* ==================== VIEWPORT (BBOX) LOADING — GMT458 contribution ====================
+   Instead of downloading every event, the map asks the server only for the events inside
+   the visible area (plus a margin), and asks again when the user pans/zooms outside it.
+   Turned off with VIEWPORT_LOADING=false in .env (then all events are loaded as before). */
+const __viewport = { lastOpts: {}, loadedBounds: null, loadedZoom: null, seq: 0, timer: null, wired: false, clusterLayer: null };
+// Content filters of the map, applied on the server (see /api/events_all ?types= &media= &days=)
+const __vpFilters = { types: new Set(), media: '', days: '' };
+// More events than this in the view → the server sends grid clusters instead of points
+const VIEWPORT_MAX_POINTS = 500;   // was 2000: with dense data ~500 markers covered the whole screen
+
+// One fixed colour per event type (chosen from the type name, so a type keeps its colour in every view)
+const VP_TYPE_COLORS = ['#16a34a', '#ea580c', '#9333ea', '#db2777', '#ca8a04', '#0891b2', '#dc2626', '#4b5563'];   // no blue: the circle itself is blue
+function vpTypeColor(name) {
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return VP_TYPE_COLORS[h % VP_TYPE_COLORS.length];
+}
+
+// Draws the server's grid clusters (one labelled circle per cell). Clicking zooms in.
+// The ring around a circle shows the share of each event type in that cell; hovering lists the counts.
+function renderViewportClusters(cells) {
+  if (!__viewport.clusterLayer) __viewport.clusterLayer = L.layerGroup().addTo(map);
+  __viewport.clusterLayer.clearLayers();
+  (cells || []).forEach(c => {
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
+    const size = c.count >= 1000 ? 52 : c.count >= 100 ? 44 : 36;
+    const label = c.count >= 10000 ? Math.round(c.count / 1000) + 'k'
+                : c.count >= 1000 ? (c.count / 1000).toFixed(1) + 'k' : String(c.count);
+    const types = Array.isArray(c.types) ? c.types : [];
+    // ring: conic gradient with one slice per event type
+    let acc = 0;
+    const slices = types.map(tp => {
+      const from = acc; acc += 360 * (tp.count / (c.count || 1));
+      return `${vpTypeColor(tp.name)} ${from.toFixed(1)}deg ${acc.toFixed(1)}deg`;
+    });
+    const ring = slices.length ? `conic-gradient(${slices.join(',')})` : 'rgba(37,125,224,.85)';
+    const inner = size - 10;
+    const icon = L.divIcon({
+      className: 'dide-vp-cluster',
+      html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${ring};
+               display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35)">
+               <div style="width:${inner}px;height:${inner}px;line-height:${inner}px;border-radius:50%;
+                 background:rgba(37,125,224,.92);color:#fff;font:600 12px/inherit system-ui,sans-serif;
+                 text-align:center">${label}</div></div>`,
+      iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    });
+    const m = L.marker([c.lat, c.lng], { icon, keyboard: false })
+      .on('click', () => { map.closePopup(); map.setView([c.lat, c.lng], Math.min(map.getZoom() + 2, map.getMaxZoom())); });
+    if (types.length) {
+      const rows = types.map(tp => {
+        const nm = etName({ event_type_name: tp.name, event_type_name_translations: tp.name_en }, '?');
+        return `<div style="display:flex;align-items:center;gap:6px;white-space:nowrap">
+                  <span style="width:10px;height:10px;border-radius:50%;background:${vpTypeColor(tp.name)}"></span>
+                  <span>${escapeHtml(nm)}</span><b style="margin-left:auto;padding-left:10px">${tp.count}</b></div>`;
+      }).join('');
+      m.bindTooltip(`<div style="font:12px system-ui,sans-serif">${rows}</div>`, { direction: 'top', offset: [0, -size / 2] });
+    }
+    m.addTo(__viewport.clusterLayer);
+  });
+}
+function clearViewportClusters() {
+  if (__viewport.clusterLayer) __viewport.clusterLayer.clearLayers();
+}
+
+function viewportLoadingEnabled() {
+  return !!(map && APP_CONFIG && APP_CONFIG.viewportLoading !== false && APP_CONFIG.viewportLoading !== 'false');
+}
+
+// Bounds of the current view, enlarged by half a screen on every side so that small pans
+// do not need a new request. Clamped to valid WGS84 limits.
+function viewportQueryBounds() {
+  const b = map.getBounds().pad(0.5);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return L.latLngBounds(
+    [clamp(b.getSouth(), -90, 90), clamp(b.getWest(), -180, 180)],
+    [clamp(b.getNorth(), -90, 90), clamp(b.getEast(), -180, 180)]
+  );
+}
+
+// GMT458: filter panel of the map ("Filtre"). Every change asks the server again for the visible area,
+// so the filter works on all events (also inside the clusters), not only on the markers already loaded.
+function vpFilterText(tr, en) { return _isEnglishUI() ? en : tr; }
+function vpFilterCount() {
+  return (__vpFilters.types.size ? 1 : 0) + (__vpFilters.media ? 1 : 0) + (__vpFilters.days ? 1 : 0);
+}
+function vpFilterApply() {
+  __viewport.loadedBounds = null;            // force a new request
+  updateVpFilterButton();
+  loadExistingEvents(__viewport.lastOpts);
+}
+function updateVpFilterButton() {
+  const b = document.getElementById('vp-filter-btn');
+  if (!b) return;
+  const n = vpFilterCount();
+  b.textContent = vpFilterText('Filtre', 'Filter') + (n ? ` (${n})` : '');
+  b.style.background = n ? '#2563eb' : '#fff';
+  b.style.color = n ? '#fff' : '#111';
+}
+async function renderVpFilterPanel(panel) {
+  const sel = (v, cur) => (String(v) === String(cur) ? ' selected' : '');
+  let typesHtml = '';
+  if (currentUser) {
+    try {
+      const r = await fetch('/api/event_types');
+      const list = r.ok ? await r.json() : [];
+      typesHtml = list.filter(o => o.is_point !== false && o.active !== false).map(o => {
+        const id = String(o.event_type_id);
+        return `<label style="display:flex;align-items:center;gap:6px;margin:2px 0;cursor:pointer">
+                  <input type="checkbox" data-vpf-type="${id}"${__vpFilters.types.has(id) ? ' checked' : ''}>
+                  <span style="width:10px;height:10px;border-radius:50%;background:${vpTypeColor(o.event_type_name)}"></span>
+                  <span>${escapeHtml(etName(o, '#' + id))}</span></label>`;
+      }).join('');
+    } catch (e) { typesHtml = ''; }
+  }
+  panel.innerHTML = `
+    ${typesHtml ? `<div style="font-weight:600;margin-bottom:4px">${vpFilterText('Olay türü', 'Event type')}</div>
+      <div style="max-height:180px;overflow:auto;margin-bottom:8px">${typesHtml}</div>` : ''}
+    <div style="font-weight:600;margin-bottom:4px">${vpFilterText('Fotoğraf / video', 'Photo / video')}</div>
+    <select data-vpf="media" style="width:100%;margin-bottom:8px">
+      <option value=""${sel('', __vpFilters.media)}>${vpFilterText('Hepsi', 'All')}</option>
+      <option value="photo"${sel('photo', __vpFilters.media)}>${vpFilterText('Sadece fotoğraflı', 'With photo only')}</option>
+      <option value="video"${sel('video', __vpFilters.media)}>${vpFilterText('Sadece videolu', 'With video only')}</option>
+      <option value="any"${sel('any', __vpFilters.media)}>${vpFilterText('Fotoğraf veya video', 'Photo or video')}</option>
+    </select>
+    <div style="font-weight:600;margin-bottom:4px">${vpFilterText('Tarih', 'Date')}</div>
+    <select data-vpf="days" style="width:100%;margin-bottom:8px">
+      <option value=""${sel('', __vpFilters.days)}>${vpFilterText('Tüm zamanlar', 'All time')}</option>
+      <option value="7"${sel('7', __vpFilters.days)}>${vpFilterText('Son 7 gün', 'Last 7 days')}</option>
+      <option value="30"${sel('30', __vpFilters.days)}>${vpFilterText('Son 30 gün', 'Last 30 days')}</option>
+      <option value="365"${sel('365', __vpFilters.days)}>${vpFilterText('Son 1 yıl', 'Last year')}</option>
+    </select>
+    <button type="button" data-vpf="clear" class="btn ghost" style="width:100%">${vpFilterText('Filtreleri temizle', 'Clear filters')}</button>`;
+  panel.querySelectorAll('[data-vpf-type]').forEach(cb => cb.addEventListener('change', () => {
+    const id = cb.getAttribute('data-vpf-type');
+    if (cb.checked) __vpFilters.types.add(id); else __vpFilters.types.delete(id);
+    vpFilterApply();
+  }));
+  panel.querySelector('[data-vpf="media"]').addEventListener('change', e => { __vpFilters.media = e.target.value; vpFilterApply(); });
+  panel.querySelector('[data-vpf="days"]').addEventListener('change', e => { __vpFilters.days = e.target.value; vpFilterApply(); });
+  panel.querySelector('[data-vpf="clear"]').addEventListener('click', () => {
+    __vpFilters.types.clear(); __vpFilters.media = ''; __vpFilters.days = '';
+    renderVpFilterPanel(panel); vpFilterApply();
+  });
+}
+function addViewportFilterControl() {
+  if (!map || document.getElementById('vp-filter-btn')) return;
+  const Ctl = L.Control.extend({
+    onAdd() {
+      const box = L.DomUtil.create('div', 'leaflet-bar dide-vp-filter');
+      box.style.cssText = 'background:#fff;padding:0;border-radius:8px;font:13px system-ui,sans-serif;color:#111';
+      box.innerHTML = `<button id="vp-filter-btn" type="button"
+          style="border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#fff"></button>
+        <div id="vp-filter-panel" style="display:none;padding:10px;width:220px;border-top:1px solid #e5e7eb"></div>`;
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      const btn = box.querySelector('#vp-filter-btn');
+      const panel = box.querySelector('#vp-filter-panel');
+      btn.addEventListener('click', () => {
+        const open = panel.style.display === 'none';
+        panel.style.display = open ? 'block' : 'none';
+        if (open) renderVpFilterPanel(panel);
+        updateVpFilterButton();
+      });
+      setTimeout(updateVpFilterButton, 0);
+      return box;
+    },
+  });
+  map.addControl(new Ctl({ position: 'topright' }));
+}
+
+function wireViewportLoading() {
+  if (__viewport.wired || !map) return;
+  __viewport.wired = true;
+  try { addViewportFilterControl(); } catch (e) { console.warn('filter control', e); }
+  // Remember the pop-up that is open on THIS map (opening a pop-up pans the map; that pan must not reload)
+  map.on('popupopen', e => { __viewport.popup = e.popup; });
+  map.on('popupclose', e => { if (__viewport.popup === e.popup) __viewport.popup = null; });
+  map.on('moveend', () => {
+    if (!viewportLoadingEnabled()) return;
+    clearTimeout(__viewport.timer);
+    __viewport.timer = setTimeout(() => {
+      // Still inside the area we already loaded → nothing to fetch
+      // (a zoom change always reloads: points ↔ clusters depend on how much is visible)
+      if (__viewport.loadedBounds && __viewport.loadedZoom === map.getZoom() &&
+          __viewport.loadedBounds.contains(map.getBounds())) return;
+      // Do not reload while a pop-up is open (opening a pop-up pans the map and would close it)
+      // Skip only the small pan caused by opening a pop-up on this map. (The old check looked for ANY pop-up
+      // in the page, so a pop-up left open – even off-screen or on another map – stopped all reloads and
+      // the clusters of the previous zoom level stayed on the street-level view.)
+      const pp = __viewport.popup;
+      if (pp && __viewport.loadedZoom === map.getZoom() && map.getBounds().contains(pp.getLatLng())) return;
+      loadExistingEvents(__viewport.lastOpts);
+    }, 300);
+  });
+}
+
 async function loadExistingEvents(opts = {}) {
+  try { updateVpFilterButton(); } catch (e) {}   // keeps the filter button text in the current language
   const publicMode = !!opts.publicMode;
+  __viewport.lastOpts = { ...opts };
+  const __reqSeq = ++__viewport.seq;
   
   if (publicMode) {
     const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11675,9 +11897,35 @@ async function loadExistingEvents(opts = {}) {
     }
   }
   try {
-    const resp = await fetch('/api/events_all');
+    let url = '/api/events_all';
+    let requestedBounds = null;
+    if (viewportLoadingEnabled()) {
+      wireViewportLoading();
+      requestedBounds = viewportQueryBounds();
+      const bbox = [requestedBounds.getWest(), requestedBounds.getSouth(),
+                    requestedBounds.getEast(), requestedBounds.getNorth()]
+        .map(v => v.toFixed(6)).join(',');
+      url += `?bbox=${encodeURIComponent(bbox)}&max=${VIEWPORT_MAX_POINTS}`;
+      if (__vpFilters.types.size) url += `&types=${[...__vpFilters.types].join(',')}`;
+      if (__vpFilters.media) url += `&media=${__vpFilters.media}`;
+      if (__vpFilters.days) url += `&days=${__vpFilters.days}`;
+    }
+    const resp = await fetch(url);
     if (!resp.ok) throw 0;
     let events = await resp.json();
+    // A newer request was started while this one was running (fast panning) → drop this answer
+    if (__reqSeq !== __viewport.seq) return;
+    __viewport.loadedBounds = requestedBounds;
+    __viewport.loadedZoom = map ? map.getZoom() : null;
+
+    // Too many events in view → server sent grid clusters; show those instead of markers
+    if (events && events.clustered) {
+      eventIndex.clear();
+      if (markersLayer) markersLayer.clearLayers();
+      renderViewportClusters(events.cells);
+      return;
+    }
+    clearViewportClusters();
 
     if (publicMode) {
       const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -13913,6 +14161,7 @@ function setSupervisorMode(mode) {
     show(olayCard);
     
     setTimeout(async () => {
+      try { refreshAdminEventsIfStale(); } catch (e) {}   // GMT458: see refreshAdminEvents
       try {
         ensureEventsMap(); 
         ensureEventsExportControl(); 

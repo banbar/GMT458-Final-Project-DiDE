@@ -663,6 +663,7 @@ ensureDbConnectionWithRetry()
     try { await initBoundary(); } catch (e) { console.warn('[BOUNDARY] init error:', e.message); }
     // HIZ: mekânsal indeksler (GIST) + grid önbelleğini arka planda ısıt
     try { await ensureAggSpatialIndexes(); } catch (e) { console.warn('[GRID] index error:', e.message); }
+    try { await ensureEventPerformanceIndexes(); } catch (e) { console.warn('[INDEX] event index error:', e.message); }
     try { __bootResolve && __bootResolve(); } catch {}
     warmGridCache();
     // Rotalama: eski önbellek tablosu artık kullanılmıyor → kaldır
@@ -1716,6 +1717,27 @@ function _sendCachedJson(req, res, key, build) {
   }
   res.set('Content-Length', String(Buffer.byteLength(ent.json)));
   return res.end(ent.json);
+}
+
+// GMT458: indexes for the map-view (bbox) and nearby queries on public.event.
+// Same statements as docs/initial_setup/5_performance_indexes.sql; IF NOT EXISTS keeps restarts cheap.
+async function ensureEventPerformanceIndexes() {
+  const stmts = [
+    ['event_active_geom_gix', `CREATE INDEX IF NOT EXISTS event_active_geom_gix ON public.event USING GIST (geom) WHERE COALESCE(active, true) = true`],
+    ['event_geog_gix',        `CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography))`],
+    ['event_event_type_idx',  `CREATE INDEX IF NOT EXISTS event_event_type_idx ON public.event (event_type)`],
+    ['event_created_by_id_idx', `CREATE INDEX IF NOT EXISTS event_created_by_id_idx ON public.event (created_by_id)`],
+    ['event_created_at_idx',  `CREATE INDEX IF NOT EXISTS event_created_at_idx ON public.event (created_at)`],
+  ];
+  const existing = await pool.query(`SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename='event'`);
+  const have = new Set(existing.rows.map(r => r.indexname));
+  for (const [name, sql] of stmts) {
+    if (have.has(name)) continue;
+    try {
+      await pool.query(sql);
+      console.log(`[INDEX] created ${name} on event.`);
+    } catch (e) { console.warn(`[INDEX] ${name}:`, e.message); }
+  }
 }
 
 // GIST indeksleri: olay noktası ↔ grid (ST_Contains) eşleşmeleri ve sınır kontrolleri
@@ -4204,6 +4226,8 @@ app.get('/api/config', (_req, res) => {
     routeArrivalThreshold: ROUTE_ARRIVAL_THRESHOLD,
     // Şirket logolarının görünmeye başladığı en küçük zoom seviyesi
     companyLogoMinZoom: COMPANY_LOGO_MIN_ZOOM,
+    // GMT458: load only the events inside the visible map area (see /api/events_all ?bbox)
+    viewportLoading: VIEWPORT_LOADING,
   });
 });
 /* ===================== AUTH ===================== */
@@ -4735,6 +4759,29 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
   }
 });
 
+/* =============== Viewport (bbox) loading for /api/events_all ===============
+   GMT458 contribution: the map only needs the events inside the visible area.
+   ?bbox=minLon,minLat,maxLon,maxLat (WGS84). Without the parameter the endpoint
+   behaves exactly as before (all events), so existing callers are unaffected.
+   .env → VIEWPORT_LOADING=false turns viewport loading off in the web map. */
+const VIEWPORT_LOADING = String(process.env.VIEWPORT_LOADING ?? 'true').trim().toLowerCase() !== 'false';
+
+function parseBboxParam(raw) {
+  if (raw == null || raw === '') return { bbox: null };
+  const parts = String(raw).split(',').map(v => Number(String(v).trim()));
+  if (parts.length !== 4 || parts.some(v => !Number.isFinite(v))) {
+    return { error: 'bbox must be four numbers: minLon,minLat,maxLon,maxLat' };
+  }
+  const [minLon, minLat, maxLon, maxLat] = parts;
+  if (minLon < -180 || maxLon > 180 || minLat < -90 || maxLat > 90) {
+    return { error: 'bbox is outside WGS84 limits (lon -180..180, lat -90..90)' };
+  }
+  if (minLon >= maxLon || minLat >= maxLat) {
+    return { error: 'bbox min values must be smaller than max values' };
+  }
+  return { bbox: [minLon, minLat, maxLon, maxLat] };
+}
+
 app.get('/api/events_all', tryAuth, async (req, res) => {
   const isAnon = !req.user;
 
@@ -4748,6 +4795,40 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
     }
   }
 
+  const { bbox, error: bboxError } = parseBboxParam(req.query.bbox);
+  if (bboxError) {
+    return res.status(400).json({ error: 'invalid_bbox', message: bboxError });
+  }
+  // ?max=N (only together with bbox): if the view holds more than N events, the server
+  // answers with grid clusters instead of N+ individual points (see below).
+  let maxPoints = null;
+  if (req.query.max != null && req.query.max !== '') {
+    maxPoints = Number(req.query.max);
+    if (!bbox || !Number.isInteger(maxPoints) || maxPoints < 1 || maxPoints > 50000) {
+      return res.status(400).json({ error: 'invalid_max', message: 'max must be an integer 1..50000 and needs bbox' });
+    }
+  }
+
+  // GMT458: content filters, applied in PostGIS together with bbox / clusters, so they work on ALL
+  // events and not only on the ones already in the browser:
+  //   ?types=3,5   only these event type ids      ?media=photo|video|any   only events with media
+  //   ?days=30     only events of the last N days
+  const fTypes = String(req.query.types || '').split(',').map(v => v.trim()).filter(Boolean);
+  if (fTypes.some(v => !/^\d{1,9}$/.test(v))) {
+    return res.status(400).json({ error: 'invalid_types', message: 'types must be a comma-separated list of event type ids' });
+  }
+  const fMedia = req.query.media ? String(req.query.media) : '';
+  if (fMedia && !['photo', 'video', 'any'].includes(fMedia)) {
+    return res.status(400).json({ error: 'invalid_media', message: 'media must be photo, video or any' });
+  }
+  let fDays = null;
+  if (req.query.days != null && req.query.days !== '') {
+    fDays = Number(req.query.days);
+    if (!Number.isInteger(fDays) || fDays < 1 || fDays > 36500) {
+      return res.status(400).json({ error: 'invalid_days', message: 'days must be an integer 1..36500' });
+    }
+  }
+
   try {
     // Deactivate any time-dependent events whose lifetime has elapsed so they
     // dynamically disappear from the map and the query below (active=true only).
@@ -4755,6 +4836,71 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
 
     const myId = req.user?.id || 0;
     const myUser = req.user?.username || '';
+
+    // Optional filters, pushed down to PostGIS instead of filtering in JavaScript:
+    //  - bbox: only events inside the map view (uses the GiST index on event.geom)
+    //  - anonymous visitors only receive the event types they are allowed to see
+    const params = [myId, myUser, myId];
+    const extraWhere = [];
+    if (bbox) {
+      params.push(...bbox);
+      extraWhere.push(`o.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326)`);
+    }
+    // content filters – the values were validated above (integers / fixed words), so they are written into the SQL
+    if (fTypes.length) extraWhere.push(`o.event_type IN (${fTypes.map(Number).join(',')})`);
+    const hasPhoto = `COALESCE(o.photo_urls, '[]') NOT IN ('', '[]')`;
+    const hasVideo = `COALESCE(o.video_urls, '[]') NOT IN ('', '[]')`;
+    if (fMedia === 'photo') extraWhere.push(hasPhoto);
+    if (fMedia === 'video') extraWhere.push(hasVideo);
+    if (fMedia === 'any') extraWhere.push(`(${hasPhoto} OR ${hasVideo})`);
+    if (fDays) extraWhere.push(`o.created_at >= now() - make_interval(days => ${fDays})`);
+    if (isAnon && SHOW_GOOD_EVENTS_ON_LOGIN && !SHOW_BAD_EVENTS_ON_LOGIN) {
+      extraWhere.push(`l."public_" = TRUE`);
+    } else if (isAnon && !SHOW_GOOD_EVENTS_ON_LOGIN && SHOW_BAD_EVENTS_ON_LOGIN) {
+      extraWhere.push(`COALESCE(l."public_", FALSE) = FALSE`);
+    }
+
+    // Zoomed-out view with too many events → aggregate in PostGIS (ST_SnapToGrid).
+    // The browser then draws one labelled circle per grid cell instead of thousands of markers.
+    if (bbox && maxPoints) {
+      const where = ['COALESCE(o.active, true) = true',
+                     ...extraWhere.map(w => w.replace(/\$(\d+)/g, (_, n) => `$${Number(n) - 3}`))];
+      const fromWhere = `FROM event o LEFT JOIN event_type l ON l.event_type_id = o.event_type
+                         WHERE ${where.join(' AND ')}`;
+      const cnt = await pool.query(`SELECT count(*)::int AS n ${fromWhere}`, bbox);
+      const total = cnt.rows[0].n;
+      if (total > maxPoints) {
+        // 16 x 16 cells over the requested area (= about 8 x 8 on screen, since the
+        // browser asks for the visible view plus half a screen on every side)
+        const cellX = (bbox[2] - bbox[0]) / 16;
+        const cellY = (bbox[3] - bbox[1]) / 16;
+        // One row per cell, with the number of events of each event type in that cell
+        // (so the map can show e.g. "Air pollution 60 · Water pollution 58" for a cluster).
+        const cl = await pool.query(
+          `WITH per AS (
+             SELECT ST_SnapToGrid(o.geom, $5, $6) AS cell,
+                    l.event_type_name AS tname, l.event_type_name_translations AS tname_en,
+                    count(*) AS n, sum(ST_X(o.geom)) AS sx, sum(ST_Y(o.geom)) AS sy
+               ${fromWhere}
+              GROUP BY 1, 2, 3)
+           SELECT sum(n)::int AS count,
+                  sum(sx) / sum(n) AS lng,
+                  sum(sy) / sum(n) AS lat,
+                  json_agg(json_build_object('name', tname, 'name_en', tname_en, 'count', n)
+                           ORDER BY n DESC) AS types
+             FROM per
+            GROUP BY cell
+            ORDER BY count DESC`,
+          [...bbox, cellX, cellY]
+        );
+        return res.json({
+          clustered: true,
+          total,
+          cells: cl.rows.map(r => ({ lat: Number(r.lat), lng: Number(r.lng), count: r.count,
+                                     types: (r.types || []).map(t => ({ ...t, count: Number(t.count) })) })),
+        });
+      }
+    }
     
     const r = await pool.query(
       `
@@ -4788,9 +4934,10 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
       FROM event o
       LEFT JOIN event_type l ON l.event_type_id = o.event_type
       WHERE COALESCE(o.active, true) = true
+      ${extraWhere.map(w => `AND ${w}`).join('\n      ')}
       ORDER BY o.event_id DESC
       `,
-      [myId, myUser, myId]
+      params
     );
 
     let rows = r.rows.map((row) => {

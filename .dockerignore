@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log
+.git
+.github
+.env
+.env.*
+docker.env
+osrm-data
+.dide_cache
+Artillery-Analysis/outputs
+performance/results
+images
+*.md
+!README.md

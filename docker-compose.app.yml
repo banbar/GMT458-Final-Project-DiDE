@@ -1,0 +1,57 @@
+# DiDE: web application + PostGIS database
+#
+# Usage:
+#   cp docker.env.example docker.env      # then fill in PGPASSWORD, JWT_SECRET, EMAIL_ENCRYPTION_KEY
+#   docker compose --env-file docker.env -f docker-compose.app.yml up --build
+#   → http://localhost:3000
+#
+# The database schema and example users are created automatically on the first start.
+# To start again from an empty database: docker compose --env-file docker.env -f docker-compose.app.yml down -v
+
+services:
+  db:
+    image: imresamu/postgis:16-3.4
+    container_name: dide-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD}   # from docker.env (--env-file docker.env)
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+    volumes:
+      - dide-db-data:/var/lib/postgresql/data
+      # Scripts in this folder run once, in name order, when the database is first created
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/10_database_tables.sql:ro
+      - ./docs/initial_setup/2_example_experts.sql:/docker-entrypoint-initdb.d/20_example_experts.sql:ro
+      - ./docs/initial_setup/5_performance_indexes.sql:/docker-entrypoint-initdb.d/30_performance_indexes.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  app:
+    build: .
+    image: dide-app:latest
+    container_name: dide-app
+    restart: unless-stopped
+    env_file:
+      - docker.env
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      OSRM_AUTOSTART: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - dide-uploads:/app/public/uploads
+      - dide-cache:/app/.dide_cache
+    ports:
+      - "3000:3000"
+
+volumes:
+  dide-db-data:
+  dide-uploads:
+  dide-cache:
