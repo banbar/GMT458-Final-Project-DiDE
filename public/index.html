@@ -334,6 +334,7 @@
       } catch (e) {}
     })();
   </script>
+  <link rel="stylesheet" href="/analytics.css">
 </head>
 <body>
   <header>
@@ -639,12 +640,14 @@
           <button class="tab-btn active" data-tab="types-tab" data-i18n="eventTypes">Event Types</button>
           <button class="tab-btn" data-tab="users-tab" data-i18n="users">Users</button>
           <button class="tab-btn" data-tab="events-tab" data-i18n="events">Events</button>
+          <button class="tab-btn" data-tab="analytics-tab">Analytics</button>
           <button class="tab-btn" data-tab="companies-tab" data-i18n="companies">Companies</button>
           <button class="tab-btn" data-tab="newsletter-tab" data-i18n="newsletterTab">Newsletter</button>
           <button class="tab-btn" data-tab="veri-tipi-tab" data-i18n="existingData">Existing Data</button>
           <button class="tab-btn" data-tab="regions-tab" id="btn-regions-tab" data-i18n="findMyRegion" style="display:none;">Find My Region</button>
         </div>
 
+        <div id="analytics-tab" class="tab-content"></div>
         <div id="types-tab" class="tab-content active">
           <div class="panel">
             <div style="margin:6px 0;">
@@ -1444,6 +1447,7 @@
 
   <script src="/i18n/main.js"></script>
   <script src="/app.js"></script>
+  <script src="/analytics.js"></script>
   
   <script>
     window.addEventListener('languagechange', function(e) {

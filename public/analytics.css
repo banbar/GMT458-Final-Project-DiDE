@@ -1,0 +1,23 @@
+#analytics-tab { --ink:#182e49; --surface:#fff; --edge:#d7e1eb; color:var(--ink); padding:8px 0 20px; }
+.theme-dark #analytics-tab { --ink:#e4eefb; --surface:#142235; --edge:#39506a; }
+#analytics-tab .an-head, #analytics-tab form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:16px }
+#analytics-tab .an-head { justify-content:space-between; align-items:center; font-size:21px }
+#analytics-tab small { font-size:13px; opacity:.82 }
+#analytics-tab form label { display:grid; gap:6px; font-size:13px; margin:0; flex:1 1 118px }
+#analytics-tab form label:first-child { flex-basis:180px }
+#analytics-tab form :is(input,select,button) { box-sizing:border-box; min-width:0; width:100%; height:40px; margin:0; padding:6px 10px; font-size:14px; background:var(--surface); color:var(--ink); border:1px solid var(--edge); border-radius:8px }
+#analytics-tab form button { background:#145ac2; width:auto; color:white; cursor:pointer; padding:0 20px }
+#analytics-tab .an-stats, #analytics-tab .an-main { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:12px 0 }
+#analytics-tab .an-stats div, #analytics-tab .an-bars, #analytics-tab .an-map { border:1px solid var(--edge); border-radius:12px; background:var(--surface); padding:14px 18px; font-size:14px }
+#analytics-tab .an-stats strong { display:block; font-size:28px; margin-top:5px; font-variant-numeric:tabular-nums }
+#analytics-tab .an-main { grid-template-columns:minmax(0,1fr) minmax(240px,26%) }
+#analytics-tab .an-map { isolation:isolate; height:clamp(360px,49vh,600px); background:#e4ecf2; padding:0; color:#203553 }
+#analytics-tab .an-bars { overflow:auto; height:clamp(360px,49vh,600px); box-sizing:border-box }
+#analytics-tab .an-bars b { float:right }
+#analytics-tab .an-bars i { display:block; height:6px; margin:5px 0 12px; border-radius:4px }
+#analytics-tab h4 { font-size:16px; margin:8px 0 14px }
+@media(max-width:760px){
+  #analytics-tab .an-main {grid-template-columns:1fr}
+  #analytics-tab .an-stats {grid-template-columns:1fr 1fr}
+  #analytics-tab .an-bars {height:auto; max-height:400px}
+}
