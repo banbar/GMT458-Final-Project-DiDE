@@ -639,6 +639,7 @@
           <button class="tab-btn active" data-tab="types-tab" data-i18n="eventTypes">Event Types</button>
           <button class="tab-btn" data-tab="users-tab" data-i18n="users">Users</button>
           <button class="tab-btn" data-tab="events-tab" data-i18n="events">Events</button>
+          <button class="tab-btn" data-tab="analytics-tab">Analytics</button>
           <button class="tab-btn" data-tab="companies-tab" data-i18n="companies">Companies</button>
           <button class="tab-btn" data-tab="newsletter-tab" data-i18n="newsletterTab">Newsletter</button>
           <button class="tab-btn" data-tab="veri-tipi-tab" data-i18n="existingData">Existing Data</button>
@@ -829,6 +830,43 @@
             </div>
           </div>
         </div>
+
+        <!-- Analytics Tab -->
+<div id="analytics-tab" class="tab-content">
+  <div class="panel">
+    <h3>Environmental Event Statistics</h3>
+
+    <div class="analytics-cards" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:15px;">
+
+      <div class="card">
+        <h4>Total Active Events</h4>
+        <p id="analytics-total-events">Loading...</p>
+      </div>
+
+      <div class="card">
+        <h4>Total Likes</h4>
+        <p id="analytics-total-likes">Loading...</p>
+      </div>
+
+      <div class="card">
+        <h4>Event Types</h4>
+        <p id="analytics-type-count">Loading...</p>
+      </div>
+
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <h4>Events by Type</h4>
+      <div id="analytics-type-distribution">Loading...</div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <h4>Monthly Events</h4>
+      <div id="analytics-monthly-distribution">Loading...</div>
+    </div>
+
+  </div>
+</div>
 
         <!-- Events Tab -->
         <div id="events-tab" class="tab-content">

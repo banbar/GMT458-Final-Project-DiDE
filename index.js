@@ -6781,6 +6781,59 @@ app.delete('/api/admin/event/:id', adminOnly, async (req, res) => {
   }
 });
 
+
+// ===================== ANALYTICS API =====================
+app.get('/api/admin/analytics', adminOnly, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+
+    const summaryResult = await pool.query(`
+      SELECT
+        COUNT(*)::int AS total_events,
+        COALESCE(SUM(COALESCE(num_agrees, 0)), 0)::int AS total_likes,
+        COUNT(DISTINCT event_type)::int AS type_count
+      FROM event
+      WHERE COALESCE(active, true) = true
+    `);
+
+    const typeResult = await pool.query(`
+      SELECT
+        COALESCE(l.event_type_name, 'Unknown') AS event_type,
+        COUNT(*)::int AS event_count
+      FROM event o
+      LEFT JOIN event_type l
+        ON l.event_type_id = o.event_type
+      WHERE COALESCE(o.active, true) = true
+      GROUP BY l.event_type_name
+      ORDER BY event_count DESC
+    `);
+
+    const monthlyResult = await pool.query(`
+      SELECT
+        TO_CHAR(DATE_TRUNC('month', created_at), 'YYYY-MM') AS month,
+        COUNT(*)::int AS event_count
+      FROM event
+      WHERE COALESCE(active, true) = true
+        AND created_at IS NOT NULL
+      GROUP BY DATE_TRUNC('month', created_at)
+      ORDER BY DATE_TRUNC('month', created_at)
+    `);
+
+    res.json({
+      summary: summaryResult.rows[0],
+      byType: typeResult.rows,
+      byMonth: monthlyResult.rows
+    });
+
+  } catch (e) {
+    console.error('GET /api/admin/analytics error:', e);
+    res.status(500).json({
+      error: 'veritabani_hatasi',
+      message: getErrorMessage(req, 'veritabani_hatasi')
+    });
+  }
+});
+
 app.get('/api/admin/users', adminOnly, async (req, res) => {
   try {
     const includeInactive = String(req.query.includeInactive || '0') === '1';
