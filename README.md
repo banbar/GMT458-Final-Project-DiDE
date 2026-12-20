@@ -65,6 +65,39 @@ node --test tests/analytics.test.js
 node scripts/check-analytics.js
 ```
 
+## Apache JMeter load test
+
+On 20 December 2026, I tested the DiDE analytics API on my MacBook Air using Apache JMeter 5.6.3. The application, PostgreSQL and JMeter ran on the same computer. I used the [test plan](performance/analytics.jmx) and [Python runner](performance/run.py) with one authenticated supervisor session shared by all virtual users.
+
+Each stage lasted 30 seconds, including a 5-second ramp-up. Each virtual user waited 500 ms before each request. The same query selected all 105 test points and used a 2,000 m radius and a minimum of three points. The initial check returned 11 clusters. Each measured response had to return HTTP 200, the expected number of points and the required fields for the map.
+
+```http
+GET /api/admin/analytics?state=all&eps=2000&min=3
+```
+
+### Results
+
+| Virtual users | Requests | Errors | Mean (ms) | P95 (ms) | Max (ms) | Requests/s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 57 | 0 | 7.04 | 8 | 49 | 1.97 |
+| 10 | 535 | 0 | 6.04 | 8 | 82 | 18.28 |
+| 50 | 2,677 | 0 | 4.72 | 8 | 67 | 91.43 |
+| 100 | 5,334 | 0 | 5.83 | 14 | 68 | 182.45 |
+
+All 8,603 requests passed the response checks. At 100 virtual users, 95% of requests finished within 14 ms. The mean remained below 6 ms, but the 95th percentile increased from 8 ms at 50 users to 14 ms at 100 users.
+
+The [CSV summary](performance/summary_20261220.csv) uses the time from the first request start to the last response. JMeter's console summary covers a slightly longer interval. At 100 users these two windows gave 182.45 and 177.9 requests/s respectively. The table uses the CSV method throughout.
+
+These measurements cover a single local run per load level with a small test dataset. Login, browser rendering and map tiles were outside the timed requests. The results do not establish production capacity or the maximum number of independent users.
+
+### JMeter dashboard for 100 virtual users
+
+![JMeter statistics for the analytics endpoint](images/ss/after/jmeter_100_stats.png)
+
+![JMeter response time percentiles at 100 virtual users](images/ss/after/jmeter_100_percentiles.png)
+
+[Steps to repeat the test](performance/README.md)
+
 ## References
 
 1. Kitchin, R., Lauriault, T. P., & McArdle, G. (2015). [Knowing and governing cities through urban indicators, city benchmarking and real-time dashboards](https://doi.org/10.1080/21681376.2014.983149). *Regional Studies, Regional Science, 2*(1), 6–28.

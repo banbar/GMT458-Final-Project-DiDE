@@ -1,0 +1,4 @@
+runs/
+*.log
+*.jtl
+__pycache__/
