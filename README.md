@@ -4,6 +4,8 @@
 
 [Original project](https://github.com/banbar/GMT458-Final-Project-DiDE) · [Development branch](https://github.com/burakucncu/GMT458-Final-Project-DiDE/tree/2220674009-dide-enhancement) · [Original setup guide](#dide)
 
+[Run the isolated Docker demo](docker/README.md)
+
 ## What problem does the dashboard solve?
 
 A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.

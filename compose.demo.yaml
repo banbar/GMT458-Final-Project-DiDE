@@ -1,0 +1,62 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/db.Dockerfile
+    environment:
+      POSTGRES_DB: dide_demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${DEMO_DB:?Use bash docker/demo.sh up}
+      PGPASSWORD: ${DEMO_DB:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "demo", "-d", "dide_demo", "-c", "SELECT postgis_version() FROM public.event LIMIT 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3100:3000"
+    volumes:
+      - uploads:/app/public/uploads
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: demo
+      PGDATABASE: dide_demo
+      PGPASSWORD: ${DEMO_DB:?}
+      JWT_SECRET: ${DEMO_JWT:?}
+      EMAIL_ENCRYPTION_KEY: ${DEMO_EMAIL:?}
+      TOTP_ENC_KEY: ${DEMO_KEY:?}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?}
+      DEMO_BASE32: ${DEMO_BASE32:?}
+      PORT: "3000"
+      CORS_ORIGIN: http://localhost:3100,http://127.0.0.1:3100
+      SITE_TITLE: DiDE Ankara Demo
+      SITE_LOGO_URL: /DiDe-Logo.png
+      DEFAULT_LANG: TR
+      MAP_INITIAL_LAT: "39.93"
+      MAP_INITIAL_LNG: "32.85"
+      MAP_INITIAL_ZOOM: "11"
+      CASE_STUDY: Hacettepe
+      restrictGNSS: "false"
+      OPEN_DATA: "false"
+      SHOW_EVENTS_ON_LOGIN: "true"
+      BUFFER_RADIUS: "10"
+      EVENT_TYPE_VALIDITY_UNITS: "days;months;seconds"
+      OSRM_AUTOSTART: "false"
+      QFIELD_INGEST_INTERVAL_MS: "60000"
+    command: ["sh", "-ec", "node docker/seed.js && unset DEMO_PASSWORD DEMO_BASE32 && exec node index.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+volumes:
+  database:
+  uploads:
