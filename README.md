@@ -249,9 +249,9 @@ PGPOOL_MAX=150                                     # Max number of DB connection
                                                    
 
 # ── JWT SECURITY ──
-JWT_SECRET=dev-secret                              # Secret key used to sign JWT tokens — must be a long random string in production
+JWT_SECRET=replace_with_a_long_random_secret                              # Secret key used to sign JWT tokens — must be a long random string in production
                                                    #You can write whatever you want in this section, but write something that's not easily guessable.
-                                                   # Example: JWT_SECRET=xK9#mP2$qL8vRn5wYz
+                                                   # Example: JWT_SECRET=replace_with_a_long_random_secret
 # ── EMAIL VERIFICATION ──
 VERIFY_EMAIL_TEXT=terms_conditions.html            # HTML file displayed during email verification
                                                    # Example: VERIFY_EMAIL_TEXT=terms_conditions.html
@@ -497,7 +497,7 @@ nano .env
 Create your `.env` file using the parameters described in the [Environment Variables](#environment-variables) section above. Key values to update for production:
 
 - `CORS_ORIGIN=https://yourdomain.com`
-- `JWT_SECRET=a-very-strong-random-key`
+- `JWT_SECRET=replace_with_a_long_random_secret` 
 
 
 
