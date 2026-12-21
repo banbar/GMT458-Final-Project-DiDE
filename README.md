@@ -1,4 +1,132 @@
-<<<<<<< HEAD
+# GMT458 – Extending the DiDE Web GIS Project
+
+## Project Overview
+
+This project extends the openly available Digital Detectives of Environment (DiDE) Web GIS platform as part of the GMT458 Final Assignment.
+
+The original DiDE platform provides a location-based environmental event reporting and monitoring system. It uses Node.js, Express.js, PostgreSQL, PostGIS, and Leaflet.js.
+
+The objective of this assignment is to examine, improve, test, and document the existing application by introducing additional functionality and development practices.
+
+## Project Contributions
+
+## Academic Rationale
+
+The development of the Environmental Event Analytics Dashboard is supported by research on Web GIS, environmental monitoring, and spatial decision-support systems.
+
+Balla et al. (2022) demonstrate how Web GIS applications can be used to assess and visualize environmental monitoring data. Their research supports the importance of making environmental information easier to explore and understand through web-based visualization.
+
+Lan et al. (2020) present a web-based spatial decision-support system for monitoring water contamination. Their study highlights how GIS and database-based analysis can help users examine environmental conditions and support decision-making.
+
+These studies provide an academic basis for extending DiDE with an analytics dashboard. The dashboard aims to make collected environmental event statistics easier for administrators to review and interpret.
+
+## References
+
+1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. *ISPRS International Journal of Geo-Information, 11*(2), 108. https://doi.org/10.3390/ijgi11020108
+
+2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. *Annals of GIS, 26*(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
+
+### 1. Environmental Event Analytics Dashboard
+
+An analytics feature was added to the administration panel.
+
+The extension includes:
+- An API endpoint for retrieving environmental event statistics.
+- A dashboard interface for presenting event statistics.
+- Summary information such as total events and event-type distributions.
+
+### 2. Automated Tests
+
+Basic automated tests were introduced using Node.js's built-in test runner.
+
+The tests check whether essential project files and configuration files exist.
+
+**Test results:**
+- Total tests: 4
+- Passed: 4
+- Failed: 0
+
+These tests verify basic project structure and do not represent complete functional or integration testing.
+
+### 3. Performance Testing
+
+Apache JMeter was used to evaluate the response time of the application homepage.
+
+A test with 20 virtual users, a 10-second ramp-up period, and 5 iterations per user generated 100 requests.
+
+| Metric | Result |
+|---|---:|
+| Total requests | 100 |
+| Average response time | 2 ms |
+| Minimum response time | 0 ms |
+| Maximum response time | 17 ms |
+| Error rate | 0% |
+| Throughput | Approximately 10.5 requests/second |
+
+These results represent a short local test of the homepage endpoint and should not be interpreted as production capacity measurements.
+
+![JMeter Performance Test](images/ss/jmeter-results.png)
+
+### 4. Docker Configuration
+
+A Dockerfile and `.dockerignore` file were added to package the DiDE application into a Docker image.
+
+The Docker image was built successfully as `dide-webgis:1.0` and tested in a local container. The application was accessible through `http://localhost:3001`.
+
+**Build the Docker image:**
+
+```bash
+docker build -t dide-webgis:1.0 .
+```
+
+**Run the application:**
+
+```bash
+docker run -d --name dide-test -p 3001:3000 --env-file .env dide-webgis:1.0
+```
+
+The `.env` file must be created locally with the required database connection settings and application environment variables. It is not included in the repository for security reasons.
+
+**Check the running container:**
+
+```bash
+docker ps
+```
+
+The application can then be accessed at:
+
+`http://localhost:3001`
+
+The Docker image was tested locally. It has not been published to a public container registry.
+
+![Docker Container](images/ss/docker-container.png)
+
+### 5. Continuous Integration
+
+A GitHub Actions workflow was introduced to automatically install project dependencies and run automated tests when changes are pushed or pull requests are opened.
+
+The workflow completed successfully, with all four automated tests passing.
+
+![GitHub Actions CI](images/ss/github-actions.png)
+
+### 6. Deployment Status
+
+Cloud deployment and HTTPS configuration were not completed as part of this implementation. The application was tested locally and in a Docker container.
+
+## Development Environment
+
+- Node.js 22
+- PostgreSQL and PostGIS
+- Docker
+- Apache JMeter 5.6.3
+- GitHub Actions
+- Git and GitHub
+
+## Project Scope and Limitations
+
+The analytics extension and basic automated tests were implemented. The performance tests were limited to the homepage endpoint. Further functional testing, production deployment, HTTPS configuration, and automated deployment remain possible future improvements.
+
+
 # DiDe
 
 <div align="center">
@@ -147,9 +275,9 @@ PGPOOL_MAX=150                                     # Max number of DB connection
                                                    
 
 # ── JWT SECURITY ──
-JWT_SECRET=dev-secret                              # Secret key used to sign JWT tokens — must be a long random string in production
+JWT_SECRET=replace_with_a_long_random_secret                              # Secret key used to sign JWT tokens — must be a long random string in production
                                                    #You can write whatever you want in this section, but write something that's not easily guessable.
-                                                   # Example: JWT_SECRET=xK9#mP2$qL8vRn5wYz
+                                                   # Example: JWT_SECRET=replace_with_a_long_random_secret
 # ── EMAIL VERIFICATION ──
 VERIFY_EMAIL_TEXT=terms_conditions.html            # HTML file displayed during email verification
                                                    # Example: VERIFY_EMAIL_TEXT=terms_conditions.html
@@ -198,7 +326,7 @@ LICENSE_CITIZEN=citizen_license.txt
 LICENSE_EXPERT=expert_license.txt
 LICENSE_SUPERVISOR=expert_license.txt
 
-EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936fd341e
+EMAIL_ENCRYPTION_KEY=your_random_64_character_hex_key
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
@@ -395,7 +523,7 @@ nano .env
 Create your `.env` file using the parameters described in the [Environment Variables](#environment-variables) section above. Key values to update for production:
 
 - `CORS_ORIGIN=https://yourdomain.com`
-- `JWT_SECRET=a-very-strong-random-key`
+- `JWT_SECRET=replace_with_a_long_random_secret` 
 
 
 
@@ -621,10 +749,16 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 ---
 
-<div align="center">
+## References
 
+1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. ISPRS International Journal of Geo-Information, 11(2), 108. https://doi.org/10.3390/ijgi11020108
 
-</div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. Annals of GIS, 26(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
+
+## AI Usage and Learning Report
+
+### Use of AI
+
+Artificial intelligence tools, particularly ChatGPT, were used as supporting tools during the development of this project. AI assistance was used to understand the existing DiDE codebase, identify suitable improvements, troubleshoot errors, improve documentation, and prepare test procedures.
+
+The development process included reviewing the existing Node.js application, adding an Environmental Event Analytics Dashboard, preparing basic automated tests, configuring Docker, and setting up GitHub Actions. AI suggestions were reviewed and tested before being applied. The implementation and final decisions remained under the student's responsibility.git status

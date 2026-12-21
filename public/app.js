@@ -9738,6 +9738,70 @@ function initCompanyPanelUI() {
   });
 }
 
+
+async function loadAnalytics() {
+  if (!currentUser ||
+      (currentUser.role !== 'admin' && currentUser.role !== 'supervisor')) {
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/admin/analytics');
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || data.error || 'Analytics could not be loaded');
+    }
+
+    const summary = data.summary || {};
+
+    qs('#analytics-total-events').textContent =
+      Number(summary.total_events || 0).toLocaleString();
+
+    qs('#analytics-total-likes').textContent =
+      Number(summary.total_likes || 0).toLocaleString();
+
+    qs('#analytics-type-count').textContent =
+      Number(summary.type_count || 0).toLocaleString();
+
+    const typeContainer = qs('#analytics-type-distribution');
+    if (typeContainer) {
+      typeContainer.innerHTML = '';
+
+      if (!data.byType || data.byType.length === 0) {
+        typeContainer.textContent = 'No event data available.';
+      } else {
+        data.byType.forEach(item => {
+          const row = document.createElement('p');
+          row.textContent =
+            `${item.event_type}: ${Number(item.event_count).toLocaleString()}`;
+          typeContainer.appendChild(row);
+        });
+      }
+    }
+
+    const monthContainer = qs('#analytics-monthly-distribution');
+    if (monthContainer) {
+      monthContainer.innerHTML = '';
+
+      if (!data.byMonth || data.byMonth.length === 0) {
+        monthContainer.textContent = 'No monthly data available.';
+      } else {
+        data.byMonth.forEach(item => {
+          const row = document.createElement('p');
+          row.textContent =
+            `${item.month}: ${Number(item.event_count).toLocaleString()}`;
+          monthContainer.appendChild(row);
+        });
+      }
+    }
+
+  } catch (error) {
+    console.error('Analytics loading error:', error);
+    toast('Analytics could not be loaded: ' + error.message, 'error');
+  }
+}
+
 function initTabs() {
   const tabBtns = qsa('.tab-btn');
   const tabContents = qsa('.tab-content');
@@ -9815,6 +9879,9 @@ function initTabs() {
       } catch {}
       if (targetTab === 'companies-tab') { try { loadCompanies(); } catch {} }
       if (targetTab === 'newsletter-tab') { try { loadNewsletters(); } catch {} }
+      if (targetTab === 'analytics-tab') {
+        loadAnalytics();
+}
     });
   });
   try { initCompaniesUI(); } catch(e){ console.warn('initCompaniesUI', e); }
