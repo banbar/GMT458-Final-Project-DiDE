@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - 123456789-analytics
+      - 2220674023-analytics
   pull_request:
     branches:
       - main
@@ -40,7 +40,7 @@ jobs:
   publish:
     name: Publish Docker Image to GHCR
     needs: test
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/123456789-analytics'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/222067423-analytics'
     runs-on: ubuntu-latest
 
     permissions:
