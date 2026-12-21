@@ -725,10 +725,14 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 ## References
 
-1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. *ISPRS International Journal of Geo-Information, 11*(2), 108. https://doi.org/10.3390/ijgi11020108
+1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. ISPRS International Journal of Geo-Information, 11(2), 108. https://doi.org/10.3390/ijgi11020108
 
-2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. *Annals of GIS, 26*(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
+2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. Annals of GIS, 26(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
 
-3. Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. *Proceedings of the National Academy of Sciences, 122*(26), e2422633122. https://doi.org/10.1073/pnas.2422633122
+## AI Usage and Learning Report
 
-4. Pearce, H., Ahmad, B., Tan, B., Dolan-Gavitt, B., & Karri, R. (2022). Asleep at the Keyboard? Assessing the Security of GitHub Copilot's Code Contributions. *2022 IEEE Symposium on Security and Privacy*, 754–768. https://doi.org/10.1109/SP46214.2022.9833571
+### Use of AI
+
+Artificial intelligence tools, particularly ChatGPT, were used as supporting tools during the development of this project. AI assistance was used to understand the existing DiDE codebase, identify suitable improvements, troubleshoot errors, improve documentation, and prepare test procedures.
+
+The development process included reviewing the existing Node.js application, adding an Environmental Event Analytics Dashboard, preparing basic automated tests, configuring Docker, and setting up GitHub Actions. AI suggestions were reviewed and tested before being applied. The implementation and final decisions remained under the student's responsibility.git status
