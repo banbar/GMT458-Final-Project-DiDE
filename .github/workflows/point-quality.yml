@@ -27,7 +27,7 @@ jobs:
         run: docker compose -f compose.point-quality.yml down -v
   deploy:
     needs: test-and-build
-    if: github.event_name == 'push' && github.ref_name == 'main'
+    if: github.event_name == 'push' && github.ref_name == '2220674061-point-quality' && github.repository == 'keremefeyilmaz/GMT458-Final-Project-DiDE'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Render deployment after successful CI
