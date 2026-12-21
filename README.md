@@ -69,9 +69,35 @@ These results represent a short local test of the homepage endpoint and should n
 
 ### 4. Docker Configuration
 
-A Dockerfile and `.dockerignore` file were added to package the application.
+A Dockerfile and `.dockerignore` file were added to package the DiDE application into a Docker image.
 
-The Docker image was built successfully and the application was tested in a local container.
+The Docker image was built successfully as `dide-webgis:1.0` and tested in a local container. The application was accessible through `http://localhost:3001`.
+
+**Build the Docker image:**
+
+```bash
+docker build -t dide-webgis:1.0 .
+```
+
+**Run the application:**
+
+```bash
+docker run -d --name dide-test -p 3001:3000 --env-file .env dide-webgis:1.0
+```
+
+The `.env` file must be created locally with the required database connection settings and application environment variables. It is not included in the repository for security reasons.
+
+**Check the running container:**
+
+```bash
+docker ps
+```
+
+The application can then be accessed at:
+
+`http://localhost:3001`
+
+The Docker image was tested locally. It has not been published to a public container registry.
 
 ![Docker Container](images/ss/docker-container.png)
 
