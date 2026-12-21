@@ -1,4 +1,84 @@
-<<<<<<< HEAD
+# GMT458 – Extending the DiDE Web GIS Project
+
+## Project Overview
+
+This project extends the openly available Digital Detectives of Environment (DiDE) Web GIS platform as part of the GMT458 Final Assignment.
+
+The original DiDE platform provides a location-based environmental event reporting and monitoring system. It uses Node.js, Express.js, PostgreSQL, PostGIS, and Leaflet.js.
+
+The objective of this assignment is to examine, improve, test, and document the existing application by introducing additional functionality and development practices.
+
+## Project Contributions
+
+### 1. Environmental Event Analytics Dashboard
+
+An analytics feature was added to the administration panel.
+
+The extension includes:
+- An API endpoint for retrieving environmental event statistics.
+- A dashboard interface for presenting event statistics.
+- Summary information such as total events and event-type distributions.
+
+### 2. Automated Tests
+
+Basic automated tests were introduced using Node.js's built-in test runner.
+
+The tests check whether essential project files and configuration files exist.
+
+**Test results:**
+- Total tests: 4
+- Passed: 4
+- Failed: 0
+
+These tests verify basic project structure and do not represent complete functional or integration testing.
+
+### 3. Performance Testing
+
+Apache JMeter was used to evaluate the response time of the application homepage.
+
+A test with 20 virtual users, a 10-second ramp-up period, and 5 iterations per user generated 100 requests.
+
+| Metric | Result |
+|---|---:|
+| Total requests | 100 |
+| Average response time | 2 ms |
+| Minimum response time | 0 ms |
+| Maximum response time | 17 ms |
+| Error rate | 0% |
+| Throughput | Approximately 10.5 requests/second |
+
+These results represent a short local test of the homepage endpoint and should not be interpreted as production capacity measurements.
+
+### 4. Docker Configuration
+
+A Dockerfile and `.dockerignore` file were added to package the application.
+
+The Docker image was built successfully and the application was tested in a local container.
+
+### 5. Continuous Integration
+
+A GitHub Actions workflow was introduced to automatically install project dependencies and run automated tests when changes are pushed or pull requests are opened.
+
+The workflow completed successfully, with all four automated tests passing.
+
+### 6. Deployment Status
+
+Cloud deployment and HTTPS configuration were not completed as part of this implementation. The application was tested locally and in a Docker container.
+
+## Development Environment
+
+- Node.js 22
+- PostgreSQL and PostGIS
+- Docker
+- Apache JMeter 5.6.3
+- GitHub Actions
+- Git and GitHub
+
+## Project Scope and Limitations
+
+The analytics extension and basic automated tests were implemented. The performance tests were limited to the homepage endpoint. Further functional testing, production deployment, HTTPS configuration, and automated deployment remain possible future improvements.
+
+
 # DiDe
 
 <div align="center">
@@ -621,10 +701,33 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 ---
 
+## References
+
+1. Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. *Proceedings of the National Academy of Sciences, 122*(26), e2422633122. https://doi.org/10.1073/pnas.2422633122
+
+2. Pearce, H., Ahmad, B., Tan, B., Dolan-Gavitt, B., & Karri, R. (2022). Asleep at the Keyboard? Assessing the Security of GitHub Copilot's Code Contributions. *2022 IEEE Symposium on Security and Privacy*, 754–768. https://doi.org/10.1109/SP46214.2022.9833571
+
+## AI Usage and Learning Report
+
+ChatGPT was used as a supporting tool during this project to understand the existing code, implement new features, troubleshoot errors, and prepare documentation.
+
+Example prompts:
+- "Help me add an analytics dashboard."
+- "Help me configure Docker and GitHub Actions."
+- "Explain and fix the errors I encounter."
+
+AI suggestions were reviewed and tested during development. The project helped me gain practical experience with Web GIS development, automated testing, Docker, GitHub Actions, and performance testing.
+
+AI was used to support the development process, not to replace my own learning and work.
+
+![JMeter Performance Test](images/ss/jmeter-results.png)
+
+![Docker Container](images/ss/docker-container.png)
+
+![GitHub Actions CI](images/ss/github-actions.png)
+
 <div align="center">
 
 
 </div>
-=======
 # GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
