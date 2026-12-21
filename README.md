@@ -10,6 +10,22 @@ The objective of this assignment is to examine, improve, test, and document the 
 
 ## Project Contributions
 
+## Academic Rationale
+
+The development of the Environmental Event Analytics Dashboard is supported by research on Web GIS, environmental monitoring, and spatial decision-support systems.
+
+Balla et al. (2022) demonstrate how Web GIS applications can be used to assess and visualize environmental monitoring data. Their research supports the importance of making environmental information easier to explore and understand through web-based visualization.
+
+Lan et al. (2020) present a web-based spatial decision-support system for monitoring water contamination. Their study highlights how GIS and database-based analysis can help users examine environmental conditions and support decision-making.
+
+These studies provide an academic basis for extending DiDE with an analytics dashboard. The dashboard aims to make collected environmental event statistics easier for administrators to review and interpret.
+
+## References
+
+1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. *ISPRS International Journal of Geo-Information, 11*(2), 108. https://doi.org/10.3390/ijgi11020108
+
+2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. *Annals of GIS, 26*(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
+
 ### 1. Environmental Event Analytics Dashboard
 
 An analytics feature was added to the administration panel.
@@ -49,17 +65,23 @@ A test with 20 virtual users, a 10-second ramp-up period, and 5 iterations per u
 
 These results represent a short local test of the homepage endpoint and should not be interpreted as production capacity measurements.
 
+![JMeter Performance Test](images/ss/jmeter-results.png)
+
 ### 4. Docker Configuration
 
 A Dockerfile and `.dockerignore` file were added to package the application.
 
 The Docker image was built successfully and the application was tested in a local container.
 
+![Docker Container](images/ss/docker-container.png)
+
 ### 5. Continuous Integration
 
 A GitHub Actions workflow was introduced to automatically install project dependencies and run automated tests when changes are pushed or pull requests are opened.
 
 The workflow completed successfully, with all four automated tests passing.
+
+![GitHub Actions CI](images/ss/github-actions.png)
 
 ### 6. Deployment Status
 
@@ -278,7 +300,7 @@ LICENSE_CITIZEN=citizen_license.txt
 LICENSE_EXPERT=expert_license.txt
 LICENSE_SUPERVISOR=expert_license.txt
 
-EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936fd341e
+EMAIL_ENCRYPTION_KEY=your_random_64_character_hex_key
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
@@ -703,31 +725,10 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 ## References
 
-1. Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. *Proceedings of the National Academy of Sciences, 122*(26), e2422633122. https://doi.org/10.1073/pnas.2422633122
+1. Balla, D., Zichar, M., Kiss, E., Szabó, G., & Mester, T. (2022). Possibilities for Assessment and Geovisualization of Spatial and Temporal Water Quality Data Using a WebGIS Application. *ISPRS International Journal of Geo-Information, 11*(2), 108. https://doi.org/10.3390/ijgi11020108
 
-2. Pearce, H., Ahmad, B., Tan, B., Dolan-Gavitt, B., & Karri, R. (2022). Asleep at the Keyboard? Assessing the Security of GitHub Copilot's Code Contributions. *2022 IEEE Symposium on Security and Privacy*, 754–768. https://doi.org/10.1109/SP46214.2022.9833571
+2. Lan, Y., Tang, W., Dye, S., & Delmelle, E. (2020). A web-based spatial decision support system for monitoring the risk of water contamination in private wells. *Annals of GIS, 26*(3), 293–309. https://doi.org/10.1080/19475683.2020.1798508
 
-## AI Usage and Learning Report
+3. Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. *Proceedings of the National Academy of Sciences, 122*(26), e2422633122. https://doi.org/10.1073/pnas.2422633122
 
-ChatGPT was used as a supporting tool during this project to understand the existing code, implement new features, troubleshoot errors, and prepare documentation.
-
-Example prompts:
-- "Help me add an analytics dashboard."
-- "Help me configure Docker and GitHub Actions."
-- "Explain and fix the errors I encounter."
-
-AI suggestions were reviewed and tested during development. The project helped me gain practical experience with Web GIS development, automated testing, Docker, GitHub Actions, and performance testing.
-
-AI was used to support the development process, not to replace my own learning and work.
-
-![JMeter Performance Test](images/ss/jmeter-results.png)
-
-![Docker Container](images/ss/docker-container.png)
-
-![GitHub Actions CI](images/ss/github-actions.png)
-
-<div align="center">
-
-
-</div>
-# GMT458-Final-Project-DiDE
+4. Pearce, H., Ahmad, B., Tan, B., Dolan-Gavitt, B., & Karri, R. (2022). Asleep at the Keyboard? Assessing the Security of GitHub Copilot's Code Contributions. *2022 IEEE Symposium on Security and Privacy*, 754–768. https://doi.org/10.1109/SP46214.2022.9833571
