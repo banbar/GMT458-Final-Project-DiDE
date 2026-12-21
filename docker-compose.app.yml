@@ -1,0 +1,101 @@
+# DiDe application stack: PostgreSQL/PostGIS + the web app.
+#
+#   docker compose -f docker-compose.app.yml up -d                 # pull images (or build)
+#   docker compose -f docker-compose.app.yml --profile demo up -d  # + 500 demo events and users
+#   open http://localhost:3000
+#
+# Settings come from the environment or an .env file next to this file
+# (see .env.docker.example). The defaults below are for local testing only.
+# The routing services (OSRM) stay in docker-compose.yml and are optional.
+
+name: dide
+
+services:
+  db:
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide-postgis:17
+    build: ./docker/db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+      POSTGRES_USER: ${PGUSER:-dide}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-dide_local_only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/1_database_tables.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  app:
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide:${DIDE_TAG:-latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-dide_db}
+      PGUSER: ${PGUSER:-dide}
+      PGPASSWORD: ${PGPASSWORD:-dide_local_only}
+      PGPOOL_MAX: ${PGPOOL_MAX:-50}
+      JWT_SECRET: ${JWT_SECRET:-local-only-7c1e9a4f2b8d6e3a5c0f1b2d4e6a8c9f}
+      EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:-local-only-9f3b2c7d1e8a4b6c5d0e2f1a3b4c5d6e}
+      VERIFY_EMAIL_TEXT: terms_conditions.html
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-noreply@example.org}
+      SMTP_PASS: ${SMTP_PASS:-unused}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-DiDe}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@example.org}
+      SITE_TITLE: ${SITE_TITLE:-DiDe}
+      SITE_LOGO_URL: /DiDe-Logo.png
+      ALLOWED_EMAIL_DOMAIN: ${ALLOWED_EMAIL_DOMAIN:-}
+      MAP_INITIAL_LAT: ${MAP_INITIAL_LAT:-39.8686}
+      MAP_INITIAL_LNG: ${MAP_INITIAL_LNG:-32.7346}
+      MAP_INITIAL_ZOOM: ${MAP_INITIAL_ZOOM:-15}
+      DEFAULT_LANG: ${DEFAULT_LANG:-EN}
+      CASE_STUDY: ${CASE_STUDY:-Hacettepe}
+      AGGREGATION_LAYER: ""
+      Display_Attribute: ""
+      QFIELD_SYNC_ROOT: ""
+      restrictGNSS: ${restrictGNSS:-false}
+      OPEN_DATA: ${OPEN_DATA:-false}
+      LICENSE_CITIZEN: citizen_license.txt
+      LICENSE_EXPERT: expert_license.txt
+      LICENSE_SUPERVISOR: expert_license.txt
+      EVENT_TYPE_VALIDITY_UNITS: days
+      OSRM_AUTOSTART: "false"
+      FEED_CACHE: ${FEED_CACHE:-true}
+      FEED_CACHE_MAX_AGE_MS: ${FEED_CACHE_MAX_AGE_MS:-60000}
+      EXPIRY_SWEEP_INTERVAL_MS: ${EXPIRY_SWEEP_INTERVAL_MS:-15000}
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/public/uploads
+
+  # One-shot demo data: 5 event types, 8 experts (expert1..expert8 / Expert123.), N events.
+  seed:
+    profiles: ["demo"]
+    image: ${DIDE_REGISTRY:-ghcr.io/dilamakar}/dide-postgis:17
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${PGDATABASE:-dide_db}
+      PGUSER: ${PGUSER:-dide}
+      PGPASSWORD: ${PGPASSWORD:-dide_local_only}
+    volumes:
+      - ./perf/seed:/seed:ro
+    entrypoint: ["psql", "-v", "n=${SEED_EVENTS:-500}", "-v", "area=${SEED_AREA:-campus}", "-f", "/seed/seed_events.sql"]
+    restart: "no"
+
+volumes:
+  pgdata:
+  uploads:

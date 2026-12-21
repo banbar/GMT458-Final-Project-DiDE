@@ -8,13 +8,15 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "generate-2fa": "node generate-2fa-secret.js",
-    "test": "echo \"No tests specified\" && exit 0",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "pw:install": "playwright install",
     "mobile:ios": "node scripts/mobile-run.js --platform=ios --url=http://localhost:3000",
     "mobile:android": "node scripts/mobile-run.js --platform=android --url=http://localhost:3000",
     "dev:ios": "npm-run-all -p dev mobile:ios",
     "dev:android": "npm-run-all -p dev mobile:android",
-    "dev:both": "npm-run-all -p dev mobile:ios mobile:android"
+    "dev:both": "npm-run-all -p dev mobile:ios mobile:android",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"test/integration/**/*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -27,6 +29,7 @@
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
+    "mime-types": "^3.0.2",
     "multer": "^2.0.2",
     "nodemailer": "^9.0.5",
     "pg": "^8.16.3",
@@ -37,5 +40,8 @@
     "@playwright/test": "^1.48.0",
     "nodemon": "^3.1.10",
     "npm-run-all": "^4.1.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

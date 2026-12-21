@@ -1,0 +1,13 @@
+# HTTPS reverse proxy. Caddy obtains and renews a Let's Encrypt certificate for
+# DIDE_DOMAIN automatically (ports 80 and 443 must be open).
+{$DIDE_DOMAIN} {
+	reverse_proxy app:3000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}
