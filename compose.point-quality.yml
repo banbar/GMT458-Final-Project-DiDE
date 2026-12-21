@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: dide
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: dide_db
+    volumes:
+      - quality-db:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/10-dide.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dide -d dide_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.point-quality
+    image: dide-point-quality:local
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: dide
+      PGDATABASE: dide_db
+      PORT: 3000
+      NODE_ENV: development
+      OSRM_AUTOSTART: 'false'
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - quality-uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  quality-db:
+  quality-uploads:

@@ -1,0 +1,18 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {validatePoint, inspect} = require('../public/point-quality/validator.js');
+const point = (coordinates,properties={})=>({type:'Feature',geometry:{type:'Point',coordinates},properties});
+const collection = features=>({type:'FeatureCollection',features});
+test('valid Ankara position',()=>assert.equal(validatePoint(point([32.73,39.87])),null));
+test('boundary coordinates and altitude',()=>{for(const c of [[-180,-90],[180,90],[0,0,100]])assert.equal(validatePoint(point(c)),null)});
+test('longitude bounds',()=>assert.equal(validatePoint(point([180.01,39])),'LONGITUDE_RANGE'));
+test('latitude bounds',()=>assert.equal(validatePoint(point([32,-90.01])),'LATITUDE_RANGE'));
+test('reject strings, short/long positions, NaN and infinite altitude',()=>{for(const c of [['32',39],[32],[32,39,0,0],[NaN,39],[32,39,Infinity]])assert.equal(validatePoint(point(c)),'INVALID_POSITION')});
+test('null features do not crash',()=>assert.equal(validatePoint(null),'NOT_FEATURE'));
+test('non-point geometry',()=>assert.equal(validatePoint({type:'Feature',geometry:{type:'LineString',coordinates:[]},properties:{}}),'NOT_POINT'));
+test('properties must be object or null',()=>{assert.equal(validatePoint(point([0,0],[])),'INVALID_PROPERTIES');assert.equal(validatePoint(point([0,0],null)),null)});
+test('duplicate warning preserves records and original row number',()=>{const a=point([32,39]);const b=point([32,39],{name:'different'});const r=inspect(collection([a,null,b]));assert.equal(r.validCount,2);assert.equal(r.invalidCount,1);assert.equal(r.duplicateCount,1);assert.deepEqual(r.issues,[{row:2,level:'error',code:'NOT_FEATURE'},{row:3,level:'warning',code:'SAME_LOCATION',firstRow:1}]);assert.deepEqual(r.cleaned.features,[a,b]);});
+test('empty collection',()=>assert.equal(inspect(collection([])).total,0));
+test('malformed collection',()=>assert.throws(()=>inspect({features:[]} ),TypeError));
+test('feature limit',()=>assert.throws(()=>inspect(collection(Array(100001).fill(null))),RangeError));
+test('does not mutate input',()=>{const data=collection([point([1,2]),null]);const before=JSON.stringify(data);inspect(data);assert.equal(JSON.stringify(data),before)});

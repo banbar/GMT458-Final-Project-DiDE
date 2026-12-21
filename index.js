@@ -18,6 +18,7 @@ const multer = require('multer');
 const mimeTypes = require('mime-types');
 
 
+const { validatePoint: validateImportPoint } = require('./public/point-quality/validator.js');
 const app = express();
 
 /* ===================== GENEL ===================== */
@@ -7464,12 +7465,8 @@ app.post('/api/import/geojson', adminOnly, express.json({ limit: '50mb' }), asyn
     let inserted = 0, skipped = 0;
 
     for (const f of features) {
-      if (!f.geometry || f.geometry.type !== 'Point' || !Array.isArray(f.geometry.coordinates)) {
-        skipped++;
-        continue;
-      }
+      if (validateImportPoint(f)) { skipped++; continue; }
       const [lng, lat] = f.geometry.coordinates;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) { skipped++; continue; }
 
       const description = description_column && f.properties
         ? String(f.properties[description_column] ?? '') : '';

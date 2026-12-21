@@ -1,0 +1,38 @@
+name: DiDE Point Quality CI/CD
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/point-quality.test.cjs
+      - run: node --check index.js && node --check public/point-quality/ui.js
+      - run: grep -F 'validateImportPoint(f)' index.js
+      - run: node tools/make-local-env.cjs
+      - run: docker compose -f compose.point-quality.yml up -d --build
+      - name: Smoke test
+        run: |
+          curl --retry 30 --retry-all-errors --retry-delay 4 -fsS http://localhost:3000/point-quality/ | grep 'Check point data'
+          curl -fsS http://localhost:3000/api/public/event_types | python -c 'import json,sys; assert isinstance(json.load(sys.stdin),list)'
+      - if: failure()
+        run: docker compose -f compose.point-quality.yml logs --tail=100
+      - if: always()
+        run: docker compose -f compose.point-quality.yml down -v
+  deploy:
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deployment after successful CI
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then echo 'No deployment hook configured'; exit 1; fi
+          curl -fsS -X POST "$DEPLOY_HOOK" > /dev/null
