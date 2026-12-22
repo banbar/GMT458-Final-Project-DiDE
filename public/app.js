@@ -4554,14 +4554,20 @@ function ensureExportControl() {
   __exportCtrlAdded = false;
 }
 
-/* Harita lejantı KALDIRILDI (tüm haritalarda: ana harita, olaylar haritası,
-   aggregation/bölge haritası, profil haritası). Lejant üreten kod silindi;
-   bu fonksiyon yalnızca eski/önbellekten kalmış bir lejant varsa onu temizler.
-   Çağrı yerleri korunduğu için mevcut akışlar bozulmaz. */
+/* Main map legend for the environmental severity marker colours. */
 function ensureMapLegend(mapInstance) {
-  if (!mapInstance || typeof mapInstance.getContainer !== 'function') return;
+  if (!mapInstance || mapInstance !== map || typeof mapInstance.getContainer !== 'function') return;
   try {
-    mapInstance.getContainer().querySelectorAll('.map-legend').forEach(el => el.remove());
+    const host = mapInstance.getContainer();
+    if (host.querySelector('.map-legend')) return;
+    const legend = document.createElement('div');
+    legend.className = 'map-legend';
+    legend.style.cssText = 'position:absolute;right:10px;bottom:18px;z-index:700;background:rgba(255,255,255,.95);padding:8px 10px;border-radius:7px;box-shadow:0 1px 5px rgba(0,0,0,.25);font:12px/1.6 Arial,sans-serif;color:#222;';
+    legend.innerHTML = '<div style="font-weight:700;margin-bottom:3px;">Environmental severity</div>' +
+      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:6px;"></span>Low</div>' +
+      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-right:6px;"></span>Medium</div>' +
+      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#dc2626;margin-right:6px;"></span>High</div>';
+    host.appendChild(legend);
   } catch {}
 }
 
@@ -4800,11 +4806,15 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
-function iconForEvent(evt){
-  const forceBlue = (window.FORCE_BLUE_MARKERS === true);
+function environmentalSeverityLabel(value){
+  const labels = { low: 'Low', medium: 'Medium', high: 'High' };
+  return labels[String(value || 'medium').toLowerCase()] || 'Medium';
+}
 
-  const mine = forceBlue ? false : !!evt.is_mine;
-  const color = mine ? COLOR_MINE : COLOR_OTHER;
+function iconForEvent(evt){
+  // Environmental severity is encoded by marker color: low=green, medium=orange, high=red.
+  const severityColors = { low: '#16a34a', medium: '#f59e0b', high: '#dc2626' };
+  const color = severityColors[String(evt.environmental_severity || 'medium').toLowerCase()] || COLOR_OTHER;
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
   const hasVideos = Array.isArray(evt.video_urls) && evt.video_urls.length > 0;
@@ -11749,6 +11759,7 @@ async function loadExistingEvents(opts = {}) {
           <span class="badge ${e2.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e2.is_mine ? t('mine') : t('other')}</span>
         </div>
         ${turHtml}
+        <div class="popup-meta"><b>Environmental severity:</b> ${environmentalSeverityLabel(e2.environmental_severity)}</div>
         <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
@@ -11819,11 +11830,13 @@ function beginEdit(evt){
   editingEventId = evt.event_id;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
+  const severity = qs('#environmental_severity');
   const lat = qs('#lat');
   const lng = qs('#lng');
 
   if (sel) sel.value = evt.event_type_id ? String(evt.event_type_id) : '';
   if (ac)  ac.value  = evt.description || '';
+  if (severity) severity.value = evt.environmental_severity || 'medium';
   if (lat) lat.value = String(Number(evt.latitude));
   if (lng) lng.value = String(Number(evt.longitude));
 
@@ -11898,10 +11911,12 @@ function resetEdit(){
   const eid = qs('#edit-id'); 
   if (eid) eid.textContent = '';
   const ac = qs('#aciklama'); 
+  const severity = qs('#environmental_severity');
   const lat = qs('#lat'); 
   const lng = qs('#lng'); 
   const sel = qs('#event_type');
   if (ac) ac.value = ''; 
+  if (severity) severity.value = 'medium';
   if (lat) lat.value = ''; 
   if (lng) lng.value = '';
   if (sel) {
@@ -11957,6 +11972,7 @@ async function submitOlay(){
   const payload = {
     event_type: sel && sel.value ? parseInt(sel.value, 10) : null,
     description: ac ? ac.value.trim() : '',
+    environmental_severity: qs('#environmental_severity')?.value || 'medium',
     latitude: lat ? parseFloat(lat.value) : NaN,
     longitude: lng ? parseFloat(lng.value) : NaN,
     photo_urls: Array.isArray(photoUrls) ? photoUrls : (photoUrls ? [photoUrls] : []),

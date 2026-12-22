@@ -1,4 +1,33 @@
-<<<<<<< HEAD
+# Final Project Report — Environmental Severity in DiDE
+
+## Contribution
+
+This extension represents the perceived severity of an environmental observation using low, medium and high levels. The event form provides a selector, and the application handles the selected value for storage. Missing values default to medium. These levels are subjective assessments, and should not be treated as measured environmental risk.
+
+A structured field can help supervisors compare reports and prioritize follow-up. Research on volunteered geographic information emphasizes the importance of assessing data quality and understanding how participation affects observations.
+
+## References
+
+- Senaratne, H., Mobasheri, A., Ali, A. L., Capineri, C., and Haklay, M. (2017). A review of volunteered geographic information quality assessment methods. International Journal of Geographical Information Science. https://doi.org/10.1080/13658816.2016.1189556
+- Brown, G. (2017). A Review of Sampling Effects and Response Bias in Internet Participatory Mapping (PPGIS/PGIS/VGI). Transactions in GIS. https://doi.org/10.1111/tgis.12207
+
+These are candidate references. Verify Scopus indexing through the university library before submission.
+
+## Unit tests
+
+Run `npm test`. Four tests cover supported values, normalization, default behavior and unsupported inputs. The local run passed all four tests. Browser and database integration remain to be verified.
+
+## Submission checklist
+
+- Capture the event form and a saved event in images/ss.
+- Run the required JMeter performance experiment and record its environment and results.
+- Verify Docker startup using the project setup instructions.
+- Record the deployed HTTPS address and GitHub Actions run.
+- Write the personal AI usage reflection and include the actual prompts.
+- Open a pull request from a branch beginning with the student ID.
+
+---
+
 # DiDe
 
 <div align="center">
@@ -611,6 +640,28 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+\
+## Local JMeter performance experiment
+
+Apache JMeter 5.6.3 was used in non-GUI mode against the local Docker deployment at 127.0.0.1:3000. The sampler requests the homepage only, without browser assets or authentication. Each virtual user makes 10 requests with a 5-second ramp-up setting. These short runs are preliminary measurements and do not establish production capacity.
+
+| Users | Samples | Mean (ms) | P95 (ms) | Errors |
+|---:|---:|---:|---:|---:|
+| 1 | 10 | 9.9 | 58 | 0 |
+| 5 | 50 | 4.3 | 6 | 0 |
+| 10 | 100 | 4.1 | 6 | 0 |
+
+The 10-user HTML dashboard is in [performance/dashboard](performance/dashboard/index.html). Raw samples and the test plan are in [performance](performance/).
+
+To repeat with JMeter installed, run from the repository root in PowerShell
+
+```powershell
+jmeter -n -t performance/local-homepage.jmx -Jusers=10 -Jloops=10 -Jramp=5 -l performance/repeat.jtl
+```
+
+Use a new result filename for each run. P95 uses the nearest-rank method.
+
+
+## AI usage
+
+See the [AI usage reflection draft](docs/ai-usage-draft.md). The student should review and personalize it before submission.
