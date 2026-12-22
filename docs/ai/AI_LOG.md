@@ -29,6 +29,23 @@ The prompts are quoted as written, with an English translation. One swear word i
 | 17 | "Review these changes and my actual prompts, update the AI usage section (especially Prompts used) in `README.md` to match them strictly, and show `git status` and `git diff --stat`." | | Section 7 and this log were updated |
 | 18 | *(new text for README Section 7)* "bunu da ekle abi" | "Add this too" | Claude replaced the older text of Section 7 with it, corrected the number of tests to 14, and added the note above the prompt list |
 
+After prompt 18, the messages were about carrying out the remaining steps: pushing the code, reporting CI errors and sending results.
+
+## Work carried out with AI
+
+This is a summary written after the work was done, not the wording of the prompts. The prompts are listed above.
+
+1. **Architecture & Spatial Analysis:** Designed a hotspot detection service for DiDE event data using PostGIS `ST_ClusterDBSCAN`, with dynamic UTM transformation for meter-based `eps`, `ST_ConvexHull`/`ST_Buffer` polygons, and parameterized SQL queries.
+2. **Input Validation & Security:** Added strict validation for date ranges, numeric parameters, and event types on the Express hotspot endpoint to prevent malformed requests and SQL injection.
+3. **Performance & Caching Strategy:** Compared database indexing against a 30-second in-memory cache (`HOTSPOT_CACHE_MS`) for reducing `ST_ClusterDBSCAN` load, and summarized the cache staleness trade-off.
+4. **Load Testing Setup:** Prepared and ran a JMeter 2.13 test plan simulating 10, 25, and 50 concurrent users against the hotspot endpoint with 10,000 events, using a small launcher because the packaged version could not open the plan.
+5. **Unit & Integration Testing:** Wrote unit and integration tests covering boundary values, filters, and error responses, and excluded the load test scripts from the test runner.
+6. **Frontend Map & Dependency Pinning:** Built the GeoJSON hotspot layer with Leaflet, pinned `leaflet.markercluster` to 1.5.3, and verified the page with Playwright.
+7. **Localization & Error Handling:** Added the texts and the error message of the new feature to the EN, TR, and IT translation files.
+8. **CI/CD & Containerization:** Created a Docker Compose setup with PostgreSQL 16 + PostGIS, a GitHub Actions workflow that blocks image builds until tests pass (`needs: test`), and the Render configuration file.
+9. **Documentation Draft:** Summarized the API endpoint, spatial methodology, environment variable, and test commands in the `README.md` draft.
+10. **Follow-up Work:** Added `eps` boundary tests and SQL injection tests, added the density column, compared 10-second and 30-second caches, and reviewed the query for SQL injection.
+
 ## What the AI produced
 
 | Part | Files |
@@ -54,11 +71,11 @@ The prompts are quoted as written, with an English translation. One swear word i
 | The first CI/CD run could not publish the image (`error from registry: denied`), although the tests and the container check had passed | Docker adds attestations by default, which turns the image into an index that GHCR refused for a new package | Attestations were turned off and the image was labelled with its repository |
 | The JMeter job of the CI/CD workflow stopped as soon as the load test began | JMeter needs the parent of its report folder to exist, and the workflow had not created it | The workflow now creates the folder first |
 
-## Not verified by the AI
+## Verification status
 
 As of 22 December 2026:
 
 - In the first GitHub Actions run, the tests passed and the Docker image was built, started and checked. Publishing the image failed and was then corrected.
-- The first run of the JMeter job failed and was then corrected.
-- The Render deployment had not been run.
-- The Scopus status of the two references had not been confirmed.
+- The JMeter job failed in its first run. After the correction, the whole workflow, including JMeter 5.6.3, finished successfully.
+- The site was deployed on Render. The health check, the public map, marker clustering, signing in as a supervisor and the Hotspots tab worked over HTTPS, and the four demo hotspots were found.
+- Both references were found in Scopus.

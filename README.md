@@ -18,6 +18,8 @@
 
 This project adds a **Hotspots** tab to the supervisor panel. It finds places where events are densely packed, draws them as polygons, ranks them by number of events, and shows which event type dominates each one. The supervisor chooses the search distance, the minimum number of events, the event type and the dates. The result can be downloaded as GeoJSON.
 
+![The Hotspots tab on the live site with four hotspots around Beytepe](images/ss/live-hotspots.jpg)
+
 ### Why DiDE needs it
 
 Supervisors manage the overall quality of data collection, so they need to know where reports concentrate. The existing thematic map counts events per grid cell. It needs an aggregation layer, and a cell border can split one problem area into several cells. Marker clusters change with the zoom level, so they are not a stable analysis result either.
@@ -76,6 +78,27 @@ The load test (`performance/hotspots.jmx`) requests hotspots among 10,000 synthe
 - **With the cache**, 50 users get a median of 36 ms. The cost is that a result can be up to 30 seconds old.
 - Identical requests that arrive together share one database query.
 
+**Repeated with JMeter 5.6.3.** The same test was run again on GitHub Actions ([run 5](https://github.com/barisersoyy23/GMT458-Final-Project-DiDE/actions/runs/51121029704)):
+
+| Run | Requests | Errors | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Requests/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| No cache, 10 users | 200 | 0 | 1,104 | 1,156 | 1,380 | 1,587 | 8.4 |
+| No cache, 25 users | 500 | 0 | 3,199 | 3,272 | 3,714 | 4,733 | 7.5 |
+| No cache, 50 users | 1,000 | 1 | 6,506 | 6,667 | 7,205 | 7,803 | 7.5 |
+| Cache, 10 users | 200 | 0 | 5 | 2 | 6 | 307 | 112.7 |
+| Cache, 25 users | 500 | 0 | 2 | 2 | 5 | 30 | 266.7 |
+| Cache, 50 users | 1,000 | 0 | 4 | 3 | 12 | 35 | 525.2 |
+
+The machine is different, but the result is the same: without the cache, more users only means longer waiting. One of the 1,000 requests of the largest run without a cache failed with status 500 after 5,009 ms. This matches DiDE's 5-second limit for getting a database connection: the pool holds 20 connections, and 50 users were waiting for them. With the cache there were no errors.
+
+JMeter dashboard, 50 users without the cache:
+
+![JMeter 5.6.3 dashboard without the cache](images/ss/jmeter-5.6.3-no-cache-50-users.png)
+
+JMeter dashboard, 50 users with the cache:
+
+![JMeter 5.6.3 dashboard with the cache](images/ss/jmeter-5.6.3-cache-50-users.png)
+
 **10 or 30 seconds?** The first test above finishes in about 2 seconds, before either cache expires, so it cannot show the difference between the two. A longer test was therefore run with 50 users and 800 requests each, once per setting:
 
 | Cache | Requests | Errors | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Requests/s | Expiries during the test |
@@ -95,7 +118,7 @@ Each time the cache expired, the requests waiting at that moment were slower (12
 
 It saved only a few milliseconds for short periods and nothing meaningful for all dates, because clustering takes the time, not finding the rows. The index was therefore not added. The last row also shows the limit: 50,000 events take almost 3 seconds, and all of them merge into one cluster with the default values.
 
-*Test conditions: 22 December 2026, JMeter 2.13 on Linux with 2 CPU cores. JMeter, DiDE and PostgreSQL shared the machine, so compare the runs with each other rather than reading them as production speeds. Raw results are in `performance/results/`. The **CI/CD** workflow can repeat the test with JMeter 5.6.3 and produce its HTML report.*
+*Test conditions: 22 December 2026. Except for the GitHub Actions run, JMeter 2.13 on Linux with 2 CPU cores was used. JMeter, DiDE and PostgreSQL shared the machine, so compare the runs with each other rather than reading them as production speeds. Raw results are in `performance/results/`. The GitHub Actions run used JMeter 5.6.3, and its HTML report is attached to that run.*
 
 ## 4. Run it with Docker
 
@@ -113,7 +136,11 @@ Stop it with `docker compose -f docker-compose.app.yml down`. Add `-v` to delete
 
 `render.yaml` describes the web service and its PostgreSQL database on Render. Render provides the SSL certificate, so the site is served over `https`, which browsers also require before they share a visitor's location.
 
-**Live site:** _add the address after deployment_
+**Live site:** <https://dide-hotspot.onrender.com> (deployed on 22 December 2026; [health check](https://dide-hotspot.onrender.com/health))
+
+Reviewers can sign in as `demo_supervisor`. The password of the live site is shared separately. The free service sleeps when it is not used, so the first visit can take about a minute.
+
+![Public map of the live site with clustered demo events](images/ss/live-public-map.jpg)
 
 ## 6. CI/CD
 
@@ -123,13 +150,17 @@ Stop it with `docker compose -f docker-compose.app.yml down`. Add `-v` to delete
 2. **Image:** builds the Docker image, starts it, signs in and checks that the four demo hotspots are found. The tested image is then published to GitHub Container Registry.
 3. **Deploy:** Render deploys the commit only after these checks have passed.
 
+The JMeter test is a fourth job that is started by hand.
+
+![Successful GitHub Actions run with the test, image and jmeter jobs](images/ss/github-actions-success.png)
+
 ## 7. AI usage
 
 ### How I Used AI
 
 In this project (**GMT 458 — DiDE Hotspot Detection**), I used **Claude Opus 5.6** as an end-to-end development and verification assistant. AI was used to scaffold and refine the backend spatial analysis, automated tests, Docker/CI configurations, and documentation draft, while I directed the workflow and reviewed the outputs.
 
-* **Tech Stack & Scope:** PostGIS (`ST_ClusterDBSCAN`, `ST_Transform` to UTM, `ST_ConvexHull`, `ST_Buffer`), Node.js, Express, PostgreSQL 16 with a 30-second in-memory cache (`HOTSPOT_CACHE_MS`), JavaScript/Leaflet/GeoJSON frontend, Node.js built-in test runner (14 tests), Playwright browser verification, JMeter 2.13 load testing (10, 25, and 50 concurrent users over 10,000 events), Docker Compose, GitHub Actions, and Render deployment files (not yet deployed).
+* **Tech Stack & Scope:** PostGIS (`ST_ClusterDBSCAN`, `ST_Transform` to UTM, `ST_ConvexHull`, `ST_Buffer`), Node.js, Express, PostgreSQL 16 with a 30-second in-memory cache (`HOTSPOT_CACHE_MS`), JavaScript/Leaflet/GeoJSON frontend, Node.js built-in test runner (14 tests), Playwright browser verification, JMeter 2.13 load testing (10, 25, and 50 concurrent users over 10,000 events), Docker Compose, GitHub Actions, and Render deployment.
 
 ### What I Learned
 
@@ -146,21 +177,6 @@ In this project (**GMT 458 — DiDE Hotspot Detection**), I used **Claude Opus 5
 | Broken map marker clustering | `leaflet.markercluster` was loaded without a pinned version, pulling an incompatible `2.0.0` release | Pinned the package version to `1.5.3`. |
 | JMeter 2.13 failed to open the test plan | Library incompatibility in the older Linux package | Resolved with a lightweight wrapper launcher script. |
 | Missing localization key (`gecersiz_istek`) | Error key had no translation entry | Added the corresponding message to EN, TR, and IT locale files. |
-
-### Work carried out with AI
-
-This is a summary written after the work was done, not the wording of the prompts. The prompts are listed in the next section.
-
-1. **Architecture & Spatial Analysis:** Designed a hotspot detection service for DiDE event data using PostGIS `ST_ClusterDBSCAN`, with dynamic UTM transformation for meter-based `eps`, `ST_ConvexHull`/`ST_Buffer` polygons, and parameterized SQL queries.
-2. **Input Validation & Security:** Added strict validation for date ranges, numeric parameters, and event types on the Express hotspot endpoint to prevent malformed requests and SQL injection.
-3. **Performance & Caching Strategy:** Compared database indexing against a 30-second in-memory cache (`HOTSPOT_CACHE_MS`) for reducing `ST_ClusterDBSCAN` load, and summarized the cache staleness trade-off.
-4. **Load Testing Setup:** Prepared and ran a JMeter 2.13 test plan simulating 10, 25, and 50 concurrent users against the hotspot endpoint with 10,000 events, using a small launcher because the packaged version could not open the plan.
-5. **Unit & Integration Testing:** Wrote unit and integration tests covering boundary values, filters, and error responses, and excluded the load test scripts from the test runner.
-6. **Frontend Map & Dependency Pinning:** Built the GeoJSON hotspot layer with Leaflet, pinned `leaflet.markercluster` to 1.5.3, and verified the page with Playwright.
-7. **Localization & Error Handling:** Added the texts and the error message of the new feature to the EN, TR, and IT translation files.
-8. **CI/CD & Containerization:** Created a Docker Compose setup with PostgreSQL 16 + PostGIS, a GitHub Actions workflow that blocks image builds until tests pass (`needs: test`), and the Render configuration file.
-9. **Documentation Draft:** Summarized the API endpoint, spatial methodology, environment variable, and test commands in the `README.md` draft.
-10. **Follow-up Work:** Added `eps` boundary tests and SQL injection tests, added the density column, compared 10-second and 30-second caches, and reviewed the query for SQL injection.
 
 ### Prompts Used
 
@@ -180,9 +196,13 @@ _Add the link after opening it._
 
 ## References
 
-Chu, H.-J., & Chen, Y.-C. (2018). Crowdsourcing photograph locations for debris flow hot spot mapping. *Natural Hazards, 90*(3), 1259–1276. https://doi.org/10.1007/s11069-017-3098-6
+Chu, H.-J., & Chen, Y.-C. (2018). Crowdsourcing photograph locations for debris flow hot spot mapping. *Natural Hazards, 90*(3), 1259–1276. https://doi.org/10.1007/s11069-017-3098-6 (Scopus EID: 2-s2.0-85033475793)
 
-Schubert, E., Sander, J., Ester, M., Kriegel, H.-P., & Xu, X. (2017). DBSCAN revisited, revisited: Why and how you should (still) use DBSCAN. *ACM Transactions on Database Systems, 42*(3), Article 19. https://doi.org/10.1145/3068335
+Schubert, E., Sander, J., Ester, M., Kriegel, H.-P., & Xu, X. (2017). DBSCAN revisited, revisited: Why and how you should (still) use DBSCAN. *ACM Transactions on Database Systems, 42*(3), Article 19. https://doi.org/10.1145/3068335 (Scopus EID: 2-s2.0-85026903118)
+
+Both articles are indexed in Scopus (checked on 22 December 2026):
+
+![Scopus search showing both references](images/ss/scopus-references.png)
 
 ---
 
