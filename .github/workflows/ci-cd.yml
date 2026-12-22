@@ -78,8 +78,10 @@ jobs:
           tar xzf "$JMETER.tgz"
       - name: Load test without and with the cache
         run: |
+          mkdir -p report/html      # JMeter does not create the parent of its report folder
+          docker compose -f docker-compose.app.yml build
           for CACHE in 0 30000; do
-            HOTSPOT_CACHE_MS=$CACHE docker compose -f docker-compose.app.yml up -d --build --wait --wait-timeout 180
+            HOTSPOT_CACHE_MS=$CACHE docker compose -f docker-compose.app.yml up -d --wait --wait-timeout 180
             docker compose -f docker-compose.app.yml exec -T app node scripts/seed-demo.js 10000
             TOKEN=$(node performance/get-token.js)
             NAME=$([ "$CACHE" = 0 ] && echo no-cache || echo cache)
@@ -90,4 +92,5 @@ jobs:
           done
           node performance/summarize.js report/*.csv | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: jmeter-report, path: report }
