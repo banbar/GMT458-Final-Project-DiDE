@@ -86,13 +86,13 @@ On 21 December 2026, commit `da3799b` completed both GitHub Actions jobs: test-a
 
 ![Sample validation on the live HTTPS service](images/ss/11-live-point-quality.png)
 
-**Hosting limitations:** The free web instance can sleep and delay initial requests by 50 seconds or more. The free database is scheduled to expire on 20 January 2027. Persistent availability after that date is not guaranteed. Routing is not configured in this deployment. Database credentials shown accidentally during setup should be rotated before public submission; do not include any credential-bearing screenshot in the repository.
+**Hosting limitations:** The free web instance can sleep and delay initial requests by 50 seconds or more. The free database is scheduled to expire on 20 January 2027. Persistent availability after that date is not guaranteed. Routing is not configured in this deployment. The exposed database credentials were rotated and revoked on 22 December 2026; do not include any credential-bearing screenshot in the repository.
 
 ## 6. Contribution impact and peer review
 
 This extension provides early feedback about malformed point records, allows users to preserve valid observations, and reuses the same coordinate validation rules in the browser and the existing server import guard. It is intended to improve logical consistency without claiming that numerical validity guarantees geographic accuracy. The change can be reviewed independently because the feature is isolated in its own directory, includes automated tests and comes with a reproducible Docker profile.
 
-The student fork contains the contribution branch `2220674061-point-quality`. A pull request to the upstream DiDE repository is the next submission step; its URL and any actual peer-review results should be added after they exist. No completed upstream merge or peer evaluation is claimed.
+The contribution was submitted through [Pull Request #5](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/5). GitGuardian scanned all three contribution commits and detected no secrets. The latest CI/CD workflow completed successfully. Peer review and upstream merge are pending.
 
 ## 7. AI use and personal reflection
 
