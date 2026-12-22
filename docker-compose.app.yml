@@ -1,0 +1,39 @@
+# DiDe + PostGIS for testing:  docker compose -f docker-compose.app.yml up -d --build --wait
+# (docker-compose.yml only holds the optional OSRM routing services.)
+name: dide-hotspot
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: dide
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dide_local}
+      POSTGRES_DB: dide_db
+    volumes: [dide-db:/var/lib/postgresql/data]
+    healthcheck:
+      # -h: the server only listens on TCP after its first-run initialisation has finished
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dide -d dide_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    image: ${DIDE_IMAGE:-dide-hotspot:local}
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: dide
+      PGPASSWORD: ${DB_PASSWORD:-dide_local}
+      PGDATABASE: dide_db
+      # Local test values. Set real ones in the shell or .env for anything public.
+      JWT_SECRET: ${JWT_SECRET:-local-testing-only-secret}
+      EMAIL_KEY_SEED: ${EMAIL_KEY_SEED:-local-testing-only-seed}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      HOTSPOT_CACHE_MS: ${HOTSPOT_CACHE_MS:-30000}
+      SEED_DEMO: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo2026!.}
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [dide-uploads:/app/public/uploads]
+volumes:
+  dide-db:
+  dide-uploads:

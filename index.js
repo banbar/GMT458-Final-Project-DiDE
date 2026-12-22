@@ -6480,6 +6480,9 @@ app.delete('/api/event/:id', requireAuth, async (req, res) => {
 
 /* ===================== Admin / Supervisor ===================== */
 const adminOnly = [requireAuth, requireAnyRole(['admin', 'supervisor'])];
+// Hotspot detection (DBSCAN) for the supervisor panel
+require('./lib/hotspots').registerHotspotRoutes(app, { pool, adminOnly, getErrorMessage });
+
 // Shared duplicate check used by both the validation endpoint and create endpoint.
 // Returns null when the name is free, otherwise an { status, error } describing which
 // of the three distinct error situations occurred.

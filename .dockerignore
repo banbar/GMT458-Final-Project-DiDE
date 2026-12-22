@@ -1,0 +1,12 @@
+.git
+.github
+.env
+node_modules
+Artillery-Analysis
+qfield-DiDe
+osrm-data
+case_study/Milano
+images
+performance
+test
+docs/ai

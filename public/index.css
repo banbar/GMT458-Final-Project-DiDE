@@ -6163,3 +6163,16 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
   text-overflow:clip;
   vertical-align:middle;
 }
+/* ===== Hotspots tab ===== */
+.hs-help { margin: 0 0 12px; color: var(--muted); max-width: 75ch; }
+.hs-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.hs-form label { display: flex; flex-direction: column; gap: 4px; margin: 0; flex: 1 1 140px; max-width: 220px; }
+.hs-form input, .hs-form select {
+  width: 100%; height: 44px; padding: 8px 12px; box-sizing: border-box; font: inherit;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+#hotspots-tab .panel { padding: 16px; }
+.hs-status { min-height: 1.5em; margin: 12px 0; }
+#hotspots-map { height: 420px; }
+#hs-table tbody tr { cursor: pointer; }
+#hs-table tbody tr:focus-visible { outline: var(--focus); outline-offset: -2px; }

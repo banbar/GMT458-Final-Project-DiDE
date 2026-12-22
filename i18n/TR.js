@@ -738,5 +738,24 @@ window.i18nLangs.tr = {
     pfColTypeCount: 'Türdeki olay',
     pfColEventCount: 'Toplam olay',
     pfColActiveCount: 'Aktif',
-    pfColClosedCount: 'Kapatılan'
+    pfColClosedCount: 'Kapatılan',
+
+    // Hotspot detection (supervisor panel)
+    hotspots: "Sıcak Noktalar",
+    hotspotHelp: "Sıcak nokta, bir olayın arama mesafesi içinde en az belirtilen sayıda olay bulunan yerdir. Tek başına kalan olaylar dahil edilmez.",
+    hotspotDistance: "Arama mesafesi (m)",
+    hotspotMinEvents: "En az olay sayısı",
+    hotspotAllTypes: "Tüm türler",
+    hotspotFrom: "Başlangıç",
+    hotspotTo: "Bitiş",
+    hotspotFind: "Sıcak noktaları bul",
+    hotspotDownload: "GeoJSON indir",
+    hotspotMainType: "Baskın tür",
+    hotspotArea: "Alan (ha)",
+    hotspotDensity: "Yoğunluk (olay/ha)",
+    hotspotPeriod: "Dönem",
+    hotspotSearching: "Aranıyor…",
+    hotspotSummary: "{{total}} olayın {{clustered}} tanesi {{hotspots}} sıcak noktada toplanıyor. {{noise}} olay tek başına.",
+    hotspotNone: "{{total}} olay içinde sıcak nokta bulunamadı. Mesafeyi artırmayı veya en az olay sayısını azaltmayı dene.",
+    hotspotInvalid: "Arama mesafesini, en az olay sayısını ve tarihleri kontrol et."
 };

@@ -1,4 +1,191 @@
-<<<<<<< HEAD
+# GMT 458 Final Assignment: Hotspot Detection for DiDE
+
+**Student:** Barış Ersoy, 2220674045 · **Branch:** `2220674045-hotspot`
+
+> This page is the final report. The original DiDE documentation follows [below](#dide).
+
+| Task | Where |
+|---|---|
+| Contribution and reasoning | [Section 1](#1-contribution) |
+| JMeter load test | [Section 3](#3-performance) |
+| Docker | [Section 4](#4-run-it-with-docker) |
+| Hosting and HTTPS | [Section 5](#5-deployment-and-https) |
+| GitHub Actions | [Section 6](#6-cicd) |
+| AI usage | [Section 7](#7-ai-usage) |
+| Pull request | [Section 8](#8-pull-request) |
+
+## 1. Contribution
+
+This project adds a **Hotspots** tab to the supervisor panel. It finds places where events are densely packed, draws them as polygons, ranks them by number of events, and shows which event type dominates each one. The supervisor chooses the search distance, the minimum number of events, the event type and the dates. The result can be downloaded as GeoJSON.
+
+### Why DiDE needs it
+
+Supervisors manage the overall quality of data collection, so they need to know where reports concentrate. The existing thematic map counts events per grid cell. It needs an aggregation layer, and a cell border can split one problem area into several cells. Marker clusters change with the zoom level, so they are not a stable analysis result either.
+
+Two studies support the choice of method:
+
+- Chu and Chen (2018) applied hotspot analysis to 2,245 geotagged photographs uploaded by the public. DBSCAN detected hotspot clusters effectively, and the results were generally consistent with hazard maps. DiDE events are the same kind of data: points contributed by people.
+- Schubert et al. (2017) examine DBSCAN's running time and conclude that it performs competitively when it has effective indexes and reasonable parameter values. This is why the distance and minimum count are limited and visible to the user, and why Section 3 measures the cost.
+
+DBSCAN also suits this task because the number of hotspots does not have to be known beforehand, and isolated events are left out as noise.
+
+### Also fixed
+
+- `leaflet.markercluster` was loaded without a version. Its 2.0.0 release is an ES module, which causes a script error on the page and disables marker clustering. It is now fixed to 1.5.3.
+- Leftover Git merge markers were removed from the README.
+
+## 2. How it works
+
+1. The browser calls `GET /api/admin/hotspots` (supervisors and admins only).
+2. `lib/hotspots.js` checks every parameter. Values are sent to PostgreSQL separately from the SQL text, which prevents SQL injection.
+3. PostGIS selects active events and transforms them from EPSG:4326 to the UTM zone of the data's centre, so distances are in metres.
+4. `ST_ClusterDBSCAN` labels the events. Each cluster becomes a convex hull with a buffer of half the search distance.
+5. The server returns a GeoJSON FeatureCollection, and `public/hotspots.js` draws the map and table.
+
+**Area and density.** Because the polygon is in UTM, its area is in square metres. One hectare is 10,000 m², so density is `events × 10,000 / area in m²`. For example, 186 events on 61.41 ha give 3.03 events/ha. The area includes the buffer, so densities are comparable only between searches with the same distance.
+
+The query is explained step by step, together with an SQL injection review, in [docs/hotspot-sql-review.md](docs/hotspot-sql-review.md).
+
+| Parameter | Range | Default |
+|---|---|---|
+| `eps`: search distance in metres | 10 to 5000 | 250 |
+| `minpts`: minimum events, the event itself included | 2 to 200 | 5 |
+| `event_type`: ids separated by commas | up to 50 | all |
+| `from`, `to`: `YYYY-MM-DD` | | all dates |
+
+**Tests.** `npm test` runs unit tests. With `TEST_DATABASE_URL` set, it also starts the real application on a temporary PostGIS database. These tests check access rights, that the four places planted in the demo data are found, that distances are in metres, that dates and inactive events are respected, that the limits 10 and 5000 of `eps` work, and that SQL injection attempts are refused. All 14 tests passed on 22 December 2026.
+
+**Limitations.** One distance is used for the whole map, so a value that suits a campus may merge separate places in a dense city centre. A convex hull can cover empty ground in a curved cluster. One UTM zone is used, so the tool is meant for city or province scale. DBSCAN shows density, not statistical significance, and more reports can also mean more active users.
+
+## 3. Performance
+
+The load test (`performance/hotspots.jmx`) requests hotspots among 10,000 synthetic events. Each user sends 20 requests. DBSCAN has to process every selected event each time, so results are kept in memory for 30 seconds (`HOTSPOT_CACHE_MS`). The test was run with the cache off and on.
+
+| Run | Requests | Errors | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Requests/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cache_10-users | 200 | 0 | 7 | 3 | 10 | 254 | 118.0 |
+| cache_25-users | 500 | 0 | 8 | 4 | 20 | 67 | 282.2 |
+| cache_50-users | 1000 | 0 | 35 | 36 | 51 | 95 | 452.9 |
+| no-cache_10-users | 200 | 0 | 825 | 879 | 931 | 1092 | 11.1 |
+| no-cache_25-users | 500 | 0 | 2241 | 2300 | 2550 | 2724 | 10.7 |
+| no-cache_50-users | 1000 | 0 | 4903 | 4906 | 5851 | 6656 | 9.9 |
+
+![Median response time with and without the cache](images/ss/jmeter-cache-comparison.png)
+
+- **Without the cache**, throughput stays at about 10 requests per second. Extra users only wait longer: the median rises from 0.9 s with 10 users to 4.9 s with 50.
+- **With the cache**, 50 users get a median of 36 ms. The cost is that a result can be up to 30 seconds old.
+- Identical requests that arrive together share one database query.
+
+**10 or 30 seconds?** The first test above finishes in about 2 seconds, before either cache expires, so it cannot show the difference between the two. A longer test was therefore run with 50 users and 800 requests each, once per setting:
+
+| Cache | Requests | Errors | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Requests/s | Expiries during the test |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 s | 40,000 | 0 | 62 | 59 | 78 | 343 | 790.2 | 5 |
+| 30 s | 40,000 | 0 | 67 | 66 | 86 | 370 | 727.7 | 1 |
+
+Each time the cache expired, the requests waiting at that moment were slower (120 ms or more) while one new query ran. This happened every 10 seconds with the short setting and once with the long one. The 10-second run was slightly faster overall, but a shorter cache cannot make requests faster, so this is normal variation between two single runs. In practice both perform alike under this load. A 10-second cache gives fresher results for up to three times as many database queries. The default stays at 30 seconds, and `HOTSPOT_CACHE_MS=10000` selects the other.
+
+**Was an index useful?** A partial index on `created_at` was also tried, with the median of five runs for each case:
+
+| Events | All dates | All dates + index | Last 7 days | Last 7 days + index |
+|---:|---:|---:|---:|---:|
+| 1,000 | 6.1 ms | 5.5 ms | 1.8 ms | 1.6 ms |
+| 10,000 | 163.6 ms | 156.1 ms | 4.7 ms | 3.5 ms |
+| 50,000 | 2,817.5 ms | 2,894.0 ms | 19.2 ms | 14.8 ms |
+
+It saved only a few milliseconds for short periods and nothing meaningful for all dates, because clustering takes the time, not finding the rows. The index was therefore not added. The last row also shows the limit: 50,000 events take almost 3 seconds, and all of them merge into one cluster with the default values.
+
+*Test conditions: 22 December 2026, JMeter 2.13 on Linux with 2 CPU cores. JMeter, DiDE and PostgreSQL shared the machine, so compare the runs with each other rather than reading them as production speeds. Raw results are in `performance/results/`. The **CI/CD** workflow can repeat the test with JMeter 5.6.3 and produce its HTML report.*
+
+## 4. Run it with Docker
+
+```bash
+git clone --branch 2220674045-hotspot https://github.com/barisersoyy23/GMT458-Final-Project-DiDE.git
+cd GMT458-Final-Project-DiDE
+docker compose -f docker-compose.app.yml up -d --build --wait
+```
+
+Open <http://localhost:3000>, sign in as `demo_supervisor` with the password `Demo2026!.`, and open **Management > Hotspots**. The tables and 600 demo events are created on the first start. This account has no 2FA so that reviewers can sign in; the demo data is not meant for a real installation.
+
+Stop it with `docker compose -f docker-compose.app.yml down`. Add `-v` to delete the data as well.
+
+## 5. Deployment and HTTPS
+
+`render.yaml` describes the web service and its PostgreSQL database on Render. Render provides the SSL certificate, so the site is served over `https`, which browsers also require before they share a visitor's location.
+
+**Live site:** _add the address after deployment_
+
+## 6. CI/CD
+
+`.github/workflows/ci-cd.yml` runs on every push:
+
+1. **Test:** unit and integration tests against PostGIS.
+2. **Image:** builds the Docker image, starts it, signs in and checks that the four demo hotspots are found. The tested image is then published to GitHub Container Registry.
+3. **Deploy:** Render deploys the commit only after these checks have passed.
+
+## 7. AI usage
+
+### How I Used AI
+
+In this project (**GMT 458 — DiDE Hotspot Detection**), I used **Claude Opus 5.6** as an end-to-end development and verification assistant. AI was used to scaffold and refine the backend spatial analysis, automated tests, Docker/CI configurations, and documentation draft, while I directed the workflow and reviewed the outputs.
+
+* **Tech Stack & Scope:** PostGIS (`ST_ClusterDBSCAN`, `ST_Transform` to UTM, `ST_ConvexHull`, `ST_Buffer`), Node.js, Express, PostgreSQL 16 with a 30-second in-memory cache (`HOTSPOT_CACHE_MS`), JavaScript/Leaflet/GeoJSON frontend, Node.js built-in test runner (14 tests), Playwright browser verification, JMeter 2.13 load testing (10, 25, and 50 concurrent users over 10,000 events), Docker Compose, GitHub Actions, and Render deployment files (not yet deployed).
+
+### What I Learned
+
+* **DBSCAN Parameters (`eps` & `minpts`):** Increasing the search distance (`eps`) merges more distant events into larger hotspot clusters; increasing `minpts` requires higher local density, filtering sparser incidents out as noise.
+* **Why UTM Transformation Matters:** Coordinates are stored in EPSG:4326 (degrees). Transforming them to an appropriate UTM zone via `ST_Transform` enables accurate meter-based distance calculations for `ST_ClusterDBSCAN` and `ST_Buffer`.
+* **Index vs. Cache Trade-off:** A database index speeds up row filtering, but the main bottleneck here is the clustering computation itself. Caching the computed hotspot result in memory (with a short TTL such as 30s or 10s) reduces response times far more effectively than indexing alone.
+* **Validation & Security:** Auditing `buildHotspotQuery` and the endpoint highlights how parameterized queries (`$1`, `$2`, `ANY(...)`) and strict parameter validation prevent SQL injection and malformed requests.
+
+### Issues Encountered and Fixes
+
+| Issue | Cause | Resolution |
+| --- | --- | --- |
+| `node --test` triggered unintended Artillery load test | `run-citizen-test.js` matched the default test discovery pattern and modified result files | Reverted modified files with Git and scoped the test command to `test/*.test.js`. |
+| Broken map marker clustering | `leaflet.markercluster` was loaded without a pinned version, pulling an incompatible `2.0.0` release | Pinned the package version to `1.5.3`. |
+| JMeter 2.13 failed to open the test plan | Library incompatibility in the older Linux package | Resolved with a lightweight wrapper launcher script. |
+| Missing localization key (`gecersiz_istek`) | Error key had no translation entry | Added the corresponding message to EN, TR, and IT locale files. |
+
+### Work carried out with AI
+
+This is a summary written after the work was done, not the wording of the prompts. The prompts are listed in the next section.
+
+1. **Architecture & Spatial Analysis:** Designed a hotspot detection service for DiDE event data using PostGIS `ST_ClusterDBSCAN`, with dynamic UTM transformation for meter-based `eps`, `ST_ConvexHull`/`ST_Buffer` polygons, and parameterized SQL queries.
+2. **Input Validation & Security:** Added strict validation for date ranges, numeric parameters, and event types on the Express hotspot endpoint to prevent malformed requests and SQL injection.
+3. **Performance & Caching Strategy:** Compared database indexing against a 30-second in-memory cache (`HOTSPOT_CACHE_MS`) for reducing `ST_ClusterDBSCAN` load, and summarized the cache staleness trade-off.
+4. **Load Testing Setup:** Prepared and ran a JMeter 2.13 test plan simulating 10, 25, and 50 concurrent users against the hotspot endpoint with 10,000 events, using a small launcher because the packaged version could not open the plan.
+5. **Unit & Integration Testing:** Wrote unit and integration tests covering boundary values, filters, and error responses, and excluded the load test scripts from the test runner.
+6. **Frontend Map & Dependency Pinning:** Built the GeoJSON hotspot layer with Leaflet, pinned `leaflet.markercluster` to 1.5.3, and verified the page with Playwright.
+7. **Localization & Error Handling:** Added the texts and the error message of the new feature to the EN, TR, and IT translation files.
+8. **CI/CD & Containerization:** Created a Docker Compose setup with PostgreSQL 16 + PostGIS, a GitHub Actions workflow that blocks image builds until tests pass (`needs: test`), and the Render configuration file.
+9. **Documentation Draft:** Summarized the API endpoint, spatial methodology, environment variable, and test commands in the `README.md` draft.
+10. **Follow-up Work:** Added `eps` boundary tests and SQL injection tests, added the density column, compared 10-second and 30-second caches, and reviewed the query for SQL injection.
+
+### Prompts Used
+
+These are the assignment prompt and the later technical prompts. The core code was written earlier, in response to a general request in Turkish to do the work needed for the assignment. That request and all other prompts are quoted in the full [AI usage log](docs/ai/AI_LOG.md), which was compiled by Claude.
+
+1. Assignment PDF (initial project prompt)
+2. *"Add tests for `eps` boundary values 10 and 5000 in `lib/hotspots.js` and `test/*.test.js`, run `node --test test/*.test.js`, and report whether they pass."*
+3. *"Add a density (`events/ha`) column to the hotspot table in `public/hotspots.js` and the related UI files, and briefly explain the area/unit calculation."*
+4. *"Set `HOTSPOT_CACHE_MS` to 10 seconds, re-run the JMeter test, and summarize the difference from the previous 30-second run with exact numbers."*
+5. *"Audit the hotspot endpoint and `buildHotspotQuery` for SQL injection, list any risks line by line, or prove why it is safe."*
+6. *"Explain `buildHotspotQuery` step by step, showing parameter validation, UTM transformation, and how filters are bound."*
+7. *"Review these changes and my actual prompts, update the AI usage section (especially Prompts used) in `README.md` to match them strictly, and show `git status` and `git diff --stat`."*
+
+## 8. Pull request
+
+_Add the link after opening it._
+
+## References
+
+Chu, H.-J., & Chen, Y.-C. (2018). Crowdsourcing photograph locations for debris flow hot spot mapping. *Natural Hazards, 90*(3), 1259–1276. https://doi.org/10.1007/s11069-017-3098-6
+
+Schubert, E., Sander, J., Ester, M., Kriegel, H.-P., & Xu, X. (2017). DBSCAN revisited, revisited: Why and how you should (still) use DBSCAN. *ACM Transactions on Database Systems, 42*(3), Article 19. https://doi.org/10.1145/3068335
+
+---
+
 # DiDe
 
 <div align="center">
@@ -180,6 +367,7 @@ DEFAULT_LANG=IT                                    # Default UI language; must m
 CASE_STUDY=Milano                                  # Folder name under case_study/; TIF files are read from case_study/<CASE_STUDY>/raw_data/Raster/
                                                    # Example: CASE_STUDY=Ankara  → reads from case_study/Ankara/raw_data/Raster/
 # ── GIS / AGGREGATION SETTINGS ──
+HOTSPOT_CACHE_MS=30000                             # How long hotspot results are kept in memory (ms); 0 = off
 AGGREGATION_LAYER=                                 # PostGIS table name for the aggregation/hexagonal grid layer; leave empty to disable
                                                    # Example: AGGREGATION_LAYER=h3_milan
 Display_Attribute=                                 # Column(s) shown in the aggregation grid info popup (semicolon-separated)
@@ -625,6 +813,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
