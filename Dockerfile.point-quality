@@ -1,0 +1,10 @@
+FROM node:22-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --chown=node:node . .
+RUN mkdir -p public/uploads case_study/PointQuality/existing_data case_study/PointQuality/raw_data/Raster && chown -R node:node public/uploads case_study/PointQuality
+USER node
+ENV NODE_ENV=production PORT=3000 OSRM_AUTOSTART=false CASE_STUDY=PointQuality
+EXPOSE 3000
+CMD ["node","index.js"]
