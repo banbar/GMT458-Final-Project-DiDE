@@ -192,7 +192,7 @@ These are the assignment prompt and the later technical prompts. The core code w
 
 ## 8. Pull request
 
-_Add the link after opening it._
+The contribution was sent to the original repository as [pull request #6](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/6) on 22 December 2026, from the branch `2220674045-hotspot`.
 
 ## References
 
