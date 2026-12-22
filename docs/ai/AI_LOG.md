@@ -51,10 +51,12 @@ The prompts are quoted as written, with an English translation. One swear word i
 | An invalid parameter would have shown the raw key `gecersiz_istek` | The key had no translation | A message was added in EN, TR and IT and is checked by a test |
 | JMeter could not open the test plan (`ForbiddenClassException`) | The packaged JMeter 2.13 was incompatible with the installed XStream version | A small launcher that allows the required classes was used in the test environment |
 | "Cannot use import statement outside a module" in the browser | `leaflet.markercluster` was loaded without a version, and 2.0.0 is an ES module | The version was fixed to 1.5.3 |
+| The first CI/CD run could not publish the image (`error from registry: denied`), although the tests and the container check had passed | Docker adds attestations by default, which turns the image into an index that GHCR refused for a new package | Attestations were turned off and the image was labelled with its repository |
 
 ## Not verified by the AI
 
 As of 22 December 2026:
 
-- The Docker image, the GitHub Actions workflow and the Render deployment had not been run.
+- In the first GitHub Actions run, the tests passed and the Docker image was built, started and checked. Publishing the image failed and was then corrected.
+- The JMeter job and the Render deployment had not been run.
 - The Scopus status of the two references had not been confirmed.

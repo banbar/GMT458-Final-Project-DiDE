@@ -41,6 +41,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build and start the containers
+        env:
+          # GHCR refuses the first push of an image index with attestations, so build one plain image
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
         run: docker compose -f docker-compose.app.yml up -d --build --wait --wait-timeout 180
       - name: Sign in and find hotspots
         env: { DEMO_PASSWORD: "Demo2026!." }

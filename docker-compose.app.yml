@@ -17,7 +17,11 @@ services:
       retries: 20
   app:
     image: ${DIDE_IMAGE:-dide-hotspot:local}
-    build: .
+    build:
+      context: .
+      labels:
+        # links the published image to its repository on GitHub
+        org.opencontainers.image.source: ${IMAGE_SOURCE:-https://github.com/banbar/GMT458-Final-Project-DiDE}
     depends_on:
       db: { condition: service_healthy }
     environment:
