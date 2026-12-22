@@ -116,4 +116,11 @@ AI helped me throughout the development process, while I performed the installat
 2. Jackson, S. P., Mullen, W., Agouris, P., Crooks, A., Croitoru, A., & Stefanidis, A. (2013). Assessing completeness and spatial error of features in volunteered geographic information. *ISPRS International Journal of Geo-Information, 2*(2), 507–530. https://doi.org/10.3390/ijgi2020507. [University at Buffalo research record with Scopus citation information](https://researchconnect.buffalo.edu/en/publications/assessing-completeness-and-spatial-error-of-features-in-volunteer/).
 3. Butler, H., Daly, M., Doyle, A., Gillies, S., Hagen, S., & Schaub, T. (2016). *The GeoJSON Format*. RFC 7946. https://www.rfc-editor.org/rfc/rfc7946.
 
-The two journal articles have public university research records linked to Scopus or displaying Scopus citation information. Direct institutional Scopus record verification remains to be performed before submission. RFC 7946 is an additional technical standard, not one of the two research articles.
+Both journal articles were directly verified in Scopus through Hacettepe University's institutional access on 22 December 2026.
+
+| Article | Scopus citations | Verification evidence |
+|---|---:|---|
+| Goodchild and Li (2012) | 673 | [Scopus record](images/ss/12-scopus-goodchild.png) |
+| Jackson et al. (2013) | 121 | [Scopus record](images/ss/13-scopus-jackson.png) |
+
+Citation counts reflect the verification date. RFC 7946 is an additional technical standard.
