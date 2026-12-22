@@ -729,5 +729,24 @@ window.i18nLangs.it = {
     pfColTypeCount: 'Eventi del tipo',
     pfColEventCount: 'Eventi totali',
     pfColActiveCount: 'Attivi',
-    pfColClosedCount: 'Chiusi'
+    pfColClosedCount: 'Chiusi',
+
+    // Hotspot detection (supervisor panel)
+    hotspots: "Punti critici",
+    hotspotHelp: "Un punto critico è un luogo in cui almeno il numero minimo di eventi si trova entro la distanza di ricerca da un evento. Gli eventi isolati non sono inclusi.",
+    hotspotDistance: "Distanza di ricerca (m)",
+    hotspotMinEvents: "Eventi minimi",
+    hotspotAllTypes: "Tutti i tipi",
+    hotspotFrom: "Dal",
+    hotspotTo: "Al",
+    hotspotFind: "Trova punti critici",
+    hotspotDownload: "Scarica GeoJSON",
+    hotspotMainType: "Tipo principale",
+    hotspotArea: "Area (ha)",
+    hotspotDensity: "Densità (eventi/ha)",
+    hotspotPeriod: "Periodo",
+    hotspotSearching: "Ricerca in corso…",
+    hotspotSummary: "{{hotspots}} punti critici contengono {{clustered}} eventi su {{total}}. {{noise}} eventi sono isolati.",
+    hotspotNone: "Nessun punto critico tra {{total}} eventi. Prova una distanza maggiore o meno eventi minimi.",
+    hotspotInvalid: "Controlla la distanza di ricerca, gli eventi minimi e le date."
 };

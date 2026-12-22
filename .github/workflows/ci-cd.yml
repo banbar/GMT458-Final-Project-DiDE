@@ -1,0 +1,96 @@
+name: CI/CD
+on:
+  push:
+    branches: [main, "2220674045-*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      jmeter:
+        description: Also run the JMeter load test
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_PASSWORD: ci }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the containers
+        env:
+          # GHCR refuses the first push of an image index with attestations, so build one plain image
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: docker compose -f docker-compose.app.yml up -d --build --wait --wait-timeout 180
+      - name: Sign in and find hotspots
+        env: { DEMO_PASSWORD: "Demo2026!." }
+        run: |
+          TOKEN=$(node performance/get-token.js)
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/admin/hotspots | jq -e '.summary.hotspots == 4'
+      - if: failure()
+        run: docker compose -f docker-compose.app.yml logs
+      - name: Publish the tested image
+        if: github.event_name != 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dide-hotspot"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for TAG in latest "$GITHUB_SHA"; do
+            docker tag dide-hotspot:local "$IMAGE:$TAG"
+            docker push "$IMAGE:$TAG"
+          done
+
+  jmeter:
+    if: github.event_name == 'workflow_dispatch' && inputs.jmeter
+    needs: image
+    runs-on: ubuntu-latest
+    env: { DEMO_PASSWORD: "Demo2026!.", JMETER: apache-jmeter-5.6.3 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JMeter
+        run: |
+          curl -fsSLO "https://archive.apache.org/dist/jmeter/binaries/$JMETER.tgz"
+          curl -fsSL "https://archive.apache.org/dist/jmeter/binaries/$JMETER.tgz.sha512" | sha512sum -c -
+          tar xzf "$JMETER.tgz"
+      - name: Load test without and with the cache
+        run: |
+          mkdir -p report/html      # JMeter does not create the parent of its report folder
+          docker compose -f docker-compose.app.yml build
+          for CACHE in 0 30000; do
+            HOTSPOT_CACHE_MS=$CACHE docker compose -f docker-compose.app.yml up -d --wait --wait-timeout 180
+            docker compose -f docker-compose.app.yml exec -T app node scripts/seed-demo.js 10000
+            TOKEN=$(node performance/get-token.js)
+            NAME=$([ "$CACHE" = 0 ] && echo no-cache || echo cache)
+            for USERS in 10 25 50; do
+              "$JMETER/bin/jmeter" -n -t performance/hotspots.jmx -l "report/${NAME}_${USERS}-users.csv" \
+                -e -o "report/html/${NAME}_${USERS}-users" -Jusers=$USERS -Jloops=20 -Jtoken="$TOKEN"
+            done
+          done
+          node performance/summarize.js report/*.csv | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: jmeter-report, path: report }

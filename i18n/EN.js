@@ -738,5 +738,24 @@ window.i18nLangs.en = {
     pfColTypeCount: 'Events of type',
     pfColEventCount: 'Total events',
     pfColActiveCount: 'Active',
-    pfColClosedCount: 'Closed'
+    pfColClosedCount: 'Closed',
+
+    // Hotspot detection (supervisor panel)
+    hotspots: "Hotspots",
+    hotspotHelp: "A hotspot is a place where at least the minimum number of events lie within the search distance of one event. Isolated events are not included.",
+    hotspotDistance: "Search distance (m)",
+    hotspotMinEvents: "Minimum events",
+    hotspotAllTypes: "All types",
+    hotspotFrom: "From",
+    hotspotTo: "To",
+    hotspotFind: "Find hotspots",
+    hotspotDownload: "Download GeoJSON",
+    hotspotMainType: "Main type",
+    hotspotArea: "Area (ha)",
+    hotspotDensity: "Density (events/ha)",
+    hotspotPeriod: "Period",
+    hotspotSearching: "Searching…",
+    hotspotSummary: "{{hotspots}} hotspots contain {{clustered}} of {{total}} events. {{noise}} events are isolated.",
+    hotspotNone: "No hotspot found among {{total}} events. Try a larger distance or fewer minimum events.",
+    hotspotInvalid: "Check the search distance, minimum events and dates."
 };

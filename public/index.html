@@ -15,9 +15,9 @@
   <link rel="preload" as="image" href="/back.svg" />
 
   <!-- Leaflet & MarkerCluster -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
 
@@ -642,6 +642,7 @@
           <button class="tab-btn" data-tab="companies-tab" data-i18n="companies">Companies</button>
           <button class="tab-btn" data-tab="newsletter-tab" data-i18n="newsletterTab">Newsletter</button>
           <button class="tab-btn" data-tab="veri-tipi-tab" data-i18n="existingData">Existing Data</button>
+          <button class="tab-btn" data-tab="hotspots-tab" data-i18n="hotspots">Hotspots</button>
           <button class="tab-btn" data-tab="regions-tab" id="btn-regions-tab" data-i18n="findMyRegion" style="display:none;">Find My Region</button>
         </div>
 
@@ -902,6 +903,40 @@
 
             <div id="veri-tipi-table-wrap" style="margin-top:10px;"></div>
           </section>
+        </div>
+
+        <!-- Hotspots Tab (DBSCAN) – public/hotspots.js -->
+        <div id="hotspots-tab" class="tab-content">
+          <div class="panel">
+            <p class="hs-help" data-i18n="hotspotHelp">A hotspot is a place where at least the minimum number of events lie within the search distance of one event. Isolated events are not included.</p>
+            <form id="hs-form" class="hs-form">
+              <label><span data-i18n="hotspotDistance">Search distance (m)</span>
+                <input id="hs-eps" type="number" min="10" max="5000" step="10" value="250" required></label>
+              <label><span data-i18n="hotspotMinEvents">Minimum events</span>
+                <input id="hs-minpts" type="number" min="2" max="200" step="1" value="5" required></label>
+              <label><span data-i18n="eventType">Event Type</span>
+                <select id="hs-type"><option value="" data-i18n="hotspotAllTypes">All types</option></select></label>
+              <label><span data-i18n="hotspotFrom">From</span> <input id="hs-from" type="date"></label>
+              <label><span data-i18n="hotspotTo">To</span> <input id="hs-to" type="date"></label>
+              <button id="hs-run" type="submit" class="btn primary" data-i18n="hotspotFind">Find hotspots</button>
+              <button id="hs-download" type="button" class="btn ghost" disabled data-i18n="hotspotDownload">Download GeoJSON</button>
+            </form>
+            <p id="hs-status" class="hs-status" role="status"></p>
+            <div class="events-map-wrap"><div id="hotspots-map"></div></div>
+            <div class="table-wrap" style="overflow:auto;">
+              <table id="hs-table">
+                <thead><tr>
+                  <th>#</th>
+                  <th data-i18n="events">Events</th>
+                  <th data-i18n="hotspotMainType">Main type</th>
+                  <th data-i18n="hotspotArea">Area (ha)</th>
+                  <th data-i18n="hotspotDensity">Density (events/ha)</th>
+                  <th data-i18n="hotspotPeriod">Period</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- Regions Tab (Bölgemi Bul) -->
@@ -1356,7 +1391,7 @@
   </script>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
   <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
   <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
@@ -1444,6 +1479,7 @@
 
   <script src="/i18n/main.js"></script>
   <script src="/app.js"></script>
+  <script src="/hotspots.js"></script>
   
   <script>
     window.addEventListener('languagechange', function(e) {
