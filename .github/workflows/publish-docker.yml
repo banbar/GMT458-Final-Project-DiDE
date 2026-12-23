@@ -10,6 +10,7 @@ on:
       - 'compose.dide.yml'
       - 'docs/initial_setup/1_database_tables.sql'
       - 'index.js'
+      - 'gmail.js'
       - 'package*.json'
       - 'public/**'
       - 'i18n/**'

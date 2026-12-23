@@ -3,6 +3,7 @@
 !package.json
 !package-lock.json
 !index.js
+!gmail.js
 !public/
 !public/**
 !i18n/

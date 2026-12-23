@@ -768,10 +768,13 @@ async function migrateUserPrivacy() {
   setInterval(() => { encryptPlaintextEmails().catch(() => {}); }, 5 * 60 * 1000);
 }
 
-/* ===================== SMTP (opsiyonel) ===================== */
+/* ===================== Gmail API / SMTP ===================== */
 let transporter = null;
 const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
-if (CAN_SEND_MAIL) {
+const useGmail = process.env.MAIL_PROVIDER === 'gmail';
+if (useGmail) {
+  transporter = require('./gmail').createGmail(process.env);
+} else if (CAN_SEND_MAIL) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT, 10),
@@ -779,7 +782,7 @@ if (CAN_SEND_MAIL) {
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 }
-const MAIL_FROM = `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
+const MAIL_FROM = useGmail ? process.env.GMAIL_FROM_EMAIL : `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
 
 
 /* ===================== ORTA KATMANLAR ===================== */
@@ -4274,6 +4277,7 @@ app.post('/api/auth/register', async (req, res) => {
   }
 
   try {
+    if (!transporter) return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
     await failIfAnyDuplicate(username, email);
   } catch (e) {
     if (e.code === 'USERNAME_DUP')
@@ -4301,17 +4305,11 @@ app.post('/api/auth/register', async (req, res) => {
       [username, password, name, encryptEmail(email), verifyToken, verifyExpires]
     );
 
-    await client.query('COMMIT');
-
-    if (!transporter) {
-      return res.status(500).json({
-        error: 'eposta_gonderilemedi',
-        message: getErrorMessage(req, 'eposta_gonderilemedi'),
-      });
-    }
+    if (!useGmail) await client.query('COMMIT');
 
     try {
-      const verifyLink = `${req.protocol}://${req.get('host')}/api/auth/verify?token=${verifyToken}`;
+      const origin = process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || req.protocol + '://' + req.get('host');
+      const verifyLink = new URL('/api/auth/verify?token=' + verifyToken, origin).href;
       const lang = _detectLang(req);
       // Selamlama: isim girildiyse "Merhaba <isim>", boşsa "Merhaba <kullanıcı adı>"
       const greetName = escapeMailHtml(name || username);
@@ -4362,13 +4360,15 @@ app.post('/api/auth/register', async (req, res) => {
         html: defaultHtml + customHtml,
       });
     } catch (mailErr) {
-      console.error('[register] mail send error:', mailErr);
+      if (useGmail) await client.query('ROLLBACK');
+      console.error('[register] mail send error:', mailErr.message);
       return res.status(500).json({
         error: 'eposta_gonderilemedi',
         message: getErrorMessage(req, 'eposta_gonderilemedi'),
       });
     }
 
+    if (useGmail) await client.query('COMMIT');
     return res.json({
       ok: true,
       message: 'dogrulama_epostasi_gonderildi',
@@ -4550,12 +4550,13 @@ app.post('/api/auth/forgot/start', async (req, res) => {
       });
     }
 
+    if (!transporter) return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
     const code = generateResetCode();
     const expires = new Date(Date.now() + 5 * 60 * 1000);
 
     await pool.query('UPDATE users SET reset_code=$1, reset_expires=$2 WHERE id=$3', [code, expires, u.id]);
 
-    if (transporter) {
+    {
       try {
         const resetLang = _detectLang(req);
         const _resetContent = {
@@ -4581,7 +4582,7 @@ app.post('/api/auth/forgot/start', async (req, res) => {
           html: _rc.html,
         });
       } catch (e) {
-        console.error('reset mail error:', e);
+        console.error('reset mail error:', e.message);
         return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
       }
     }
