@@ -6184,9 +6184,14 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
 /* Main map only. Allow the existing corner controls to remain accessible. */
 #map .city-mask {
   position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
-  z-index:501; fill:#edf2f6; stroke:#267b77; stroke-width:1.5;
+  z-index:501; fill:none; stroke-linejoin:round;
 }
-:root.theme-dark #map .city-mask { fill:#18242e; stroke:#65d7bf; }
+#map .city-mask .shade { fill:url(#city-shade); }
+#map .city-mask .halo { stroke:#00ff93; stroke-width:9; opacity:.75; filter:blur(7px); }
+#map .city-mask .edge {
+  stroke:#32ff94; stroke-width:2.4;
+  filter:drop-shadow(0 0 1px #004d33) drop-shadow(0 0 3px #00eb83);
+}
 #map:has(.city-mask) .leaflet-control-container > div { z-index:502 !important; }
 #map .dide-map-tools {
   display:flex; justify-content:center; flex-wrap:wrap; gap:4px; position:absolute;

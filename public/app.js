@@ -138,6 +138,13 @@ function fetchConfigFresh() {
 // Sınır kilidi durumu: aktifse harita başlangıç görünümü/minZoom sınıra göre belirlenir.
 window.__bLock = { active: false, center: null, minZoom: null, bounds: null };
 
+// Only the main map starts in Milan. Explicit study boundaries take priority.
+function openingMapView() {
+  const v = getInitialMapView();
+  if (window.__bLock?.active) return v;
+  return { ...v, lat: 45.4612, lng: 9.1604, zoom: Math.max(v.minZoom, 12) };
+}
+
 function getInitialMapView() {
   const lat = Number(APP_CONFIG.mapInitialLat);
   const lng = Number(APP_CONFIG.mapInitialLng);
@@ -216,7 +223,7 @@ async function loadAppConfig() {
 }
 
 function createOrUpdateMapFromConfig() {
-  const v = getInitialMapView();
+  const v = openingMapView();
   const minZoom = v.minZoom;
   const lat = v.lat;
   const lng = v.lng;
@@ -224,6 +231,7 @@ function createOrUpdateMapFromConfig() {
 
   if (!map) {
     map = L.map('map', {
+      zoomSnap: 0.05,
       zoomControl: false,
       minZoom: minZoom,
       maxZoom: 18,
@@ -11696,8 +11704,10 @@ async function showCity(name) {
     const cities = await (await fetch('/opening-cities.json')).json();
     if (request !== cityRequest || !cities[name]) return;
     const rings = cities[name];
+    __slFollow.active = false;
+    __slCenterPending = false;
     map.stop();
-    map.fitBounds(L.latLngBounds(rings[0]), { paddingTopLeft: [18, 80], paddingBottomRight: [18, 80], animate: false });
+    map.fitBounds(L.latLngBounds(rings[0]), { paddingTopLeft: [25, 112], paddingBottomRight: [25, 94], animate: false });
     qs('#map-city').value = name;
     const size = map.getSize();
     const lines = rings.map(r => 'M' + r.map(ll => {
@@ -11707,10 +11717,24 @@ async function showCity(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('aria-hidden', 'true');
     svg.classList.add('city-mask');
-    const shape = document.createElementNS(svg.namespaceURI, 'path');
-    shape.setAttribute('fill-rule', 'evenodd');
-    shape.setAttribute('d', 'M0,0H' + size.x + 'V' + size.y + 'H0Z' + lines);
-    svg.append(shape);
+    const gradient = document.createElementNS(svg.namespaceURI, 'radialGradient');
+    gradient.id = 'city-shade';
+    for (const [offset, opacity] of [['0%', 0.45], ['55%', 0.67], ['100%', 0.86]]) {
+      const stop = document.createElementNS(svg.namespaceURI, 'stop');
+      stop.setAttribute('offset', offset);
+      stop.setAttribute('stop-color', '#071a25');
+      stop.setAttribute('stop-opacity', opacity);
+      gradient.append(stop);
+    }
+    svg.append(gradient);
+    const outside = 'M0,0H' + size.x + 'V' + size.y + 'H0Z' + lines;
+    for (const [style, d] of [['shade', outside], ['halo', lines], ['edge', lines]]) {
+      const shape = document.createElementNS(svg.namespaceURI, 'path');
+      shape.setAttribute('class', style);
+      shape.setAttribute('fill-rule', 'evenodd');
+      shape.setAttribute('d', d);
+      svg.append(shape);
+    }
     map.getContainer().append(svg);
     cityMask = svg;
   } catch (err) { console.warn('City preview unavailable', err.message); }
@@ -11727,7 +11751,8 @@ function setupMapTools() {
   for (const name of ['Ankara','Milano']) city.add(new Option(name, name));
   if (!window.__bLock?.active) tools.append(city);
   city.onchange = () => showCity(city.value);
-  map.on('movestart resize', dismissCity);
+  map.on('movestart', dismissCity);
+  map.on('resize', () => { if (city.value) showCity(city.value); });
   const period = document.createElement('select');
   period.id = 'map-period';
   period.setAttribute('aria-label', t('mapPeriod'));
@@ -11760,7 +11785,7 @@ function setupMapTools() {
     mapSelections[mapPeriod] = input.value;
     refresh();
   };
-  if (!__slLastFix && !window.__bLock?.active) showCity('Milano');
+  if (!window.__bLock?.active && !__slAutoCentered) showCity('Milano');
 }
 
 async function loadExistingEvents(opts = {}) {
@@ -12760,7 +12785,7 @@ function _slHandlePosition(position){
   // Yakın zamanda çok daha iyi bir ölçüm varsa, kaba (hücre/Wi-Fi) ölçümle noktayı zıplatma.
   if (__slLastFix && Number.isFinite(c.accuracy) && Number.isFinite(__slLastFix.acc) &&
       c.accuracy > __slLastFix.acc * 3 && (Date.now() - __slLastFix.ts) < 10000) return;
-  if (!__slLastFix || __slCenterPending) dismissCity();
+  if (__slCenterPending) dismissCity();
   __slLastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
   _pushGpsCourse(c);
   _slRender();
@@ -12956,32 +12981,6 @@ function toggleStandaloneLive(){
     document.addEventListener('click', handler, true);
   } catch {}
 })();
-
-// JWT içindeki rol ipucu (yalnızca sayfa açılışında konum isteğinin erken
-// tetiklenip tetiklenmeyeceğine karar vermek için; yetki kontrolü DEĞİLDİR).
-function _roleHintFromStoredToken(){
-  try {
-    const tok = localStorage.getItem(AUTH_KEY);
-    if (!tok) return null;
-    const part = tok.split('.')[1];
-    if (!part) return null;
-    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
-    if (json && json.exp && json.exp * 1000 < Date.now()) return null;
-    return (json && json.role) || null;
-  } catch { return null; }
-}
-
-// Sayfa açılır açılmaz (config/sınır/harita yüklemesini BEKLEMEDEN) konum izni iste.
-// Harita henüz yoksa konum saklanır; harita hazır olunca startStandaloneLive tekrar
-// çağrıldığında çizilir ve harita konuma götürülür.
-function primeLiveLocationOnLoad(){
-  let fresh = true;
-  try { fresh = !sessionStorage.getItem(SESSION_ACTIVE_KEY); } catch {}
-  const role = (FORCE_DEFAULT_LOGIN_ON_LOAD && fresh) ? null : _roleHintFromStoredToken();
-  if (role === null || role === 'user') {
-    try { startStandaloneLive({ center: true }); } catch (e) { console.warn('primeLiveLocationOnLoad', e); }
-  }
-}
 
 qs('#btn-use-location')?.addEventListener('click', geoFindMeToggle);
 qs('#btn-stop-live')?.addEventListener('click', stopLiveLocation);
@@ -14123,7 +14122,7 @@ function ensureSupervisorToggle(){
   qs('#btn-geojson-import')?.addEventListener('click', openImportWizard);
 }
 
-async function checkMe(){
+async function checkMe({ centerOnLocation = true } = {}){
   try {
     const r = await fetch('/api/me');
     if (!r.ok) {
@@ -14163,7 +14162,7 @@ async function checkMe(){
     // Sınır verisinin yüklenmesini BEKLEMEDEN tetiklenir (bkz. yukarıdaki not).
     try {
       if (currentUser && currentUser.role === 'user') {
-        startStandaloneLive({ center: true });
+        startStandaloneLive({ center: centerOnLocation });
         if (__slDeniedNeedsWarn) { __slDeniedNeedsWarn = false; showLocationHelpBanner(); }
       }
     } catch {}
@@ -14175,11 +14174,6 @@ async function checkMe(){
     
     try { ensureMapLegend(map); } catch {}
     try { drawBoundaryLayer(); } catch {}
-    // Giriş ekranında (henüz oturum açılmamışken) da konum izni istensin; bunu
-    // sınır verisinin gelmesini BEKLEMEDEN, sayfa açılır açılmaz tetikliyoruz —
-    // aksi halde mobilde yavaş bağlantıda izin isteği gecikiyor ya da hiç
-    // görünmüyordu ("bazen izin istemiyor" şikâyeti buradandı).
-    try { startStandaloneLive({ center: true }); } catch {}
     try { await loadBoundary(); } catch (e) { console.warn('boundary load', e); }
   }
 }
@@ -15181,9 +15175,6 @@ function importWizardBack() {
 
 /* ==================== INITIALIZATION ==================== */
 (async function init(){
-  // Konum izni: sayfa açılır açılmaz (i18n / config / harita yüklemelerini beklemeden) iste.
-  try { primeLiveLocationOnLoad(); } catch (e) { console.warn('primeLiveLocationOnLoad', e); }
-
   // Wait for i18n to fully initialize (load config + language files)
   if (window._i18nReady) {
     await window._i18nReady;
@@ -15284,7 +15275,7 @@ function importWizardBack() {
   if (APP_CONFIG.polygonTable) { try { loadPolygonLayer(); } catch (e) { console.warn('[INIT] early grid load', e); } }
   await loadPageSizeSettings();
   try {
-    const __v = getInitialMapView();
+    const __v = openingMapView();
     try { map.setMinZoom(__v.minZoom); } catch {}
     try { map.setView([__v.lat, __v.lng], __v.zoom, { animate:false }); } catch {}
   } catch(e){
@@ -15297,22 +15288,14 @@ function importWizardBack() {
   if (FORCE_DEFAULT_LOGIN_ON_LOAD && __isFreshBrowserSession) {
     saveToken(null);
     currentUser = null;
-    // checkMe() burada bilerek çağrılmıyor (yalnızca sekme/pencere yeni
-    // açıldığında login ekranına zorlanmak için /api/me kontrolü atlanıyor).
-    // Fakat reflectAuth() ve canlı konum isteği normalde SADECE checkMe()
-    // içinde tetiklendiği için, bu dal yüzünden ilk açılışta header'daki
-    // canlı konum butonu hiç görünmüyor ve konum izni hiç istenmiyordu.
-    // currentUser zaten null olduğuna göre anonim UI durumunu burada da
-    // elle uygularız.
-    try { reflectAuth(); } catch (e) { console.warn('reflectAuth (force login)', e); }
-    try { startStandaloneLive({ center: true }); } catch (e) { console.warn('startStandaloneLive (force login)', e); }
+    reflectAuth();
   } else {
     // Aynı sekmede sayfa yenilendiyse (refresh) — localStorage'daki token
     // ile oturum /api/me üzerinden doğrulanır ve panel (admin/süpervizör/
     // şirket/kullanıcı) kaldığı yerden günceller; kullanıcı çıkışa
     // zorlanmaz. Sekme/pencere kapatılıp yeniden açıldığında ise yukarıdaki
     // dal devreye girer ve oturum sıfırlanır (çıkış yapılmış olur).
-    await checkMe();
+    await checkMe({ centerOnLocation: false });
   }
 
   const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -15325,18 +15308,7 @@ function importWizardBack() {
     if (showAny) {
       try { 
         await loadExistingEvents({ publicMode: true });
-        
-        if (map && markersLayer && markersLayer.getLayers && markersLayer.getLayers().length > 0) {
-          try {
-            const group = L.featureGroup(markersLayer.getLayers());
-            if (group.getLayers().length > 0) {
-              map.fitBounds(group.getBounds().pad(0.15));
-            }
-          } catch(e) {
-            console.warn('Map fit error:', e);
-          }
-        }
-      } 
+      }
       catch(e){ 
         console.error('Public event load ERROR:', e); 
       }
@@ -15364,35 +15336,7 @@ function importWizardBack() {
 
     try { ensureMapLegend(map); } catch {}
 
-    // İlk açılışta (giriş ekranı) harita HER ZAMAN .env'deki MAP_INITIAL_*
-    // (lat / lng / zoom) değerlerine göre konumlansın. Yukarıdaki public-event
-    // fitBounds'u görünümü (ve zoom'u) ezdiği için config görünümünü EN SON
-    // tekrar uyguluyoruz — logout akışıyla simetrik. Olay işaretçileri yine
-    // yüklenir, yalnızca harita görünümü .env değerlerine sabitlenir.
-    try {
-      if (map) {
-        const __v = getInitialMapView();
-        map.setMinZoom(__v.minZoom);
-        map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
-        map.invalidateSize();
-      }
-    } catch(e) {
-      console.warn('[INIT] Config görünümü uygulanamadı:', e);
-    }
-    // Raster/geom katmanları asenkron olarak görünümü değiştirebildiği için
-    // kısa bir gecikme sonrası .env değerlerini bir kez daha sabitliyoruz.
-    setTimeout(() => {
-      try {
-        if (map && !currentUser) {
-          const __v = getInitialMapView();
-          map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
-          map.invalidateSize();
-        }
-      } catch {}
-      // Konum izni verildiyse, config görünümü yerine kullanıcının konumuna dön.
-      try { if (!currentUser) liveLocationRecenterAfterViewReset(); } catch {}
-      setupMapTools();
-    }, 300);
+    setupMapTools();
   } else {
     goDefaultScreen();
     attachMapClickForLoggedIn();

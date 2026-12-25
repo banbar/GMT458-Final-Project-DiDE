@@ -664,7 +664,7 @@ docker compose -f compose.dide.yml -f compose.published.yml up -d --no-build --w
 
 ## Harita görünümü ve bildirimler
 
-Konum alınmadığında ana harita Milano belediye sınırıyla açılır. Alttaki şehir menüsünden Ankara ili veya Milano seçilebilir. Haritayı sürüklemek, yakınlaştırmak, uzaklaştırmak veya **Serbest** seçeneğini kullanmak maskeyi kaldırır. Konum alındığında harita kullanıcıyı gösterir. Şehir seçimi görseldir. Puanları, sorguların coğrafi kapsamını veya veri giriş alanını değiştirmez.
+Ana harita daha önce konum izni verilmiş olsa bile Milano belediye sınırıyla açılır. Alttaki şehir menüsünden Ankara ili veya Milano seçilebilir. Haritayı sürüklemek, yakınlaştırmak, uzaklaştırmak veya **Serbest** seçeneğini kullanmak maskeyi kaldırır. Konum düğmesine basıldığında veya giriş yapıldığında konum izni varsa harita kullanıcıyı gösterir. Şehir seçimi görseldir. Puanları, sorguların coğrafi kapsamını veya veri giriş alanını değiştirmez.
 
 **Genel** tüm görünür aktif bildirimleri gösterir. **Gün**, **Hafta** ve **Ay** bildirimin oluşturulma zamanını İstanbul saatine göre süzer. Hafta pazartesi başlar. Harita ve liderlik tablosu ayrı tarih seçimleri kullanır. Yakın noktalar Leaflet.markercluster ile gruplanır. Küme üzerindeki sayı o gruptaki bildirim sayısıdır.
 
