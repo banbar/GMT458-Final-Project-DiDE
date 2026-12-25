@@ -6,6 +6,12 @@
 
 [Run the isolated Docker demo](docker/README.md)
 
+## Continuous integration
+
+[DiDE CI](.github/workflows/dide-ci.yml) runs on pushes and pull requests. It builds the app and PostGIS images, runs the unit tests, checks the polygon query and exercises the HTTP API with temporary demo credentials. It verifies 100 events and 12 clusters again after a credential change and restart. No deployment credentials are required.
+
+For a running local demo, use `bash docker/rotate.sh` to replace the supervisor password, authenticator key and session signing key. This signs out demo sessions and retains the database. Run `bash docker/demo.sh login` privately and set up the new time-based key.
+
 ## What problem does the dashboard solve?
 
 A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.
