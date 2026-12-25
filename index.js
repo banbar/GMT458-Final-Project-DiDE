@@ -621,6 +621,21 @@ const BASE_DB_CFG = DATABASE_URL
       ssl: needSSL ? { rejectUnauthorized: false } : undefined,
     };
 
+// pg parses SSL query parameters after the config object, overriding its CA.
+if (DATABASE_URL && URL.canParse(DATABASE_URL)) {
+  const dbUrl = new URL(DATABASE_URL);
+  if (dbUrl.hostname.endsWith('.pooler.supabase.com')) {
+    for (const key of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
+      dbUrl.searchParams.delete(key);
+    }
+    BASE_DB_CFG.connectionString = dbUrl.toString();
+    BASE_DB_CFG.ssl = {
+      ca: fs.readFileSync(path.join(__dirname, 'supabase-ca.crt'), 'utf8'),
+      rejectUnauthorized: true,
+    };
+  }
+}
+
 const DB_CFG = BASE_DB_CFG;
 const pool = new Pool(DB_CFG);
 

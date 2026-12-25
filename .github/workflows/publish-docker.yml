@@ -11,6 +11,7 @@ on:
       - 'docs/initial_setup/1_database_tables.sql'
       - 'index.js'
       - 'gmail.js'
+      - 'supabase-ca.crt'
       - 'package*.json'
       - 'public/**'
       - 'i18n/**'
