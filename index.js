@@ -8594,8 +8594,106 @@ app.post('/api/company/order', requireAuth, requireAnyRole(['company']), async (
     client.release();
   }
 });
+/* ================= ReView API ================= */
 
+// Saved follow-up photo for an event
+app.get('/api/review/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid event ID' });
+  }
+
+  try {
+    const result = await pool.query(`
+      SELECT
+        rp.id,
+        rp.event_id,
+        rp.after_photo_url,
+        rp.created_at
+      FROM public.review_photos rp
+      JOIN public.event e ON e.event_id = rp.event_id
+      WHERE rp.event_id = $1
+        AND COALESCE(e.active, true) = true
+      ORDER BY rp.created_at DESC, rp.id DESC
+      LIMIT 1
+    `, [id]);
+
+    res.json({
+      ok: true,
+      review: result.rows[0] || null
+    });
+  } catch (err) {
+    console.error('[ReView] GET error:', err);
+    res.status(500).json({ error: 'ReView load failed' });
+  }
+});
+
+app.post('/api/review/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const url = String(req.body?.after_photo_url || '');
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid event ID' });
+  }
+
+  // Only accept an image already uploaded through DiDE.
+  if (!/^\/uploads\/[a-zA-Z0-9_.-]+\.(jpg|jpeg|png|webp|gif)$/i.test(url)) {
+    return res.status(400).json({ error: 'Invalid photo URL' });
+  }
+
+  const filename = path.basename(url);
+  const filePath = path.join(UPLOAD_DIR, filename);
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(400).json({ error: 'Photo not found' });
+  }
+
+  try {
+    const eventResult = await pool.query(`
+      SELECT created_by_id, created_by_name, created_by_role_name
+      FROM public.event
+      WHERE event_id = $1 AND COALESCE(active, true) = true
+    `, [id]);
+
+    if (!eventResult.rowCount) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const event = eventResult.rows[0];
+    const isMine =
+      event.created_by_id === req.user.id ||
+      event.created_by_name === req.user.username;
+
+    const allowed =
+      req.user.role === 'admin' ||
+      (req.user.role === 'user' &&
+        (isMine || event.created_by_role_name === 'supervisor')) ||
+      (req.user.role === 'supervisor' &&
+        (isMine || event.created_by_role_name === 'supervisor'));
+
+    if (!allowed) {
+      return res.status(403).json({ error: 'Permission denied' });
+    }
+
+    const saved = await pool.query(`
+      INSERT INTO public.review_photos
+        (event_id, after_photo_url, uploaded_by)
+      VALUES ($1, $2, $3)
+      RETURNING id, event_id, after_photo_url, created_at
+    `, [id, url, req.user.id]);
+
+    res.status(201).json({
+      ok: true,
+      review: saved.rows[0]
+    });
+  } catch (err) {
+    console.error('[ReView] POST error:', err);
+    res.status(500).json({ error: 'ReView save failed' });
+  }
+});
 /* ===================== Upload Uçları ===================== */
+
 app.post('/api/upload/photo', requireAuth, upload.array('files', 10), (req, res) => {
   try {
     if (req.files && req.files.length) {

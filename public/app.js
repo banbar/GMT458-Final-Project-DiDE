@@ -11709,6 +11709,225 @@ async function populateEventMedia(container, evt){
     console.error('populateEventMedia error:', err);
   }
 }
+/* ========== ReView: Before / After Photos ========== */
+
+async function initReView(content, evt, readOnly = false) {
+  const photoArea = content.querySelector('.popup-photos');
+  if (!photoArea) return;
+
+  const panel = document.createElement('section');
+  panel.style.cssText =
+    'margin:12px 0;padding:12px;border:1px solid #ccc;' +
+    'border-radius:10px;max-width:100%;';
+
+  photoArea.insertAdjacentElement('afterend', panel);
+
+  const heading = document.createElement('h3');
+  heading.textContent = '📷 ReView – Before / After';
+  heading.style.margin = '0 0 10px';
+  panel.appendChild(heading);
+
+  const status = document.createElement('p');
+  status.style.fontSize = '12px';
+  status.textContent = 'Loading ReView...';
+  panel.appendChild(status);
+
+  const comparison = document.createElement('div');
+  panel.appendChild(comparison);
+
+  const eventId = Number(evt.event_id);
+  const before = Array.isArray(evt.photo_urls)
+    ? evt.photo_urls[0]
+    : null;
+
+  const isMine =
+    evt.is_mine === true ||
+    (currentUser && evt.created_by_id === currentUser.id);
+
+  const canEdit = !readOnly && currentUser && (
+    currentUser.role === 'admin' ||
+    (currentUser.role === 'user' &&
+      (isMine || evt.created_by_role_name === 'supervisor')) ||
+    (currentUser.role === 'supervisor' &&
+      (isMine || evt.created_by_role_name === 'supervisor'))
+  );
+
+  const safeImageUrl = (value) => {
+    const url = String(value || '');
+    return /^\/uploads\/[a-zA-Z0-9_.-]+\.(jpg|jpeg|png|webp|gif)$/i
+      .test(url) ? url : null;
+  };
+
+  function displayPhotos(afterUrl) {
+    comparison.replaceChildren();
+
+    const beforeUrl = safeImageUrl(
+      before ? normalizeUploadUrl(before) : ''
+    );
+
+    const after = safeImageUrl(afterUrl);
+
+    if (!beforeUrl && !after) {
+      status.textContent = 'No photos available yet.';
+      return;
+    }
+
+    if (!beforeUrl || !after) {
+      status.textContent = !beforeUrl
+        ? 'Add a Before photo using the event edit form.'
+        : 'After photo saved. Add a Before photo to compare.';
+
+      const img = document.createElement('img');
+      img.src = beforeUrl || after;
+      img.alt = beforeUrl ? 'Before photo' : 'Follow-up photo';
+      img.style.cssText =
+        'width:100%;max-height:240px;object-fit:contain;' +
+        'border-radius:8px;';
+      comparison.appendChild(img);
+      return;
+    }
+
+    status.textContent = 'Move the slider to compare the photos.';
+
+    const frame = document.createElement('div');
+    frame.style.cssText =
+      'position:relative;width:100%;height:220px;' +
+      'overflow:hidden;border-radius:8px;';
+
+    const makeImage = (src, alt) => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = alt;
+      img.style.cssText =
+        'position:absolute;inset:0;width:100%;height:100%;' +
+        'object-fit:cover;';
+      return img;
+    };
+
+    const afterImg = makeImage(after, 'After photo');
+    const beforeImg = makeImage(beforeUrl, 'Before photo');
+
+    beforeImg.style.clipPath = 'inset(0 50% 0 0)';
+
+    frame.appendChild(afterImg);
+    frame.appendChild(beforeImg);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '100';
+    slider.value = '50';
+    slider.setAttribute('aria-label', 'Before and after comparison');
+    slider.style.cssText =
+      'width:100%;margin-top:10px;';
+
+    slider.addEventListener('input', () => {
+      beforeImg.style.clipPath =
+        `inset(0 ${100 - Number(slider.value)}% 0 0)`;
+    });
+
+    const labels = document.createElement('div');
+    labels.style.cssText =
+      'display:flex;justify-content:space-between;' +
+      'font-size:12px;font-weight:bold;';
+    labels.innerHTML = '<span>BEFORE</span><span>AFTER</span>';
+
+    comparison.appendChild(frame);
+    comparison.appendChild(slider);
+    comparison.appendChild(labels);
+  }
+
+  if (canEdit) {
+    const uploadButton = document.createElement('button');
+    uploadButton.type = 'button';
+    uploadButton.className = 'btn ghost';
+    uploadButton.textContent = '📤 Add After Photo';
+    uploadButton.style.marginTop = '10px';
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/jpeg,image/png,image/webp';
+    fileInput.style.display = 'none';
+
+    uploadButton.onclick = () => fileInput.click();
+
+    fileInput.onchange = async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+
+      if (!['image/jpeg', 'image/png', 'image/webp']
+          .includes(file.type) || file.size > 25 * 1024 * 1024) {
+        status.textContent =
+          'Please select a JPG, PNG or WebP image under 25 MB.';
+        fileInput.value = '';
+        return;
+      }
+
+      uploadButton.disabled = true;
+      status.textContent = 'Uploading photo...';
+
+      try {
+        const formData = new FormData();
+        formData.append('files', file);
+
+        const uploadResponse = await fetch('/api/upload/photo', {
+          method: 'POST',
+          body: formData
+        });
+
+        const uploaded = await uploadResponse.json();
+
+        if (!uploadResponse.ok || !uploaded.ok || !uploaded.url) {
+          throw new Error('Photo upload failed');
+        }
+
+        const saveResponse = await fetch(`/api/review/${eventId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            after_photo_url: uploaded.url
+          })
+        });
+
+        const saved = await saveResponse.json();
+
+        if (!saveResponse.ok || !saved.ok) {
+          throw new Error(saved.error || 'ReView save failed');
+        }
+
+        displayPhotos(saved.review.after_photo_url);
+        status.textContent = '✅ Follow-up photo saved successfully!';
+
+      } catch (error) {
+        console.error('[ReView]', error);
+        status.textContent = '❌ ' + error.message;
+      } finally {
+        uploadButton.disabled = false;
+        fileInput.value = '';
+      }
+    };
+
+    panel.appendChild(uploadButton);
+    panel.appendChild(fileInput);
+  }
+
+  try {
+    const response = await fetch(`/api/review/${eventId}`);
+
+    if (!response.ok) {
+      throw new Error(`ReView API returned ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    displayPhotos(data.review?.after_photo_url || null);
+
+  } catch (error) {
+    console.warn('[ReView]', error);
+    status.textContent = 'ReView could not be loaded.';
+  }
+}
+
 function recreatePopupContent(evt, marker, opts = {}) {
   const readOnly = !!opts.readOnly; // profil haritası: yalnızca görüntüleme (buton yok)
   const turHtml = evt.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(evt))}<br>` : '';
@@ -11786,7 +12005,9 @@ function recreatePopupContent(evt, marker, opts = {}) {
 
   marker.setPopupContent(content);
   populateEventMedia(content, evt);
+  initReView(content, evt, readOnly);
 }
+
 
 function normalizeUploadUrl(u){
   if (!u) return null;
