@@ -16,8 +16,8 @@
 
   <!-- Leaflet & MarkerCluster -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="/vendor/leaflet-markercluster/MarkerCluster.css" />
+  <link rel="stylesheet" href="/vendor/leaflet-markercluster/MarkerCluster.Default.css" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
 
@@ -357,11 +357,11 @@
           <button id="lang-en" class="active">EN</button>
         </div>
         <button id="btn-live-location" class="icon-btn hidden" type="button" data-i18n-title="liveLocation" title="Live location">
-          <img src="/live-location.svg" alt="" onerror="this.onerror=null;this.src='/useposition.svg';" />
+          <img src="/live-location.svg" alt="" />
         </button>
         <button id="btn-use-location-header" class="icon-btn hidden" type="button" data-i18n-title="useMyLocation"
           onclick="if(window.geoFindMeWithPolygonFlow){geoFindMeWithPolygonFlow();}">
-          <img src="/add-position.svg" alt="" onerror="this.onerror=null;this.src='/useposition.svg';" />
+          <img src="/useposition.svg" alt="" />
         </button>
         <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Theme"></button>
         <span id="whoami" class="hidden"></span>
@@ -1369,7 +1369,7 @@
   </script>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+  <script src="/vendor/leaflet-markercluster/leaflet.markercluster.js"></script>
   <script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
   <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
   <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
@@ -1456,6 +1456,7 @@
   </script>
 
   <script src="/i18n/main.js"></script>
+  <script src="/report-location.js"></script>
   <script src="/app.js"></script>
   
   <script>

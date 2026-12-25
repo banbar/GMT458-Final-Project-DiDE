@@ -2073,6 +2073,21 @@ app.post('/api/polygon/records', async (req, res) => {
   }
 });
 
+// Validate the browser-reported location without storing it in the event.
+const reportRadius = BUFFER_RADIUS || 100;
+const { withinReportRadius, validPoint } = require('./public/report-location.js');
+function checkReportLocation(req, res, lat, lng) {
+  if (!validPoint(lat, lng)) {
+    res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
+    return false;
+  }
+  if (req.user.role === 'user' && !withinReportRadius(req.body.location, lat, lng, reportRadius)) {
+    res.status(403).json({ error: 'outside_report_radius', radius: reportRadius });
+    return false;
+  }
+  return true;
+}
+
 // POST /api/nearby/records – Seçilen konumun BUFFER_RADIUS metre çevresindeki aktif kayıtlar.
 // Yarıçap sunucudaki .env değerinden okunur (istemciden gelen değere güvenilmez).
 app.post('/api/nearby/records', requireAuth, async (req, res) => {
@@ -4218,6 +4233,7 @@ app.get('/api/config', (_req, res) => {
     agreeCooldownHours: AGREE_COOLDOWN_HOURS > 0 ? AGREE_COOLDOWN_HOURS : 0,
     // Olay ekleme akışındaki tampon yarıçapı (metre). 0 => tampon yok.
     bufferRadius: BUFFER_RADIUS > 0 ? BUFFER_RADIUS : 0,
+    reportRadius,
     // Rotalama: hedefe yaklaşma eşiği (metre). OSRM adresleri istemciye GÖNDERİLMEZ.
     routeArrivalThreshold: ROUTE_ARRIVAL_THRESHOLD,
     // Şirket logolarının görünmeye başladığı en küçük zoom seviyesi
@@ -6256,6 +6272,8 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng))
       return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
 
+    if (!checkReportLocation(req, res, lat, lng)) return;
+
     // Sınır (file modu) kontrolü: sınır dışına veri eklenemez.
     // Aggregation modu zaten aşağıdaki polygon-PK mantığıyla kısıtlanır (mevcut davranış korunur).
     if (BOUNDARY_MODE === 'file') {
@@ -6359,7 +6377,7 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT latitude, longitude, created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
@@ -6383,6 +6401,12 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
     if (!allowed) {
       return res.status(403).json({ error: 'yetkisiz', message: getErrorMessage(req, 'yetkisiz') });
+    }
+    const { latitude, longitude } = req.body || {};
+    if (latitude != null || longitude != null) {
+      const lat = parseFloat(latitude), lng = parseFloat(longitude);
+      if ((lat !== Number(evt.latitude) || lng !== Number(evt.longitude)) &&
+          !checkReportLocation(req, res, lat, lng)) return;
     }
   } catch (e) {
     console.error('permission check error:', e);

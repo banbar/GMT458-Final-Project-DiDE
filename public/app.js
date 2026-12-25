@@ -4530,6 +4530,8 @@ const WORLD_BOUNDS = L.latLngBounds([-85, -180], [85, 180]);
 function makeMarkersLayer() {
   if (L.markerClusterGroup) {
     return L.markerClusterGroup({
+      maxClusterRadius: 55,
+      showCoverageOnHover: false,
       spiderfyOnEveryZoom: false,
       chunkedLoading: true
     });
@@ -11661,8 +11663,110 @@ function normalizeUploadUrl(u){
   return s.startsWith('/uploads/') ? s : `/uploads/${s.replace(/^uploads\//, '')}`;
 }
 
+// Map time selection is independent from the leaderboard and admin table.
+const mapDays = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' });
+const mapSelections = {};
+let mapPeriod = 'all';
+let mapRequest = 0;
+let cityMask, cityRequest = 0;
+function mapMatches(timestamp) {
+  if (mapPeriod === 'all') return true;
+  if (!timestamp) return false;
+  const instant = new Date(timestamp);
+  if (!Number.isFinite(instant.getTime())) return false;
+  return mapPeriodValue(mapDays.format(instant)) === mapSelections[mapPeriod];
+}
+function mapPeriodValue(day) {
+  return mapPeriod === 'week' ? leaderboardWeekValue(day) :
+    mapPeriod === 'month' ? day.slice(0, 7) : day;
+}
+
+function dismissCity() {
+  cityRequest++;
+  cityMask?.remove();
+  cityMask = null;
+  const select = qs('#map-city');
+  if (select) select.value = '';
+}
+async function showCity(name) {
+  dismissCity();
+  if (!name || window.__bLock?.active) return;
+  const request = cityRequest;
+  try {
+    const cities = await (await fetch('/opening-cities.json')).json();
+    if (request !== cityRequest || !cities[name]) return;
+    const rings = cities[name];
+    map.stop();
+    map.fitBounds(L.latLngBounds(rings[0]), { paddingTopLeft: [18, 80], paddingBottomRight: [18, 80], animate: false });
+    qs('#map-city').value = name;
+    const size = map.getSize();
+    const lines = rings.map(r => 'M' + r.map(ll => {
+      const p = map.latLngToContainerPoint(ll);
+      return p.x + ',' + p.y;
+    }).join('L') + 'Z').join('');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('city-mask');
+    const shape = document.createElementNS(svg.namespaceURI, 'path');
+    shape.setAttribute('fill-rule', 'evenodd');
+    shape.setAttribute('d', 'M0,0H' + size.x + 'V' + size.y + 'H0Z' + lines);
+    svg.append(shape);
+    map.getContainer().append(svg);
+    cityMask = svg;
+  } catch (err) { console.warn('City preview unavailable', err.message); }
+}
+function setupMapTools() {
+  if (!map || qs('#map-period')) return;
+  const tools = L.DomUtil.create('div', 'dide-map-tools', map.getContainer());
+  L.DomEvent.disableClickPropagation(tools);
+  L.DomEvent.disableScrollPropagation(tools);
+  const city = document.createElement('select');
+  city.id = 'map-city';
+  city.setAttribute('aria-label', t('cityView'));
+  city.add(new Option(t('freeMap'), ''));
+  for (const name of ['Ankara','Milano']) city.add(new Option(name, name));
+  if (!window.__bLock?.active) tools.append(city);
+  city.onchange = () => showCity(city.value);
+  map.on('movestart resize', dismissCity);
+  const period = document.createElement('select');
+  period.id = 'map-period';
+  period.setAttribute('aria-label', t('mapPeriod'));
+  for (const key of ['all','day','week','month'])
+    period.add(new Option(t(LEADERBOARD_PICKERS[key]?.label || 'lbAll'), key));
+  const input = document.createElement('input');
+  input.hidden = true;
+  input.id = 'map-date';
+  tools.append(period, input);
+  const refresh = () => loadExistingEvents({ publicMode: !currentUser });
+  period.onchange = () => {
+    mapPeriod = period.value;
+    const picker = LEADERBOARD_PICKERS[mapPeriod];
+    input.hidden = !picker;
+    if (picker) {
+      input.type = picker.type;
+      input.pattern = picker.pattern;
+      input.placeholder = picker.example;
+      input.setAttribute('aria-label', t(picker.label));
+      input.max = mapPeriodValue(mapDays.format(new Date()));
+      input.value = mapSelections[mapPeriod] ||= input.max;
+    }
+    refresh();
+  };
+  input.onchange = () => {
+    if (!leaderboardPeriodDate(mapPeriod, input.value) || input.value > input.max) {
+      input.value = mapSelections[mapPeriod];
+      return;
+    }
+    mapSelections[mapPeriod] = input.value;
+    refresh();
+  };
+  if (!__slLastFix && !window.__bLock?.active) showCity('Milano');
+}
+
 async function loadExistingEvents(opts = {}) {
-  const publicMode = !!opts.publicMode;
+  const publicMode = opts.publicMode ?? !currentUser;
+  if (publicMode !== !currentUser) return;
+  const request = ++mapRequest;
   
   if (publicMode) {
     const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11678,6 +11782,9 @@ async function loadExistingEvents(opts = {}) {
     const resp = await fetch('/api/events_all');
     if (!resp.ok) throw 0;
     let events = await resp.json();
+    if (request !== mapRequest || publicMode !== !currentUser) return;
+    const hiddenTypes = new Set([...__eventTypeGroups].filter(([, group]) => !group.visible).map(([id]) => id));
+    events = events.filter(e => mapMatches(e.created_at));
 
     if (publicMode) {
       const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11804,6 +11911,7 @@ async function loadExistingEvents(opts = {}) {
       console.warn('[loadExistingEvents] Legend could not be updated:', e);
     }
 
+    for (const id of hiddenTypes) toggleEventTypeMarkers(id, false);
     try { rebuildEventTypeLayerPanel(map); } catch {}
     // Tematik harita: noktalar yalnızca tamponların içinde
     try { scheduleThematicPoints(); } catch {}
@@ -12000,6 +12108,20 @@ async function submitOlay(){
   const editedEventId = editingEventId;
   
   try {
+    const original = wasEditing && eventIndex.get(Number(editedEventId));
+    const moved = !original || Number(original.latitude) !== payload.latitude || Number(original.longitude) !== payload.longitude;
+    if (currentUser?.role === 'user' && moved) {
+      const fix = await new Promise(resolve => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(p => resolve({
+          lat: p.coords.latitude, lng: p.coords.longitude
+        }), () => resolve(null), { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
+      });
+      if (!fix) return setError(errEl, t('reportLocation'));
+      if (!ReportLocation.withinReportRadius(fix, payload.latitude, payload.longitude, reportRange()))
+        return setError(errEl, reportWarning());
+      payload.location = fix;
+    }
     let r, d;
     if (wasEditing) {
       r = await fetch(`/api/event/${editedEventId}`, { 
@@ -12008,7 +12130,7 @@ async function submitOlay(){
         body:JSON.stringify(payload) 
       });
       d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || d.error || r.status);
+      if (!r.ok) throw new Error(d.error === 'outside_report_radius' ? reportWarning() : d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
       r = await fetch('/api/submit_olay', { 
@@ -12023,7 +12145,7 @@ async function submitOlay(){
           setError(errEl, t('postIntervalWait', { time: formatDurationSeconds(d.retry_after_seconds) }));
           return;
         }
-        throw new Error(d.message || d.error || r.status);
+        throw new Error(d.error === 'outside_report_radius' ? reportWarning() : d.message || d.error || r.status);
       }
       toast(t('eventAdded', {id: d.event_id}), 'success');
       __gpsAddDirection = null;   // yön bu gönderiye kaydedildi; sonrakinde yeniden alınır
@@ -12102,7 +12224,7 @@ function setLocateUI(running){
       btnUse.classList.add('danger');
       btnUse.title = t('cancelLocation');
     } else {
-      btnUse.innerHTML = `<img src="/add-position.svg" onerror="this.onerror=null;this.src='/useposition.svg';" alt="${t('location')}" width="20" height="20" />`;
+      btnUse.innerHTML = `<img src="/useposition.svg" alt="${t('location')}" width="20" height="20" />`;
       btnUse.classList.remove('danger');
       btnUse.title = t('useMyLocation');
     }
@@ -12435,7 +12557,9 @@ function _locHelpShownThisSession(){
 }
 
 // Konum izni kapalıyken cihaza özel, adım adım yardım bandı (çok satırlı, uzun süre açık kalır).
-function showLocationHelpBanner(){
+async function showLocationHelpBanner(){
+  await window._i18nReady;
+  if (__slLastFix) return;
   try { sessionStorage.setItem('loc_help_shown', '1'); } catch {}
   const plat = _locPlatform();
   const key = (plat === 'iosSafari') ? 'locationHelpIosSafari'
@@ -12564,7 +12688,7 @@ function liveBufferRadius(){
 }
 
 function _slUpdateLiveBuffer(ll){
-  const r = liveBufferRadius();
+  const r = reportRange() || liveBufferRadius();
   if (!map || !r || !ll) {
     if (__slBufferCircle) { try { map.removeLayer(__slBufferCircle); } catch {} __slBufferCircle = null; }
     return;
@@ -12636,6 +12760,7 @@ function _slHandlePosition(position){
   // Yakın zamanda çok daha iyi bir ölçüm varsa, kaba (hücre/Wi-Fi) ölçümle noktayı zıplatma.
   if (__slLastFix && Number.isFinite(c.accuracy) && Number.isFinite(__slLastFix.acc) &&
       c.accuracy > __slLastFix.acc * 3 && (Date.now() - __slLastFix.ts) < 10000) return;
+  if (!__slLastFix || __slCenterPending) dismissCity();
   __slLastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
   _pushGpsCourse(c);
   _slRender();
@@ -14672,7 +14797,26 @@ function attachMapClickForLoggedIn(){
 /* Haritada seçilen noktada olay ekleme akışını başlatır (siyah pin → [tampon] → form).
    Haritaya tıklama ve (aggregation layer + restrictGNSS=false iken) grid sorusundaki
    "Yeni kayıt eklemek ister misiniz? ✓" aynı akışı kullanır. */
+function reportRange() {
+  return currentUser?.role === 'user' && !currentUser.solver ? Number(APP_CONFIG.reportRadius) || 100 : 0;
+}
+
+function reportWarning() {
+  return t('reportRange', { radius: reportRange() });
+}
+
 function startAddAtPoint(lat, lng){
+    if (reportRange()) {
+      if (!__slLastFix) {
+        startStandaloneLive({ center: true, userInitiated: true });
+        showGridWarning(t('reportLocation'));
+        return;
+      }
+      if (!ReportLocation.withinReportRadius(__slLastFix, lat, lng, reportRange())) {
+        showGridWarning(reportWarning());
+        return;
+      }
+    }
     if (liveMarker) { try { map.removeLayer(liveMarker); } catch {} ; liveMarker = null; }
     if (liveAccuracyCircle) { try { map.removeLayer(liveAccuracyCircle); } catch {} ; liveAccuracyCircle = null; }
     const latlng = L.latLng(lat, lng);
@@ -15087,7 +15231,7 @@ function importWizardBack() {
     const btn = document.createElement('button');
     btn.id = 'btn-use-location';
     btn.className = 'btn ghost icon-btn';
-    btn.innerHTML = `<img src="/add-position.svg" onerror="this.onerror=null;this.src='/useposition.svg';" alt="${t('location')}" width="20" height="20" />`;
+    btn.innerHTML = `<img src="/useposition.svg" alt="${t('location')}" width="20" height="20" />`;
     btn.title = t('useMyLocation');
     btn.style.display = 'none';
     btn.onclick = () => {
@@ -15247,6 +15391,7 @@ function importWizardBack() {
       } catch {}
       // Konum izni verildiyse, config görünümü yerine kullanıcının konumuna dön.
       try { if (!currentUser) liveLocationRecenterAfterViewReset(); } catch {}
+      setupMapTools();
     }, 300);
   } else {
     goDefaultScreen();
@@ -15272,6 +15417,7 @@ function importWizardBack() {
       console.warn('[INIT] User raster layers error:', e);
     }
     try { liveLocationRecenterAfterViewReset(); } catch {}
+    setupMapTools();
   }
 
   if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor')) {
@@ -15335,7 +15481,17 @@ async function changeLanguage(lang) {
     }
     
     await updateUIWithNewLanguage();
-    
+    const city = qs('#map-city'), period = qs('#map-period');
+    if (city) {
+      city.options[0].text = t('freeMap');
+      city.setAttribute('aria-label', t('cityView'));
+    }
+    if (period) {
+      period.setAttribute('aria-label', t('mapPeriod'));
+      for (const item of period.options) item.text = t(LEADERBOARD_PICKERS[item.value]?.label || 'lbAll');
+      if (mapPeriod !== 'all') qs('#map-date').setAttribute('aria-label', t(LEADERBOARD_PICKERS[mapPeriod].label));
+    }
+
     document.querySelectorAll('.language-selector button').forEach(btn => {
       btn.classList.remove('active');
     });

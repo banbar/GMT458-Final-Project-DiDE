@@ -641,13 +641,13 @@ Servisleri durdurmak için `docker compose -f compose.dide.yml down` çalıştı
 
 ### Canlı HTTPS demosu
 
-DiDe web uygulaması Render'da, PostgreSQL ve PostGIS veritabanı Neon'da çalışır. Ana sayfa, veritabanı sağlık kontrolü ve geçmiş tarihli liderlik sorgusu HTTPS üzerinden doğrulandı. [DiDe canlı demo](https://dide-final.onrender.com) · [Sağlık kontrolü](https://dide-final.onrender.com/health)
+DiDe web uygulaması Render'da, PostgreSQL ve PostGIS veritabanı Supabase'de çalışır. Kayıt doğrulaması Gmail API üzerinden kullanıcının e-posta adresine gönderilir. Ana sayfa, veritabanı sağlık kontrolü ve geçmiş tarihli liderlik sorgusu HTTPS üzerinden doğrulandı. [DiDe canlı demo](https://dide-final.onrender.com) · [Sağlık kontrolü](https://dide-final.onrender.com/health)
 
 Render'ın ücretsiz servisi kullanılmadığında uykuya geçebilir. Bu durumda ilk açılış biraz sürebilir.
 
 #### Konumlu bildirim ve CSV testi
 
-Canlı HTTPS sitesinde demo hesabıyla giriş yapıldı ve haritadan bir konum seçilerek **Demo Bildirimi** eklendi. Günlük liderlik tablosunda bildirimin 1 puan olarak göründüğü ve aynı kaydın CSV olarak indirilebildiği doğrulandı. Bildirim eklemeyi denemek için demo hesabının giriş bilgilerini proje sahibinden isteyebilirsin.
+Canlı HTTPS sitesinde demo hesabıyla giriş yapıldı ve haritadan bir konum seçilerek **Demo Bildirimi** eklendi. Günlük liderlik tablosunda bildirimin 1 puan olarak göründüğü ve aynı kaydın CSV olarak indirilebildiği doğrulandı. Yeni bir hesapla denemek için e-posta adresini doğrula ve konum izni ver.
 
 ![Canlı DiDe demosunda günlük liderlik tablosu ve CSV indirme seçeneği](images/ss/canli-demo-liderlik.png)
 
@@ -661,6 +661,26 @@ docker compose -f compose.dide.yml -f compose.published.yml up -d --no-build --w
 ```
 
 [DiDe ana sayfası](http://localhost:3000) ve [sağlık kontrolü](http://localhost:3000/health) ile kurulumu doğrula. Compose, uygulamanın yanında PostGIS'i başlatır ve ilk açılışta proje şemasını yükler. Durdurmak için aynı iki `-f` seçeneğiyle `down` komutunu çalıştır.
+
+## Harita görünümü ve bildirimler
+
+Konum alınmadığında ana harita Milano belediye sınırıyla açılır. Alttaki şehir menüsünden Ankara ili veya Milano seçilebilir. Haritayı sürüklemek, yakınlaştırmak, uzaklaştırmak veya **Serbest** seçeneğini kullanmak maskeyi kaldırır. Konum alındığında harita kullanıcıyı gösterir. Şehir seçimi görseldir. Puanları, sorguların coğrafi kapsamını veya veri giriş alanını değiştirmez.
+
+**Genel** tüm görünür aktif bildirimleri gösterir. **Gün**, **Hafta** ve **Ay** bildirimin oluşturulma zamanını İstanbul saatine göre süzer. Hafta pazartesi başlar. Harita ve liderlik tablosu ayrı tarih seçimleri kullanır. Yakın noktalar Leaflet.markercluster ile gruplanır. Küme üzerindeki sayı o gruptaki bildirim sayısıdır.
+
+Normal kullanıcı bildirim eklemek için giriş yapar ve konum izni verir. Yeşil çemberin yarıçapı `BUFFER_RADIUS` pozitifse bu değerdir, aksi durumda 100 metredir. Mevcut `restrictGNSS=true` ayarı GPS düğmesiyle ekleme zorunluluğunu korur. Yeni bildirim ve konum değişikliği sırasında tarayıcı konumu tekrar ister. Sunucu bildirilen konumla hedef arasındaki mesafeyi kontrol eder. Bu denetim cihazın gerçek konumunu bağımsız olarak doğrulayamaz. Kullanıcının kontrol için gönderdiği konum ayrıca saklanmaz.
+
+### Görsel doğrulama ve örnek kayıtlar
+
+Yerel testte Ankara'daki 180 bildirimden 53'ü Aralık 2026 filtresinde göründü. PostgreSQL sorgusunda da 53 kayıt vardı. Genel görünüm 180 noktayı geri getirdi. Testler için [örnek veri betiği](docs/demo-map.sql) 12 sentetik kullanıcı, Ankara'da 180 işaretli bildirim ve değişken sayıda katılım oluşturur. İlk dört örnek cumartesi oluşturulur ve pazar günü oy alır. Bu oylara ait puanlar iki günlük sıralamada da yer almaz, ortak haftada hesaba katılır.
+
+Betikler uygulama başlarken veya dağıtım sırasında çalıştırılmaz. Örnekler çalıştırıldıkları veritabanında görünür ve sıralamayı etkiler. [Temizlik betiği](docs/remove-demo-map.sql) yalnızca bu parti için izlenen kimlikleri kullanır. Başka kullanıcıların oyları veya düzenlemeleri varsa işlemi durdurur.
+
+### Harita kaynakları
+
+- Ankara il sınırı, [HDX Türkiye COD-AB](https://data.humdata.org/dataset/cod-ab-tur) verisinin [ttezer kopyasından](https://github.com/ttezer/turkiye-harita-verisi/blob/master/LICENSE.md) alınıp sadeleştirildi. [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/).
+- Milano belediye sınırı, ISTAT verisinin [geojson-italy kopyasından](https://github.com/openpolis/geojson-italy) alınıp sadeleştirildi. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Leaflet.markercluster lisansı](public/vendor/leaflet-markercluster/MIT-LICENCE.txt).
 
 ## Katkı: Dönemsel liderlik tablosu
 
@@ -693,18 +713,20 @@ Gün, hafta ve ay sınırları `Europe/Istanbul` saat dilimine göre belirlenir.
 
 ## JMeter performans testi
 
-Apache JMeter 5.6.3 ile yerel Docker test kurulumunda liderlik tablosunun dört sorgusu ölçüldü. Ayrı PostGIS veritabanına 100 örnek kullanıcı, 2.000 bildirim ve 4.000 oy eklendi. Ölçüm öncesindeki 40 ısınma isteği ayrı tutuldu. 10 sanal kullanıcı aynı anda başlatıldı. Her kullanıcı 25 turda Genel, Gün, Hafta ve Ay sorgularını birer kez çalıştırdı. Test, dönemlerin güncel görünümünü ölçtü.
+25 Aralık 2026 tarihinde Apache JMeter 5.6.3 ile yerel Docker test kurulumunda liderlik tablosunun dört sorgusu ölçüldü. Ayrı PostGIS veritabanına 100 örnek kullanıcı, 2.000 bildirim ve 4.000 oy eklendi. Ölçüm öncesindeki 40 ısınma isteği ayrı tutuldu. 10 sanal kullanıcı aynı anda başlatıldı. Her kullanıcı 25 turda Genel, Gün, Hafta ve Ay sorgularını birer kez çalıştırdı. Test, dönemlerin güncel görünümünü ölçtü.
 
 | Sorgu | İstek | Ortalama (ms) | P95 (ms) | En yüksek (ms) | Hata oranı |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Genel | 250 | 9,16 | 19 | 48 | %0 |
-| Gün | 250 | 10,64 | 18 | 22 | %0 |
-| Hafta | 250 | 11,42 | 18 | 24 | %0 |
-| Ay | 250 | 12,28 | 21 | 26 | %0 |
+| Genel | 250 | 10,76 | 15 | 65 | %0 |
+| Gün | 250 | 10,08 | 15 | 21 | %0 |
+| Hafta | 250 | 10,08 | 15 | 21 | %0 |
+| Ay | 250 | 12,48 | 16 | 21 | %0 |
 
 Toplam 1.000 isteğin tamamı HTTP 200 döndürdü. P95, isteklerin yaklaşık %95'inin tamamlandığı süreyi gösterir. Sonuçlar yerel Docker ortamındaki kısa süreli testi ve örnek veri kümesini kapsar.
 
-[JMeter test planı](performance/DiDe-Liderlik-Yuk-Testi.jmx) · [Ham test sonuçları](performance/DiDe-JMeter-10-Kullanici.jtl)
+[JMeter test planı](performance/DiDe-Liderlik-Yuk-Testi.jmx) · [Güncel ham sonuçlar](performance/DiDe-JMeter-2026-12-25.jtl) · [Önceki ölçüm](performance/DiDe-JMeter-10-Kullanici.jtl)
+
+Önceki ölçümün ekran görüntüsü
 
 ![JMeter Summary Report, 1000 istek ve %0 hata](images/ss/jmeter-yuk-testi.png)
 
