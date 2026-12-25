@@ -1036,7 +1036,7 @@ function assertSafeIdent(name, kind='ident') {
 async function listGeomTables() {
   const q = `
     SELECT f_table_name AS table_name, type, f_geometry_column AS geom_column
-    FROM public.geometry_columns
+    FROM geometry_columns
     WHERE f_table_schema='public'
     ORDER BY f_table_name;
   `;
