@@ -692,3 +692,49 @@ were tested and reviewed during local development.
 - Two Scopus-indexed research references
 - Production deployment and HTTPS verification
 - Security checks and final pull request
+
+## JMeter Performance Results
+
+Apache JMeter 5.6.3 was used to test `GET /api/route/status`
+on the local development server.
+
+| Metric | Unrestricted test | Controlled test |
+|---|---:|---:|
+| Virtual users | 10 | 10 |
+| Duration | 60 s | ~59 s |
+| Total samples | 147,404 | 60 |
+| Average response time | 3 ms | 6 ms |
+| Throughput | 2,455.7 req/s | ~1 req/s |
+| Error rate | 77.81% | 0% |
+
+The unrestricted test produced 114,700 Java BindException errors
+on the load-generator side. Therefore, its results cannot be
+interpreted as a definitive measure of server capacity.
+
+The controlled test completed all 60 requests successfully.
+This confirms successful operation under the tested low request
+rate, but does not establish maximum throughput or full routing
+performance.
+
+Test plans:
+- `tests/jmeter/dide-performance.jmx`
+- `tests/jmeter/dide-controlled.jmx`
+
+
+## Scientific References
+
+1. Seto, T., & Sekimoto, Y. (2019).
+   Trends in Citizen-Generated and Collaborative Urban Infrastructure
+   Feedback Data: Toward Citizen-Oriented Infrastructure Management
+   in Japan. ISPRS International Journal of Geo-Information, 8(3), 115.
+   https://doi.org/10.3390/ijgi8030115
+
+2. See, L., et al. (2016).
+   Crowdsourcing, Citizen Science or Volunteered Geographic Information?
+   The Current State of Crowdsourced Geographic Information.
+   ISPRS International Journal of Geo-Information, 5(5), 55.
+   https://doi.org/10.3390/ijgi5050055
+
+These studies informed the design considerations for participatory
+infrastructure reporting, geographic proximity analysis, and
+visual documentation of reported issues.
