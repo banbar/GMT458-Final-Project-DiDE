@@ -6,3 +6,22 @@ npm-debug.log
 osrm-data/
 case_study/*/existing_data/.routing_boundary.geojson
 .dide_cache/
+.env
+
+# Local development backups
+public/app.js.backup
+public/app.js.original
+
+# Local backups
+README.md.local-backup
+migrations.old
+public/app.js.backup
+public/app.js.original
+
+# User-uploaded test media
+/public/uploads/
+
+# JMeter generated files
+jmeter.log
+/Thread Group.jmx
+/tests/jmeter/results/
