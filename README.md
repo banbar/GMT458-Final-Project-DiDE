@@ -12,6 +12,24 @@
 
 For a running local demo, use `bash docker/rotate.sh` to replace the supervisor password, authenticator key and session signing key. This signs out demo sessions and retains the database. Run `bash docker/demo.sh login` privately and set up the new time-based key.
 
+
+### CI Validation Results
+
+The first GitHub Actions workflow completed successfully on
+25 December 2026 for commit `7e80c9e`. The analytics job
+finished in 59 seconds.
+
+The automated tests verified Docker image builds, PostGIS
+integration, supervisor authentication, unauthorized access
+control and database persistence after credential rotation.
+
+The demo dataset contained 100 events and 12 spatial clusters.
+
+![GitHub Actions](images/ss/after/github_actions.png)
+
+![Automated test results](images/ss/after/github_actions_tests.png)
+
+
 ## What problem does the dashboard solve?
 
 A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.
