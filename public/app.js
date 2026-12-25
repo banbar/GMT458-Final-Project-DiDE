@@ -3293,7 +3293,131 @@ function _navDestIcon(){
     iconAnchor: [15, 40]
   });
 }
+/* ========== SafeRoute: Nearby Event Alerts ========== */
 
+const SAFEROUTE_RADIUS = 50; // metres
+let safeRouteRequestId = 0;
+
+// Distance between a point and a route segment, in metres
+function safeRouteSegmentDistance(point, start, end) {
+  const lat0 = point[0] * Math.PI / 180;
+  const metresLat = 111195;
+  const metresLng = 111195 * Math.cos(lat0);
+
+  const ax = (start[1] - point[1]) * metresLng;
+  const ay = (start[0] - point[0]) * metresLat;
+  const bx = (end[1] - point[1]) * metresLng;
+  const by = (end[0] - point[0]) * metresLat;
+
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+
+  const t = lengthSquared === 0 ? 0 :
+    Math.max(0, Math.min(1,
+      -(ax * dx + ay * dy) / lengthSquared
+    ));
+
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+function safeRouteDistanceToRoute(point, coords) {
+  let minimum = Infinity;
+
+  for (let i = 1; i < coords.length; i++) {
+    minimum = Math.min(
+      minimum,
+      safeRouteSegmentDistance(
+        point,
+        coords[i - 1],
+        coords[i]
+      )
+    );
+  }
+
+  return minimum;
+}
+
+async function safeRouteCheck() {
+  const requestId = ++safeRouteRequestId;
+
+  if (!map || !__nav.active || __nav.coords.length < 2) return;
+
+  try {
+    // Use the existing endpoint and its visibility rules
+    const response = await fetch('/api/events_all');
+
+    if (!response.ok) return;
+
+    const events = await response.json();
+    if (!Array.isArray(events)) return;
+
+    // Ignore old responses after rerouting or stopping navigation
+    if (requestId !== safeRouteRequestId || !__nav.active) return;
+
+    if (__nav.hazardLayer) {
+      map.removeLayer(__nav.hazardLayer);
+    }
+
+    __nav.hazardLayer = L.layerGroup().addTo(map);
+
+    const nearby = events.filter(event => {
+      const lat = Number(event.latitude);
+      const lng = Number(event.longitude);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return false;
+      }
+
+      return safeRouteDistanceToRoute(
+        [lat, lng],
+        __nav.coords
+      ) <= SAFEROUTE_RADIUS;
+    });
+
+    nearby.forEach(event => {
+      const lat = Number(event.latitude);
+      const lng = Number(event.longitude);
+
+      const name = escapeHtml(
+        String(event.event_type_name || 'Reported Issue')
+      );
+
+      const description = escapeHtml(
+        String(event.description || '')
+      );
+
+      const marker = L.circleMarker([lat, lng], {
+        radius: 11,
+        color: '#b45309',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.9,
+        weight: 3
+      });
+
+      marker.bindPopup(`
+        <strong>⚠️ SafeRoute Alert</strong>
+        <p><b>${name}</b></p>
+        <p>${description}</p>
+        <small>Reported issue near your route</small>
+      `);
+
+      __nav.hazardLayer.addLayer(marker);
+    });
+
+    if (nearby.length > 0) {
+      showInfoBanner(
+        `⚠️ SafeRoute: ${nearby.length} reported issue(s) near your route`,
+        7000
+      );
+    }
+
+    console.log('[SafeRoute] Nearby events:', nearby.length);
+
+  } catch (error) {
+    console.warn('[SafeRoute] Check failed:', error);
+  }
+}
 function _navApplyRoute(data){
   const coords = (data && data.geometry && Array.isArray(data.geometry.coordinates))
     ? data.geometry.coordinates.map(c => [c[1], c[0]]) : [];
@@ -3324,12 +3448,21 @@ function _navApplyRoute(data){
   __nav.destMarker = L.marker([__nav.dest.lat, __nav.dest.lng], {
     icon: _navDestIcon(), interactive: false, keyboard: false, zIndexOffset: 1200
   }).addTo(map);
+    safeRouteCheck();
   return true;
 }
 
-function _navClearLayers(){
-  ['line', 'lineCase', 'lineDone'].forEach(k => {
-    if (__nav[k]) { try { map.removeLayer(__nav[k]); } catch {} __nav[k] = null; }
+function _navClearLayers() {
+  ++safeRouteRequestId;
+
+  ['line', 'lineCase', 'lineDone', 'hazardLayer'].forEach(k => {
+    if (__nav[k]) {
+      try {
+        map.removeLayer(__nav[k]);
+      } catch {}
+
+      __nav[k] = null;
+    }
   });
 }
 
