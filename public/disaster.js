@@ -430,3 +430,268 @@ async function initializeDashboard() {
 }
 
 initializeDashboard();
+
+// ========================================
+// DYNAMIC LOCATION ANALYSIS
+// ========================================
+
+const locationButton =
+    document.getElementById("select-location");
+
+const analysisLayer = L.layerGroup().addTo(map);
+
+let selectingLocation = false;
+let analysisRequestId = 0;
+
+locationButton.disabled = false;
+
+locationButton.addEventListener("click", function () {
+
+    selectingLocation = !selectingLocation;
+
+    map.getContainer().style.cursor =
+        selectingLocation ? "crosshair" : "";
+
+    locationButton.textContent =
+        selectingLocation ? "Seçimi İptal Et" : "Konum Seç";
+
+    setText(
+        "analysis-message",
+        selectingLocation
+            ? "Analiz etmek istediğiniz konuma tıklayın."
+            : "Haritadan bir konum seçebilirsiniz."
+    );
+});
+
+map.on("click", async function (event) {
+
+    if (!selectingLocation) return;
+
+    selectingLocation = false;
+
+    const requestId = ++analysisRequestId;
+
+    const lat = event.latlng.lat;
+    const lon = event.latlng.lng;
+
+    map.getContainer().style.cursor = "";
+    locationButton.textContent = "Yeni Konum Seç";
+
+    analysisLayer.clearLayers();
+
+    document.getElementById(
+        "analysis-results"
+    ).innerHTML = "";
+
+    L.circleMarker([lat, lon], {
+        radius: 9,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#2563eb",
+        fillOpacity: 1
+    })
+    .bindTooltip("Seçilen konum")
+    .addTo(analysisLayer);
+
+    setText(
+        "analysis-message",
+        "Mekânsal analiz hesaplanıyor..."
+    );
+
+    try {
+
+        const data = await fetchData(
+            `location-analysis?lat=${lat}&lon=${lon}`
+        );
+
+        if (requestId !== analysisRequestId) return;
+
+        renderLocationAnalysis(data);
+
+    } catch (error) {
+
+        if (requestId !== analysisRequestId) return;
+
+        console.error("[LOCATION ANALYSIS]", error);
+
+        setText(
+            "analysis-message",
+            "Analiz yapılamadı. Çalışma bölgesi içinde bir konum seçin."
+        );
+    }
+});
+
+function renderLocationAnalysis(data) {
+
+    const fault = data.nearest_fault;
+    const assembly = data.nearest_assembly;
+    const earthquakes = data.earthquake_summary;
+    const areas = data.assembly_summary;
+
+    const lat = data.location.latitude;
+    const lon = data.location.longitude;
+
+    setText(
+        "analysis-message",
+        "Mekânsal analiz tamamlandı."
+    );
+
+    const faultTypes = {
+        "Sinistral": "Sol yanal",
+        "Dextral": "Sağ yanal",
+        "Normal": "Normal fay",
+        "Sinistral-Normal": "Sol yanal-normal",
+        "Dextral-Normal": "Sağ yanal-normal",
+        "Sinistral-Reverse": "Sol yanal-ters"
+    };
+
+    document.getElementById(
+        "analysis-results"
+    ).innerHTML = `
+
+        <div class="selected-coordinates">
+            ${lat.toFixed(5)}° N |
+            ${lon.toFixed(5)}° E
+        </div>
+
+        <div class="analysis-card fault-result">
+            <h3>En Yakın Fay Segmenti</h3>
+
+            <strong class="result-value">
+                ${fault
+                    ? formatNumber(fault.distance_m / 1000, 2) + " km"
+                    : "--"}
+            </strong>
+
+            <p>
+                ${escapeHtml(
+                    fault
+                        ? faultTypes[fault.fault_type]
+                            || fault.fault_type
+                        : "Kayıt bulunamadı"
+                )}
+            </p>
+        </div>
+
+        <div class="analysis-card assembly-result">
+            <h3>En Yakın Toplanma Alanı</h3>
+
+            <strong class="result-value">
+                ${assembly
+                    ? formatNumber(assembly.distance_m, 2) + " m"
+                    : "--"}
+            </strong>
+
+            <p>
+                ${escapeHtml(
+                    assembly?.area_name || "Kayıt bulunamadı"
+                )}
+            </p>
+
+            <small>Kuş uçuşu mesafe</small>
+        </div>
+
+        <div class="analysis-card earthquake-result">
+
+            <h3>Çevredeki Deprem Kayıtları</h3>
+
+            <div class="detail-row">
+                <span>10 km içinde</span>
+                <strong>${earthquakes.within_10km}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>25 km içinde</span>
+                <strong>${earthquakes.within_25km}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>50 km içinde</span>
+                <strong>${earthquakes.within_50km}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Maks. büyüklük (50 km)</span>
+                <strong>
+                    ${formatNumber(
+                        earthquakes.max_magnitude_50km, 1
+                    )}
+                </strong>
+            </div>
+
+        </div>
+
+        <div class="analysis-card">
+
+            <h3>Toplanma Alanı Yakınlığı</h3>
+
+            <div class="detail-row">
+                <span>500 m içinde</span>
+                <strong>${areas.within_500m}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>1 km içinde</span>
+                <strong>${areas.within_1000m}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>2 km içinde</span>
+                <strong>${areas.within_2000m}</strong>
+            </div>
+
+        </div>
+
+        <p class="analysis-warning">
+            Sonuçlar mevcut veri setlerine dayalı yakınlık
+            göstergeleridir. Resmi afet risk değerlendirmesi
+            veya güvenlik garantisi değildir.
+        </p>
+    `;
+
+    // Draw proximity buffers
+
+    [500, 1000, 2000].forEach(radius => {
+
+        L.circle([lat, lon], {
+            radius: radius,
+            color: "#2563eb",
+            weight: 1.5,
+            dashArray: "5 5",
+            fillOpacity: 0.025,
+            interactive: false
+        }).addTo(analysisLayer);
+    });
+
+    // Draw straight-line connection
+
+    if (assembly) {
+
+        const target = [
+            assembly.latitude,
+            assembly.longitude
+        ];
+
+        L.polyline([
+            [lat, lon],
+            target
+        ], {
+            color: "#16a34a",
+            weight: 3,
+            dashArray: "8 6"
+        })
+        .bindTooltip("Kuş uçuşu bağlantı")
+        .addTo(analysisLayer);
+
+        L.circleMarker(target, {
+            radius: 11,
+            color: "#15803d",
+            weight: 3,
+            fillColor: "#86efac",
+            fillOpacity: 0.7
+        })
+        .bindTooltip("En yakın kayıtlı toplanma alanı")
+        .addTo(analysisLayer);
+    }
+}
+

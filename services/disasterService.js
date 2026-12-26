@@ -105,6 +105,160 @@ module.exports = function createDisasterService(pool) {
         return rows[0];
     }
 
+
+    
+    async function analyzeLocation(lat, lon) {
+
+        const { rows } = await pool.query(`
+            WITH selected_location AS (
+                SELECT ST_SetSRID(
+                    ST_MakePoint($2, $1),
+                    4326
+                )::geography AS geom
+            ),
+
+            nearest_fault AS (
+                SELECT
+                    f.id,
+                    f.fault_name,
+                    f.fault_type,
+                    ROUND(
+                        ST_Distance(
+                            f.geom::geography,
+                            p.geom
+                        )::numeric, 2
+                    )::float8 AS distance_m
+                FROM disaster.fault_lines_clean f
+                CROSS JOIN selected_location p
+                ORDER BY ST_Distance(
+                    f.geom::geography,
+                    p.geom
+                ), f.id
+                LIMIT 1
+            ),
+
+            nearest_assembly AS (
+                SELECT
+                    a.id,
+                    a.area_name,
+                    a.wheelchair,
+                    ST_Y(a.geom) AS latitude,
+                    ST_X(a.geom) AS longitude,
+                    ROUND(
+                        ST_Distance(
+                            a.geom::geography,
+                            p.geom
+                        )::numeric, 2
+                    )::float8 AS distance_m
+                FROM disaster.assembly_areas a
+                CROSS JOIN selected_location p
+                ORDER BY ST_Distance(
+                    a.geom::geography,
+                    p.geom
+                ), a.id
+                LIMIT 1
+            ),
+
+            earthquake_summary AS (
+                SELECT
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            e.geom::geography,
+                            p.geom,
+                            10000
+                        )
+                    )::int AS within_10km,
+
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            e.geom::geography,
+                            p.geom,
+                            25000
+                        )
+                    )::int AS within_25km,
+
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            e.geom::geography,
+                            p.geom,
+                            50000
+                        )
+                    )::int AS within_50km,
+
+                    MAX(e.magnitude) FILTER (
+                        WHERE ST_DWithin(
+                            e.geom::geography,
+                            p.geom,
+                            50000
+                        )
+                    )::float8 AS max_magnitude_50km
+
+                FROM disaster.earthquake_events e
+                CROSS JOIN selected_location p
+            ),
+
+            assembly_summary AS (
+                SELECT
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            a.geom::geography,
+                            p.geom,
+                            500
+                        )
+                    )::int AS within_500m,
+
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            a.geom::geography,
+                            p.geom,
+                            1000
+                        )
+                    )::int AS within_1000m,
+
+                    COUNT(*) FILTER (
+                        WHERE ST_DWithin(
+                            a.geom::geography,
+                            p.geom,
+                            2000
+                        )
+                    )::int AS within_2000m
+
+                FROM disaster.assembly_areas a
+                CROSS JOIN selected_location p
+            )
+
+            SELECT
+                (
+                    SELECT row_to_json(f)
+                    FROM nearest_fault f
+                ) AS nearest_fault,
+
+                (
+                    SELECT row_to_json(a)
+                    FROM nearest_assembly a
+                ) AS nearest_assembly,
+
+                (
+                    SELECT row_to_json(e)
+                    FROM earthquake_summary e
+                ) AS earthquake_summary,
+
+                (
+                    SELECT row_to_json(s)
+                    FROM assembly_summary s
+                ) AS assembly_summary
+        `, [lat, lon]);
+
+        return {
+            location: {
+                latitude: lat,
+                longitude: lon
+            },
+            ...rows[0]
+        };
+    }
+
+
     function toFeatureCollection(rows) {
         return {
             type: "FeatureCollection",
@@ -120,10 +274,12 @@ module.exports = function createDisasterService(pool) {
         };
     }
 
-    return {
-        getEarthquakes,
-        getFaults,
-        getAssemblyAreas,
-        getStatistics
-    };
+   return {
+    getEarthquakes,
+    getFaults,
+    getAssemblyAreas,
+    getStatistics,
+    analyzeLocation
 };
+};
+
