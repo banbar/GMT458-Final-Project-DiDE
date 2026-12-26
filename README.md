@@ -1,5 +1,9 @@
 # DiDe
 
+**GMT458 Final Projesi · 2220674056**
+
+[Final raporu](#gmt458) · [Canlı uygulama](https://dide-final.onrender.com) · [Pull request #1](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/1) · [Başarılı dağıtım](https://github.com/teddyyoga/GMT458-Final-Project-DiDE/actions/runs/51824836721)
+
 <div align="center">
 
 ![DiDe Logo](https://img.shields.io/badge/DiDe-Location--Based%20Reporting%20Platform-blue?style=for-the-badge)
@@ -611,6 +615,12 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 </div>
 
+<a id="gmt458"></a>
+
+## GMT458 Final Projesi
+
+DiDe’ye günlük, haftalık, aylık ve genel liderlik tabloları ekledim. Haritadaki tarih filtresiyle aynı dönemlerde hangi bildirimlerin nerede toplandığını incelemek mümkün. Aşağıda kurulumu, puanlama kurallarını ve test sonuçlarını anlattım.
+
 ## Docker ile çalıştırma
 
 Docker Desktop'ı aç ve terminali proje klasöründe başlat. Aşağıdaki PowerShell bloğu ilk kurulumda yerel `.env` dosyasını oluşturur. Daha önce `.env` oluşturduysan listelenen ayarların dosyada bulunduğunu kontrol et. `.env` dosyasını GitHub'a yükleme.
@@ -653,7 +663,7 @@ Canlı HTTPS sitesinde demo hesabıyla giriş yapıldı ve haritadan bir konum s
 
 ### Yayımlanan Docker imajını kullanma
 
-Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:a8cf130` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
+Bu seçenek, GitHub Actions tarafından derlenen `ghcr.io/teddyyoga/dide-web:d4c74ba` imajını kullanır. Projeyi indirip yukarıdaki PowerShell bloğundaki `.env` oluşturma adımını uygula. Ardından proje klasöründe şu komutları çalıştır.
 
 ```powershell
 docker compose -f compose.dide.yml -f compose.published.yml pull
@@ -671,6 +681,14 @@ Ana harita daha önce konum izni verilmiş olsa bile Milano belediye sınırıyl
 Normal kullanıcı bildirim eklemek için giriş yapar ve konum izni verir. Yeşil çemberin yarıçapı `BUFFER_RADIUS` pozitifse bu değerdir, aksi durumda 100 metredir. Mevcut `restrictGNSS=true` ayarı GPS düğmesiyle ekleme zorunluluğunu korur. Yeni bildirim ve konum değişikliği sırasında tarayıcı konumu tekrar ister. Sunucu bildirilen konumla hedef arasındaki mesafeyi kontrol eder. Bu denetim cihazın gerçek konumunu bağımsız olarak doğrulayamaz. Kullanıcının kontrol için gönderdiği konum ayrıca saklanmaz.
 
 ### Görsel doğrulama ve örnek kayıtlar
+
+![Milano belediye sınırını vurgulayan açılış ekranı](images/ss/milano.png)
+
+Canlı uygulamada **Ankara** seçildikten sonra şehir merkezine yakınlaştırıldığında sınır maskesi kalkar. **Genel** görünümünde kümeler ve tekil bildirimler birlikte görülebilir.
+
+![Ankara merkezinde yakın bildirimlerin kümelenmesi](images/ss/ankara.png)
+
+Canlı testte 12 örnek kullanıcıyla 180 bildirim ve 270 katılım oluşturuldu. Bu veriler aşağıdaki yerel JMeter testinden ayrıdır.
 
 Yerel testte Ankara'daki 180 bildirimden 53'ü Aralık 2026 filtresinde göründü. PostgreSQL sorgusunda da 53 kayıt vardı. Genel görünüm 180 noktayı geri getirdi. Testler için [örnek veri betiği](docs/demo-map.sql) 12 sentetik kullanıcı, Ankara'da 180 işaretli bildirim ve değişken sayıda katılım oluşturur. İlk dört örnek cumartesi oluşturulur ve pazar günü oy alır. Bu oylara ait puanlar iki günlük sıralamada da yer almaz, ortak haftada hesaba katılır.
 
