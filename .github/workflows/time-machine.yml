@@ -25,7 +25,7 @@ jobs:
           docker build -f timeline/Dockerfile -t dide-time:2220674058 .
           docker run -d --name review -p 127.0.0.1:8080:8080 dide-time:2220674058
           trap 'docker rm -f review' EXIT
-          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8080/health
+          curl -fsS --retry 15 --retry-delay 2 --retry-all-errors --max-time 5 http://127.0.0.1:8080/health
           curl -fsS http://127.0.0.1:8080/sample-time | grep -F '"delta":12'
           docker save dide-time:2220674058 | gzip > dide-time.tar.gz
       - uses: actions/upload-artifact@v4
