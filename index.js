@@ -621,6 +621,21 @@ const BASE_DB_CFG = DATABASE_URL
       ssl: needSSL ? { rejectUnauthorized: false } : undefined,
     };
 
+// pg parses SSL query parameters after the config object, overriding its CA.
+if (DATABASE_URL && URL.canParse(DATABASE_URL)) {
+  const dbUrl = new URL(DATABASE_URL);
+  if (dbUrl.hostname.endsWith('.pooler.supabase.com')) {
+    for (const key of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
+      dbUrl.searchParams.delete(key);
+    }
+    BASE_DB_CFG.connectionString = dbUrl.toString();
+    BASE_DB_CFG.ssl = {
+      ca: fs.readFileSync(path.join(__dirname, 'supabase-ca.crt'), 'utf8'),
+      rejectUnauthorized: true,
+    };
+  }
+}
+
 const DB_CFG = BASE_DB_CFG;
 const pool = new Pool(DB_CFG);
 
@@ -768,10 +783,13 @@ async function migrateUserPrivacy() {
   setInterval(() => { encryptPlaintextEmails().catch(() => {}); }, 5 * 60 * 1000);
 }
 
-/* ===================== SMTP (opsiyonel) ===================== */
+/* ===================== Gmail API / SMTP ===================== */
 let transporter = null;
 const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
-if (CAN_SEND_MAIL) {
+const useGmail = process.env.MAIL_PROVIDER === 'gmail';
+if (useGmail) {
+  transporter = require('./gmail').createGmail(process.env);
+} else if (CAN_SEND_MAIL) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT, 10),
@@ -779,7 +797,7 @@ if (CAN_SEND_MAIL) {
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 }
-const MAIL_FROM = `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
+const MAIL_FROM = useGmail ? process.env.GMAIL_FROM_EMAIL : `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
 
 
 /* ===================== ORTA KATMANLAR ===================== */
@@ -1033,7 +1051,7 @@ function assertSafeIdent(name, kind='ident') {
 async function listGeomTables() {
   const q = `
     SELECT f_table_name AS table_name, type, f_geometry_column AS geom_column
-    FROM public.geometry_columns
+    FROM geometry_columns
     WHERE f_table_schema='public'
     ORDER BY f_table_name;
   `;
@@ -2054,6 +2072,21 @@ app.post('/api/polygon/records', async (req, res) => {
     return res.status(500).json({ error: 'sunucu_hatasi' });
   }
 });
+
+// Validate the browser-reported location without storing it in the event.
+const reportRadius = BUFFER_RADIUS || 100;
+const { withinReportRadius, validPoint } = require('./public/report-location.js');
+function checkReportLocation(req, res, lat, lng) {
+  if (!validPoint(lat, lng)) {
+    res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
+    return false;
+  }
+  if (req.user.role === 'user' && !withinReportRadius(req.body.location, lat, lng, reportRadius)) {
+    res.status(403).json({ error: 'outside_report_radius', radius: reportRadius });
+    return false;
+  }
+  return true;
+}
 
 // POST /api/nearby/records – Seçilen konumun BUFFER_RADIUS metre çevresindeki aktif kayıtlar.
 // Yarıçap sunucudaki .env değerinden okunur (istemciden gelen değere güvenilmez).
@@ -4200,6 +4233,7 @@ app.get('/api/config', (_req, res) => {
     agreeCooldownHours: AGREE_COOLDOWN_HOURS > 0 ? AGREE_COOLDOWN_HOURS : 0,
     // Olay ekleme akışındaki tampon yarıçapı (metre). 0 => tampon yok.
     bufferRadius: BUFFER_RADIUS > 0 ? BUFFER_RADIUS : 0,
+    reportRadius,
     // Rotalama: hedefe yaklaşma eşiği (metre). OSRM adresleri istemciye GÖNDERİLMEZ.
     routeArrivalThreshold: ROUTE_ARRIVAL_THRESHOLD,
     // Şirket logolarının görünmeye başladığı en küçük zoom seviyesi
@@ -4274,6 +4308,7 @@ app.post('/api/auth/register', async (req, res) => {
   }
 
   try {
+    if (!transporter) return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
     await failIfAnyDuplicate(username, email);
   } catch (e) {
     if (e.code === 'USERNAME_DUP')
@@ -4301,17 +4336,11 @@ app.post('/api/auth/register', async (req, res) => {
       [username, password, name, encryptEmail(email), verifyToken, verifyExpires]
     );
 
-    await client.query('COMMIT');
-
-    if (!transporter) {
-      return res.status(500).json({
-        error: 'eposta_gonderilemedi',
-        message: getErrorMessage(req, 'eposta_gonderilemedi'),
-      });
-    }
+    if (!useGmail) await client.query('COMMIT');
 
     try {
-      const verifyLink = `${req.protocol}://${req.get('host')}/api/auth/verify?token=${verifyToken}`;
+      const origin = process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || req.protocol + '://' + req.get('host');
+      const verifyLink = new URL('/api/auth/verify?token=' + verifyToken, origin).href;
       const lang = _detectLang(req);
       // Selamlama: isim girildiyse "Merhaba <isim>", boşsa "Merhaba <kullanıcı adı>"
       const greetName = escapeMailHtml(name || username);
@@ -4362,13 +4391,15 @@ app.post('/api/auth/register', async (req, res) => {
         html: defaultHtml + customHtml,
       });
     } catch (mailErr) {
-      console.error('[register] mail send error:', mailErr);
+      if (useGmail) await client.query('ROLLBACK');
+      console.error('[register] mail send error:', mailErr.message);
       return res.status(500).json({
         error: 'eposta_gonderilemedi',
         message: getErrorMessage(req, 'eposta_gonderilemedi'),
       });
     }
 
+    if (useGmail) await client.query('COMMIT');
     return res.json({
       ok: true,
       message: 'dogrulama_epostasi_gonderildi',
@@ -4550,12 +4581,13 @@ app.post('/api/auth/forgot/start', async (req, res) => {
       });
     }
 
+    if (!transporter) return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
     const code = generateResetCode();
     const expires = new Date(Date.now() + 5 * 60 * 1000);
 
     await pool.query('UPDATE users SET reset_code=$1, reset_expires=$2 WHERE id=$3', [code, expires, u.id]);
 
-    if (transporter) {
+    {
       try {
         const resetLang = _detectLang(req);
         const _resetContent = {
@@ -4581,7 +4613,7 @@ app.post('/api/auth/forgot/start', async (req, res) => {
           html: _rc.html,
         });
       } catch (e) {
-        console.error('reset mail error:', e);
+        console.error('reset mail error:', e.message);
         return res.status(500).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
       }
     }
@@ -5145,6 +5177,74 @@ app.get('/api/leaderboard', tryAuth, async (req, res) => {
     let limit = parseInt(req.query.limit, 10);
     if (!Number.isInteger(limit) || limit < 1) limit = 10;
     if (limit > 50) limit = 50;
+
+    const period = req.query.period ?? 'all';
+    if (!['all', 'day', 'week', 'month'].includes(period)) {
+      return res.status(400).json({ ok: false, error: 'invalid_period' });
+    }
+
+    const date = req.query.date;
+    if (date !== undefined) {
+      if (period === 'all' || typeof date !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+      const parsed = new Date(date + 'T00:00:00Z');
+      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({ ok: false, error: 'invalid_date' });
+      }
+    }
+
+    if (period !== 'all') {
+      const { rows } = await pool.query(`
+        WITH period_start AS (
+          SELECT date_trunc($1::text, COALESCE($4::date::timestamp, now() AT TIME ZONE 'Europe/Istanbul')) AS local_start
+        ),
+        bounds AS (
+          SELECT local_start AT TIME ZONE 'Europe/Istanbul' AS starts_at,
+                 (local_start + ('1 ' || $1::text)::interval) AT TIME ZONE 'Europe/Istanbul' AS ends_at
+          FROM period_start
+        ),
+        period_agrees AS (
+          SELECT a.agreed_user_id, ev.created_by_id,
+                 ${EVENT_KEEPS_POINTS_SQL} AS keeps_points
+          FROM public.agrees a
+          JOIN public.event ev ON ev.event_id = a.event_id
+          CROSS JOIN bounds b
+          WHERE a.agree_removed_date IS NULL
+            AND a.agree_date >= b.starts_at AND a.agree_date < b.ends_at AND a.agree_date <= now()
+            AND ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
+        ),
+        awards AS (
+          SELECT ev.created_by_id AS user_id, 1 AS points
+          FROM public.event ev, bounds b
+          WHERE ev.created_at >= b.starts_at AND ev.created_at < b.ends_at AND ev.created_at <= now()
+            AND ${EVENT_KEEPS_POINTS_SQL}
+          UNION ALL
+          SELECT created_by_id, 2 FROM period_agrees WHERE keeps_points
+          UNION ALL
+          SELECT agreed_user_id, 1 FROM period_agrees
+        ),
+        totals AS (
+          SELECT user_id, SUM(points)::int AS points FROM awards GROUP BY user_id
+        ),
+        ranked AS (
+          SELECT u.id, u.username, t.points,
+                 ROW_NUMBER() OVER (ORDER BY t.points DESC, lower(btrim(u.username)), u.id)::int AS rank
+          FROM totals t JOIN public.users u ON u.id = t.user_id
+          WHERE u.role = 'user' AND COALESCE(u.is_active, true) AND u.username IS NOT NULL
+        )
+        SELECT id, username, points, rank FROM ranked
+        WHERE rank <= $2 OR id = $3
+        ORDER BY rank
+      `, [period, limit, req.user?.role === 'user' ? req.user.id : null, date ?? null]);
+      const entries = [];
+      let me = null;
+      for (const { id, ...entry } of rows) {
+        if (entry.rank <= limit) entries.push(entry);
+        if (String(id) === String(req.user?.id)) me = entry;
+      }
+      return res.json({ ok: true, limit, entries, me });
+    }
 
     const top = await pool.query(
       `SELECT username, COALESCE(posts_point,0)::int AS points
@@ -6172,6 +6272,8 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng))
       return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
 
+    if (!checkReportLocation(req, res, lat, lng)) return;
+
     // Sınır (file modu) kontrolü: sınır dışına veri eklenemez.
     // Aggregation modu zaten aşağıdaki polygon-PK mantığıyla kısıtlanır (mevcut davranış korunur).
     if (BOUNDARY_MODE === 'file') {
@@ -6275,7 +6377,7 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT latitude, longitude, created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
@@ -6299,6 +6401,12 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
     if (!allowed) {
       return res.status(403).json({ error: 'yetkisiz', message: getErrorMessage(req, 'yetkisiz') });
+    }
+    const { latitude, longitude } = req.body || {};
+    if (latitude != null || longitude != null) {
+      const lat = parseFloat(latitude), lng = parseFloat(longitude);
+      if ((lat !== Number(evt.latitude) || lng !== Number(evt.longitude)) &&
+          !checkReportLocation(req, res, lat, lng)) return;
     }
   } catch (e) {
     console.error('permission check error:', e);

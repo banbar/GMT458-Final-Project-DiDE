@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!index.js
+!gmail.js
+!supabase-ca.crt
+!public/
+!public/**
+!i18n/
+!i18n/**

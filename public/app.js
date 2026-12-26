@@ -138,6 +138,13 @@ function fetchConfigFresh() {
 // Sınır kilidi durumu: aktifse harita başlangıç görünümü/minZoom sınıra göre belirlenir.
 window.__bLock = { active: false, center: null, minZoom: null, bounds: null };
 
+// Only the main map starts in Milan. Explicit study boundaries take priority.
+function openingMapView() {
+  const v = getInitialMapView();
+  if (window.__bLock?.active) return v;
+  return { ...v, lat: 45.4612, lng: 9.1604, zoom: Math.max(v.minZoom, 12) };
+}
+
 function getInitialMapView() {
   const lat = Number(APP_CONFIG.mapInitialLat);
   const lng = Number(APP_CONFIG.mapInitialLng);
@@ -216,7 +223,7 @@ async function loadAppConfig() {
 }
 
 function createOrUpdateMapFromConfig() {
-  const v = getInitialMapView();
+  const v = openingMapView();
   const minZoom = v.minZoom;
   const lat = v.lat;
   const lng = v.lng;
@@ -224,6 +231,7 @@ function createOrUpdateMapFromConfig() {
 
   if (!map) {
     map = L.map('map', {
+      zoomSnap: 0.05,
       zoomControl: false,
       minZoom: minZoom,
       maxZoom: 18,
@@ -4530,6 +4538,8 @@ const WORLD_BOUNDS = L.latLngBounds([-85, -180], [85, 180]);
 function makeMarkersLayer() {
   if (L.markerClusterGroup) {
     return L.markerClusterGroup({
+      maxClusterRadius: 55,
+      showCoverageOnHover: false,
       spiderfyOnEveryZoom: false,
       chunkedLoading: true
     });
@@ -11661,8 +11671,127 @@ function normalizeUploadUrl(u){
   return s.startsWith('/uploads/') ? s : `/uploads/${s.replace(/^uploads\//, '')}`;
 }
 
+// Map time selection is independent from the leaderboard and admin table.
+const mapDays = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' });
+const mapSelections = {};
+let mapPeriod = 'all';
+let mapRequest = 0;
+let cityMask, cityRequest = 0;
+function mapMatches(timestamp) {
+  if (mapPeriod === 'all') return true;
+  if (!timestamp) return false;
+  const instant = new Date(timestamp);
+  if (!Number.isFinite(instant.getTime())) return false;
+  return mapPeriodValue(mapDays.format(instant)) === mapSelections[mapPeriod];
+}
+function mapPeriodValue(day) {
+  return mapPeriod === 'week' ? leaderboardWeekValue(day) :
+    mapPeriod === 'month' ? day.slice(0, 7) : day;
+}
+
+function dismissCity() {
+  cityRequest++;
+  cityMask?.remove();
+  cityMask = null;
+  const select = qs('#map-city');
+  if (select) select.value = '';
+}
+async function showCity(name) {
+  dismissCity();
+  if (!name || window.__bLock?.active) return;
+  const request = cityRequest;
+  try {
+    const cities = await (await fetch('/opening-cities.json')).json();
+    if (request !== cityRequest || !cities[name]) return;
+    const rings = cities[name];
+    __slFollow.active = false;
+    __slCenterPending = false;
+    map.stop();
+    map.fitBounds(L.latLngBounds(rings[0]), { paddingTopLeft: [25, 112], paddingBottomRight: [25, 94], animate: false });
+    qs('#map-city').value = name;
+    const size = map.getSize();
+    const lines = rings.map(r => 'M' + r.map(ll => {
+      const p = map.latLngToContainerPoint(ll);
+      return p.x + ',' + p.y;
+    }).join('L') + 'Z').join('');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('city-mask');
+    const gradient = document.createElementNS(svg.namespaceURI, 'radialGradient');
+    gradient.id = 'city-shade';
+    for (const [offset, opacity] of [['0%', 0.45], ['55%', 0.67], ['100%', 0.86]]) {
+      const stop = document.createElementNS(svg.namespaceURI, 'stop');
+      stop.setAttribute('offset', offset);
+      stop.setAttribute('stop-color', '#071a25');
+      stop.setAttribute('stop-opacity', opacity);
+      gradient.append(stop);
+    }
+    svg.append(gradient);
+    const outside = 'M0,0H' + size.x + 'V' + size.y + 'H0Z' + lines;
+    for (const [style, d] of [['shade', outside], ['halo', lines], ['edge', lines]]) {
+      const shape = document.createElementNS(svg.namespaceURI, 'path');
+      shape.setAttribute('class', style);
+      shape.setAttribute('fill-rule', 'evenodd');
+      shape.setAttribute('d', d);
+      svg.append(shape);
+    }
+    map.getContainer().append(svg);
+    cityMask = svg;
+  } catch (err) { console.warn('City preview unavailable', err.message); }
+}
+function setupMapTools() {
+  if (!map || qs('#map-period')) return;
+  const tools = L.DomUtil.create('div', 'dide-map-tools', map.getContainer());
+  L.DomEvent.disableClickPropagation(tools);
+  L.DomEvent.disableScrollPropagation(tools);
+  const city = document.createElement('select');
+  city.id = 'map-city';
+  city.setAttribute('aria-label', t('cityView'));
+  city.add(new Option(t('freeMap'), ''));
+  for (const name of ['Ankara','Milano']) city.add(new Option(name, name));
+  if (!window.__bLock?.active) tools.append(city);
+  city.onchange = () => showCity(city.value);
+  map.on('movestart', dismissCity);
+  map.on('resize', () => { if (city.value) showCity(city.value); });
+  const period = document.createElement('select');
+  period.id = 'map-period';
+  period.setAttribute('aria-label', t('mapPeriod'));
+  for (const key of ['all','day','week','month'])
+    period.add(new Option(t(LEADERBOARD_PICKERS[key]?.label || 'lbAll'), key));
+  const input = document.createElement('input');
+  input.hidden = true;
+  input.id = 'map-date';
+  tools.append(period, input);
+  const refresh = () => loadExistingEvents({ publicMode: !currentUser });
+  period.onchange = () => {
+    mapPeriod = period.value;
+    const picker = LEADERBOARD_PICKERS[mapPeriod];
+    input.hidden = !picker;
+    if (picker) {
+      input.type = picker.type;
+      input.pattern = picker.pattern;
+      input.placeholder = picker.example;
+      input.setAttribute('aria-label', t(picker.label));
+      input.max = mapPeriodValue(mapDays.format(new Date()));
+      input.value = mapSelections[mapPeriod] ||= input.max;
+    }
+    refresh();
+  };
+  input.onchange = () => {
+    if (!leaderboardPeriodDate(mapPeriod, input.value) || input.value > input.max) {
+      input.value = mapSelections[mapPeriod];
+      return;
+    }
+    mapSelections[mapPeriod] = input.value;
+    refresh();
+  };
+  if (!window.__bLock?.active && !__slAutoCentered) showCity('Milano');
+}
+
 async function loadExistingEvents(opts = {}) {
-  const publicMode = !!opts.publicMode;
+  const publicMode = opts.publicMode ?? !currentUser;
+  if (publicMode !== !currentUser) return;
+  const request = ++mapRequest;
   
   if (publicMode) {
     const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11678,6 +11807,9 @@ async function loadExistingEvents(opts = {}) {
     const resp = await fetch('/api/events_all');
     if (!resp.ok) throw 0;
     let events = await resp.json();
+    if (request !== mapRequest || publicMode !== !currentUser) return;
+    const hiddenTypes = new Set([...__eventTypeGroups].filter(([, group]) => !group.visible).map(([id]) => id));
+    events = events.filter(e => mapMatches(e.created_at));
 
     if (publicMode) {
       const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -11804,6 +11936,7 @@ async function loadExistingEvents(opts = {}) {
       console.warn('[loadExistingEvents] Legend could not be updated:', e);
     }
 
+    for (const id of hiddenTypes) toggleEventTypeMarkers(id, false);
     try { rebuildEventTypeLayerPanel(map); } catch {}
     // Tematik harita: noktalar yalnızca tamponların içinde
     try { scheduleThematicPoints(); } catch {}
@@ -12000,6 +12133,20 @@ async function submitOlay(){
   const editedEventId = editingEventId;
   
   try {
+    const original = wasEditing && eventIndex.get(Number(editedEventId));
+    const moved = !original || Number(original.latitude) !== payload.latitude || Number(original.longitude) !== payload.longitude;
+    if (currentUser?.role === 'user' && moved) {
+      const fix = await new Promise(resolve => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(p => resolve({
+          lat: p.coords.latitude, lng: p.coords.longitude
+        }), () => resolve(null), { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
+      });
+      if (!fix) return setError(errEl, t('reportLocation'));
+      if (!ReportLocation.withinReportRadius(fix, payload.latitude, payload.longitude, reportRange()))
+        return setError(errEl, reportWarning());
+      payload.location = fix;
+    }
     let r, d;
     if (wasEditing) {
       r = await fetch(`/api/event/${editedEventId}`, { 
@@ -12008,7 +12155,7 @@ async function submitOlay(){
         body:JSON.stringify(payload) 
       });
       d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || d.error || r.status);
+      if (!r.ok) throw new Error(d.error === 'outside_report_radius' ? reportWarning() : d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
       r = await fetch('/api/submit_olay', { 
@@ -12023,7 +12170,7 @@ async function submitOlay(){
           setError(errEl, t('postIntervalWait', { time: formatDurationSeconds(d.retry_after_seconds) }));
           return;
         }
-        throw new Error(d.message || d.error || r.status);
+        throw new Error(d.error === 'outside_report_radius' ? reportWarning() : d.message || d.error || r.status);
       }
       toast(t('eventAdded', {id: d.event_id}), 'success');
       __gpsAddDirection = null;   // yön bu gönderiye kaydedildi; sonrakinde yeniden alınır
@@ -12102,7 +12249,7 @@ function setLocateUI(running){
       btnUse.classList.add('danger');
       btnUse.title = t('cancelLocation');
     } else {
-      btnUse.innerHTML = `<img src="/add-position.svg" onerror="this.onerror=null;this.src='/useposition.svg';" alt="${t('location')}" width="20" height="20" />`;
+      btnUse.innerHTML = `<img src="/useposition.svg" alt="${t('location')}" width="20" height="20" />`;
       btnUse.classList.remove('danger');
       btnUse.title = t('useMyLocation');
     }
@@ -12435,7 +12582,9 @@ function _locHelpShownThisSession(){
 }
 
 // Konum izni kapalıyken cihaza özel, adım adım yardım bandı (çok satırlı, uzun süre açık kalır).
-function showLocationHelpBanner(){
+async function showLocationHelpBanner(){
+  await window._i18nReady;
+  if (__slLastFix) return;
   try { sessionStorage.setItem('loc_help_shown', '1'); } catch {}
   const plat = _locPlatform();
   const key = (plat === 'iosSafari') ? 'locationHelpIosSafari'
@@ -12564,7 +12713,7 @@ function liveBufferRadius(){
 }
 
 function _slUpdateLiveBuffer(ll){
-  const r = liveBufferRadius();
+  const r = reportRange() || liveBufferRadius();
   if (!map || !r || !ll) {
     if (__slBufferCircle) { try { map.removeLayer(__slBufferCircle); } catch {} __slBufferCircle = null; }
     return;
@@ -12636,6 +12785,7 @@ function _slHandlePosition(position){
   // Yakın zamanda çok daha iyi bir ölçüm varsa, kaba (hücre/Wi-Fi) ölçümle noktayı zıplatma.
   if (__slLastFix && Number.isFinite(c.accuracy) && Number.isFinite(__slLastFix.acc) &&
       c.accuracy > __slLastFix.acc * 3 && (Date.now() - __slLastFix.ts) < 10000) return;
+  if (__slCenterPending) dismissCity();
   __slLastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
   _pushGpsCourse(c);
   _slRender();
@@ -12831,32 +12981,6 @@ function toggleStandaloneLive(){
     document.addEventListener('click', handler, true);
   } catch {}
 })();
-
-// JWT içindeki rol ipucu (yalnızca sayfa açılışında konum isteğinin erken
-// tetiklenip tetiklenmeyeceğine karar vermek için; yetki kontrolü DEĞİLDİR).
-function _roleHintFromStoredToken(){
-  try {
-    const tok = localStorage.getItem(AUTH_KEY);
-    if (!tok) return null;
-    const part = tok.split('.')[1];
-    if (!part) return null;
-    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
-    if (json && json.exp && json.exp * 1000 < Date.now()) return null;
-    return (json && json.role) || null;
-  } catch { return null; }
-}
-
-// Sayfa açılır açılmaz (config/sınır/harita yüklemesini BEKLEMEDEN) konum izni iste.
-// Harita henüz yoksa konum saklanır; harita hazır olunca startStandaloneLive tekrar
-// çağrıldığında çizilir ve harita konuma götürülür.
-function primeLiveLocationOnLoad(){
-  let fresh = true;
-  try { fresh = !sessionStorage.getItem(SESSION_ACTIVE_KEY); } catch {}
-  const role = (FORCE_DEFAULT_LOGIN_ON_LOAD && fresh) ? null : _roleHintFromStoredToken();
-  if (role === null || role === 'user') {
-    try { startStandaloneLive({ center: true }); } catch (e) { console.warn('primeLiveLocationOnLoad', e); }
-  }
-}
 
 qs('#btn-use-location')?.addEventListener('click', geoFindMeToggle);
 qs('#btn-stop-live')?.addEventListener('click', stopLiveLocation);
@@ -13998,7 +14122,7 @@ function ensureSupervisorToggle(){
   qs('#btn-geojson-import')?.addEventListener('click', openImportWizard);
 }
 
-async function checkMe(){
+async function checkMe({ centerOnLocation = true } = {}){
   try {
     const r = await fetch('/api/me');
     if (!r.ok) {
@@ -14038,7 +14162,7 @@ async function checkMe(){
     // Sınır verisinin yüklenmesini BEKLEMEDEN tetiklenir (bkz. yukarıdaki not).
     try {
       if (currentUser && currentUser.role === 'user') {
-        startStandaloneLive({ center: true });
+        startStandaloneLive({ center: centerOnLocation });
         if (__slDeniedNeedsWarn) { __slDeniedNeedsWarn = false; showLocationHelpBanner(); }
       }
     } catch {}
@@ -14050,11 +14174,6 @@ async function checkMe(){
     
     try { ensureMapLegend(map); } catch {}
     try { drawBoundaryLayer(); } catch {}
-    // Giriş ekranında (henüz oturum açılmamışken) da konum izni istensin; bunu
-    // sınır verisinin gelmesini BEKLEMEDEN, sayfa açılır açılmaz tetikliyoruz —
-    // aksi halde mobilde yavaş bağlantıda izin isteği gecikiyor ya da hiç
-    // görünmüyordu ("bazen izin istemiyor" şikâyeti buradandı).
-    try { startStandaloneLive({ center: true }); } catch {}
     try { await loadBoundary(); } catch (e) { console.warn('boundary load', e); }
   }
 }
@@ -14672,7 +14791,26 @@ function attachMapClickForLoggedIn(){
 /* Haritada seçilen noktada olay ekleme akışını başlatır (siyah pin → [tampon] → form).
    Haritaya tıklama ve (aggregation layer + restrictGNSS=false iken) grid sorusundaki
    "Yeni kayıt eklemek ister misiniz? ✓" aynı akışı kullanır. */
+function reportRange() {
+  return currentUser?.role === 'user' && !currentUser.solver ? Number(APP_CONFIG.reportRadius) || 100 : 0;
+}
+
+function reportWarning() {
+  return t('reportRange', { radius: reportRange() });
+}
+
 function startAddAtPoint(lat, lng){
+    if (reportRange()) {
+      if (!__slLastFix) {
+        startStandaloneLive({ center: true, userInitiated: true });
+        showGridWarning(t('reportLocation'));
+        return;
+      }
+      if (!ReportLocation.withinReportRadius(__slLastFix, lat, lng, reportRange())) {
+        showGridWarning(reportWarning());
+        return;
+      }
+    }
     if (liveMarker) { try { map.removeLayer(liveMarker); } catch {} ; liveMarker = null; }
     if (liveAccuracyCircle) { try { map.removeLayer(liveAccuracyCircle); } catch {} ; liveAccuracyCircle = null; }
     const latlng = L.latLng(lat, lng);
@@ -15037,9 +15175,6 @@ function importWizardBack() {
 
 /* ==================== INITIALIZATION ==================== */
 (async function init(){
-  // Konum izni: sayfa açılır açılmaz (i18n / config / harita yüklemelerini beklemeden) iste.
-  try { primeLiveLocationOnLoad(); } catch (e) { console.warn('primeLiveLocationOnLoad', e); }
-
   // Wait for i18n to fully initialize (load config + language files)
   if (window._i18nReady) {
     await window._i18nReady;
@@ -15087,7 +15222,7 @@ function importWizardBack() {
     const btn = document.createElement('button');
     btn.id = 'btn-use-location';
     btn.className = 'btn ghost icon-btn';
-    btn.innerHTML = `<img src="/add-position.svg" onerror="this.onerror=null;this.src='/useposition.svg';" alt="${t('location')}" width="20" height="20" />`;
+    btn.innerHTML = `<img src="/useposition.svg" alt="${t('location')}" width="20" height="20" />`;
     btn.title = t('useMyLocation');
     btn.style.display = 'none';
     btn.onclick = () => {
@@ -15140,7 +15275,7 @@ function importWizardBack() {
   if (APP_CONFIG.polygonTable) { try { loadPolygonLayer(); } catch (e) { console.warn('[INIT] early grid load', e); } }
   await loadPageSizeSettings();
   try {
-    const __v = getInitialMapView();
+    const __v = openingMapView();
     try { map.setMinZoom(__v.minZoom); } catch {}
     try { map.setView([__v.lat, __v.lng], __v.zoom, { animate:false }); } catch {}
   } catch(e){
@@ -15153,22 +15288,14 @@ function importWizardBack() {
   if (FORCE_DEFAULT_LOGIN_ON_LOAD && __isFreshBrowserSession) {
     saveToken(null);
     currentUser = null;
-    // checkMe() burada bilerek çağrılmıyor (yalnızca sekme/pencere yeni
-    // açıldığında login ekranına zorlanmak için /api/me kontrolü atlanıyor).
-    // Fakat reflectAuth() ve canlı konum isteği normalde SADECE checkMe()
-    // içinde tetiklendiği için, bu dal yüzünden ilk açılışta header'daki
-    // canlı konum butonu hiç görünmüyor ve konum izni hiç istenmiyordu.
-    // currentUser zaten null olduğuna göre anonim UI durumunu burada da
-    // elle uygularız.
-    try { reflectAuth(); } catch (e) { console.warn('reflectAuth (force login)', e); }
-    try { startStandaloneLive({ center: true }); } catch (e) { console.warn('startStandaloneLive (force login)', e); }
+    reflectAuth();
   } else {
     // Aynı sekmede sayfa yenilendiyse (refresh) — localStorage'daki token
     // ile oturum /api/me üzerinden doğrulanır ve panel (admin/süpervizör/
     // şirket/kullanıcı) kaldığı yerden günceller; kullanıcı çıkışa
     // zorlanmaz. Sekme/pencere kapatılıp yeniden açıldığında ise yukarıdaki
     // dal devreye girer ve oturum sıfırlanır (çıkış yapılmış olur).
-    await checkMe();
+    await checkMe({ centerOnLocation: false });
   }
 
   const showGood = boolFromConfigValue(APP_CONFIG.showGoodEventsOnLogin);
@@ -15181,18 +15308,7 @@ function importWizardBack() {
     if (showAny) {
       try { 
         await loadExistingEvents({ publicMode: true });
-        
-        if (map && markersLayer && markersLayer.getLayers && markersLayer.getLayers().length > 0) {
-          try {
-            const group = L.featureGroup(markersLayer.getLayers());
-            if (group.getLayers().length > 0) {
-              map.fitBounds(group.getBounds().pad(0.15));
-            }
-          } catch(e) {
-            console.warn('Map fit error:', e);
-          }
-        }
-      } 
+      }
       catch(e){ 
         console.error('Public event load ERROR:', e); 
       }
@@ -15220,34 +15336,7 @@ function importWizardBack() {
 
     try { ensureMapLegend(map); } catch {}
 
-    // İlk açılışta (giriş ekranı) harita HER ZAMAN .env'deki MAP_INITIAL_*
-    // (lat / lng / zoom) değerlerine göre konumlansın. Yukarıdaki public-event
-    // fitBounds'u görünümü (ve zoom'u) ezdiği için config görünümünü EN SON
-    // tekrar uyguluyoruz — logout akışıyla simetrik. Olay işaretçileri yine
-    // yüklenir, yalnızca harita görünümü .env değerlerine sabitlenir.
-    try {
-      if (map) {
-        const __v = getInitialMapView();
-        map.setMinZoom(__v.minZoom);
-        map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
-        map.invalidateSize();
-      }
-    } catch(e) {
-      console.warn('[INIT] Config görünümü uygulanamadı:', e);
-    }
-    // Raster/geom katmanları asenkron olarak görünümü değiştirebildiği için
-    // kısa bir gecikme sonrası .env değerlerini bir kez daha sabitliyoruz.
-    setTimeout(() => {
-      try {
-        if (map && !currentUser) {
-          const __v = getInitialMapView();
-          map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
-          map.invalidateSize();
-        }
-      } catch {}
-      // Konum izni verildiyse, config görünümü yerine kullanıcının konumuna dön.
-      try { if (!currentUser) liveLocationRecenterAfterViewReset(); } catch {}
-    }, 300);
+    setupMapTools();
   } else {
     goDefaultScreen();
     attachMapClickForLoggedIn();
@@ -15272,6 +15361,7 @@ function importWizardBack() {
       console.warn('[INIT] User raster layers error:', e);
     }
     try { liveLocationRecenterAfterViewReset(); } catch {}
+    setupMapTools();
   }
 
   if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor')) {
@@ -15335,7 +15425,17 @@ async function changeLanguage(lang) {
     }
     
     await updateUIWithNewLanguage();
-    
+    const city = qs('#map-city'), period = qs('#map-period');
+    if (city) {
+      city.options[0].text = t('freeMap');
+      city.setAttribute('aria-label', t('cityView'));
+    }
+    if (period) {
+      period.setAttribute('aria-label', t('mapPeriod'));
+      for (const item of period.options) item.text = t(LEADERBOARD_PICKERS[item.value]?.label || 'lbAll');
+      if (mapPeriod !== 'all') qs('#map-date').setAttribute('aria-label', t(LEADERBOARD_PICKERS[mapPeriod].label));
+    }
+
     document.querySelectorAll('.language-selector button').forEach(btn => {
       btn.classList.remove('active');
     });
@@ -16923,9 +17023,87 @@ function _lbRowHtml(e, isMe){
     </div>`;
 }
 
-async function openLeaderboard(){
+let leaderboardRequest = 0;
+const leaderboardSelections = {};
+
+const LEADERBOARD_PICKERS = {
+  day: { type: 'date', label: 'lbToday', pattern: '[0-9]{4}-[0-9]{2}-[0-9]{2}', example: '2026-12-04' },
+  week: { type: 'week', label: 'lbWeek', pattern: '[0-9]{4}-W[0-9]{2}', example: '2026-W49' },
+  month: { type: 'month', label: 'lbMonth', pattern: '[0-9]{4}-[0-9]{2}', example: '2026-12' }
+};
+
+function leaderboardWeekValue(date) {
+  const thursday = new Date(date + 'T00:00:00Z');
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const year = thursday.getUTCFullYear();
+  const week = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+function leaderboardPeriodDate(period, value) {
+  if (period === 'week') {
+    const match = /^([1-9]\d{3})-W(\d{2})$/.exec(value);
+    if (!match) return '';
+    const monday = new Date(Date.UTC(Number(match[1]), 0, 4));
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) + (Number(match[2]) - 1) * 7);
+    const date = monday.toISOString().slice(0, 10);
+    return leaderboardWeekValue(date) === value ? date : '';
+  }
+  const date = period === 'month' ? value + '-01' : value;
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) return '';
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : '';
+}
+
+function downloadLeaderboardCsv(entries, period, date) {
+  const csvCell = value => {
+    const raw = String(value);
+    const safe = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  const rows = [[t('lbRank'), t('lbUsername'), t('lbPoints')]];
+  for (const { rank, username, points } of entries) rows.push([rank, username, points]);
+  const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = period === 'all' ? 'dide-leaderboard-all.csv' : `dide-leaderboard-${period}-${date}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function openLeaderboard(period = 'all'){
   const ov = qs('#leaderboard-overlay');
   if (!ov) return;
+  const request = ++leaderboardRequest;
+  ov.querySelectorAll('[data-lb-period]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.lbPeriod === period));
+  });
+  const dateInput = qs('#leaderboard-date');
+  const dateField = qs('#leaderboard-date-field');
+  const csvButton = qs('#leaderboard-csv');
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date());
+  const picker = LEADERBOARD_PICKERS[period];
+  dateField.classList.toggle('hidden', !picker);
+  const params = new URLSearchParams({ limit: LEADERBOARD_LIMIT, period });
+  let selection = '';
+  if (picker) {
+    const latest = period === 'week' ? leaderboardWeekValue(today) : period === 'month' ? today.slice(0, 7) : today;
+    selection = leaderboardSelections[period] || latest;
+    dateInput.type = picker.type;
+    dateInput.max = latest;
+    dateInput.pattern = picker.pattern;
+    dateInput.placeholder = picker.example;
+    dateInput.title = picker.example;
+    dateInput.setCustomValidity('');
+    dateInput.value = selection;
+    const label = qs('#leaderboard-date-label');
+    label.dataset.i18n = picker.label;
+    label.textContent = t(picker.label);
+    params.set('date', leaderboardPeriodDate(period, selection));
+  }
+  csvButton.disabled = true;
+  csvButton.onclick = null;
   const list = qs('#leaderboard-list');
   const meEl = qs('#leaderboard-me');
   if (list) list.innerHTML = `<div class="lb-empty">${escapeHtml(t('lbLoading'))}</div>`;
@@ -16935,16 +17113,19 @@ async function openLeaderboard(){
 
   let data = null;
   try {
-    const r = await fetch(`/api/leaderboard?limit=${LEADERBOARD_LIMIT}`);
+    const r = await fetch(`/api/leaderboard?${params}`);
     if (r.ok) data = await r.json();
   } catch (e) { console.warn('leaderboard', e); }
 
+  if (request !== leaderboardRequest) return;
   const entries = (data && Array.isArray(data.entries)) ? data.entries : [];
+  csvButton.disabled = entries.length === 0;
+  if (entries.length) csvButton.onclick = () => downloadLeaderboardCsv(entries, period, selection);
   const myName = (data && data.me && data.me.username) ? data.me.username : null;
   if (list) {
     list.innerHTML = entries.length
       ? entries.map(e => _lbRowHtml(e, myName && e.username === myName)).join('')
-      : `<div class="lb-empty">${escapeHtml(t('noLeaderboardData'))}</div>`;
+      : `<div class="lb-empty">${escapeHtml(t(data ? 'noLeaderboardData' : 'lbLoadError'))}</div>`;
   }
   if (meEl) {
     if (data && data.me) {
@@ -16959,6 +17140,7 @@ async function openLeaderboard(){
 }
 
 function closeLeaderboard(){
+  leaderboardRequest++;
   const ov = qs('#leaderboard-overlay');
   if (!ov) return;
   ov.classList.add('hidden');
@@ -16966,10 +17148,29 @@ function closeLeaderboard(){
 }
 
 (function wireLeaderboard(){
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'leaderboard-date') return;
+    const selected = qs('#leaderboard-periods [aria-pressed="true"]');
+    const period = selected?.dataset.lbPeriod;
+    if (!period || period === 'all') return;
+    const input = e.target;
+    input.setCustomValidity('');
+    const value = input.value;
+    const valid = value && value <= input.max && leaderboardPeriodDate(period, value);
+    if (!valid) {
+      input.setCustomValidity(t('lbInvalidDate'));
+      input.reportValidity();
+      return;
+    }
+    leaderboardSelections[period] = value;
+    openLeaderboard(period);
+  });
   document.addEventListener('click', (e) => {
     const tg = e.target;
     if (!tg || !tg.closest) return;
     if (tg.closest('#btn-leaderboard') || tg.closest('#profile-trophy-btn')) { openLeaderboard(); return; }
+    const periodButton = tg.closest('[data-lb-period]');
+    if (periodButton) { openLeaderboard(periodButton.dataset.lbPeriod); return; }
     if (tg.closest('#leaderboard-close')) { closeLeaderboard(); return; }
   });
   document.addEventListener('keydown', (e) => {
