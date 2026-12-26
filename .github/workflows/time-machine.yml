@@ -1,0 +1,46 @@
+name: DiDE time machine
+on:
+  push:
+    branches: ['2220674058-time-machine']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and HTTP tests
+        run: node --test timeline/time.test.mjs
+      - name: Check DiDE entry point
+        run: grep -F 'href="/timeline/"' public/index.html
+      - name: Build and exercise container
+        run: |
+          set -eu
+          docker build -f timeline/Dockerfile -t dide-time:2220674058 .
+          docker run -d --name review -p 127.0.0.1:8080:8080 dide-time:2220674058
+          trap 'docker rm -f review' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/sample-time | grep -F '"delta":12'
+          docker save dide-time:2220674058 | gzip > dide-time.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dide-time-linux-amd64
+          path: dide-time.tar.gz
+          retention-days: 14
+      - name: Deploy the tested branch to Render
+        if: github.event_name == 'push' && github.ref == 'refs/heads/2220674058-time-machine'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::CI only. Render hook is not configured."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST "$HOOK" --output /dev/null
+          echo "Deploy requested. Check Render Events for completion."

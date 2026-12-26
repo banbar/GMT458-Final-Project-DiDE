@@ -1,4 +1,98 @@
-<<<<<<< HEAD
+# Environmental Time Machine for DiDE
+
+Utku Keklik · 2220674058 · Hacettepe University · Geomatics Engineering · GMT458 Web GIS
+
+<!-- proof-start -->
+Local version. Public demo, workflow and pull request links are pending.
+<!-- proof-end -->
+
+## 1. What changed in December?
+
+We want to know when and where people send more reports. DiDE already has date filters. To compare two months, we also want to see the first month while we look at the second one. We add a **Time Machine** link next to the download button in the profile. We use the existing export, so we do not need a new database table or a new login.
+
+![December compared with November](images/ss/timeline.png)
+
+We use 521 artificial reports around Ankara to test the tool. We made up the five areas for this example. We see 24 reports in November 2026 and 36 in December. We get 36 − 24 = 12 more reports, or 50% more. Centre goes from 5 to 15. This helps us see where most of the change comes from. These numbers tell us about the sample only. More people may use the app, or someone may enter an old event today. We cannot say that pollution went up by 50%.
+
+## 2. Why we use a map and a chart
+
+Multimäki and colleagues [1] study how people read changes in animated maps. It can be hard to remember many moving points. We keep a second period on the map and show the difference in a table. A user can stop the animation and check the numbers.
+
+Kveladze and colleagues [2] study how people use different views to understand movement over time. Our reports are separate points. We use the idea of linked views. When we click a bar, the date, points and table change together. We have not tested how fast people learn to use our design.
+
+1. S. Multimäki, A. Hall & P. Ahonen-Rainio (2015). [Comparison of Temporally Classified and Unclassified Map Animations](https://doi.org/10.14714/CP82.1296). Cartographic Perspectives. [Aalto record](https://research.aalto.fi/en/publications/comparison-of-temporally-classified-and-unclassified-map-animatio/).
+2. I. Kveladze, M. J. Kraak & C. P. J. M. van Elzakker (2015). [The space-time cube as part of a GeoVisual analytics environment to support the understanding of movement data](https://doi.org/10.1080/13658816.2015.1058386). International Journal of Geographical Information Science, 29(11), 2001–2016. [Twente record](https://research.utwente.nl/en/publications/the-space-time-cube-as-part-of-a-geovisual-analytics-environment-/).
+
+## 3. Try the feature
+
+From the repository root with Node.js 22 or 24, run
+
+```sh
+node --test timeline/time.test.mjs
+node timeline/start.mjs
+```
+
+Open http://localhost:8080/timeline/ manually. Press Ctrl+C to stop the server.
+
+1. Press **Play**. We can pause, change speed or drag the slider. The heat layer shows where the selected points are close together. Orange rings show the reference points. Use the table for exact counts.
+2. Choose **Year**. We get 249 reports in 2025 and 272 in 2026. Choose a fixed reference to compare other periods with the same year.
+3. Choose **Month**, then **Noise**. Use **Save trend CSV** to save counts for the filter. We include the [full monthly example](timeline/trend.csv).
+4. In a full DiDE installation, download your own ZIP from your profile. Extract events.geojson and use **Open GeoJSON**. We read it in the browser. Keep **OSM streets** off for private data. Turning it on requests tiles for the visible area from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+![Annual view](images/ss/years.png)
+![Noise filter](images/ss/noise.png)
+
+[Phone view](images/ss/mobile.png) · [Sample data](public/timeline/demo.geojson) · [Sample generator](timeline/generate.mjs)
+
+We read Point features in longitude, latitude order. We group created_at in UTC and filter by event_type. We accept dates or timestamps with a time zone. We skip invalid dates and points outside the map. We reject grid summaries. Missing district or zone labels appear as Unknown. We do not guess district names. A zero means we found no matching reports in the file. We limit files to 5 MiB and 20,000 features. We use Leaflet and Leaflet.heat. The source and licenses are in [public/timeline](public/timeline/).
+
+## 4. Performance
+
+We ran Apache JMeter 5.6.3 locally with Java 21 and Node.js 24. We used GET /sample-time on 127.0.0.1 port 8080. Each request reads the sample in memory, groups valid reports and compares the last two months. We use 50 loops per user, a 1 second ramp-up and a 20 ms delay. We check for a change of 12.
+
+| Users | Requests | Errors | Mean ms | Median ms | p95 ms | Max ms | Requests/s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 50 | 0 | 9.30 | 6 | 45.60 | 69 | 31.47 |
+| 10 | 500 | 0 | 18.29 | 12 | 58.95 | 152 | 203.09 |
+
+We see more requests per second with ten users. The average wait also goes up by 8.99 ms. These short runs measure the sample route only. They do not measure map drawing, database access or the public service.
+
+![JMeter one user](images/ss/jmeter-1.png)
+![JMeter ten users](images/ss/jmeter-10.png)
+
+[Plan, raw results and summaries](performance/). Start the local server first. Use fresh output names for each run.
+
+```sh
+jmeter -n -t performance/timeline.jmx -Jusers=1 -l ../one.jtl -e -o ../dash1
+jmeter -n -t performance/timeline.jmx -Jusers=10 -l ../ten.jtl -e -o ../dash10
+```
+
+## 5. Docker and peer test
+
+The separate image runs the timeline module only. The full DiDE project serves the same files under public/timeline. Stop the local server before using port 8080 again.
+
+```sh
+docker build -f timeline/Dockerfile -t dide-time:2220674058 .
+docker run --rm -p 127.0.0.1:8080:8080 dide-time:2220674058
+```
+
+Peers can also download the image artifact from a successful Actions run. Unzip it and use `docker load -i dide-time.tar.gz` in place of the build step. Open /timeline/ at the address above. Check /health for {"ok":true} and /sample-time for {"current":36,"previous":24,"delta":12}.
+
+## 6. Hosting and automation
+
+We use a Render web service with the repository root as the build context, timeline/Dockerfile and /health. The service reads PORT. On HTTPS or localhost, open **Collect a private test point**. Choose an event type, allow location access and save one point on the device. We do not send this point to the DiDE database. [Simulated location test in a local browser](images/ss/simulated-location.png).
+
+Our [GitHub Actions workflow](.github/workflows/time-machine.yml) runs the tests, checks the link, builds the image and tests it. It saves the image for 14 days. For deployment, turn off automatic deploys in Render and add RENDER_DEPLOY_HOOK as a GitHub Actions secret. After a successful check on a push to 2220674058-time-machine, the workflow requests a deploy. Without the secret it only runs CI. Check the commit on Render and open /health over HTTPS to confirm the result.
+
+## 7. AI use
+
+[Personal reflection and prompts](timeline/AI.md). The author must complete this section in their own words.
+
+
+---
+
+## Original DiDE documentation
+
 # DiDe
 
 <div align="center">
@@ -625,6 +719,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4

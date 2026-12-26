@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {read,series,compare,monthOf} from '../public/timeline/time.mjs';
+import {server} from './server.mjs';
+const text=readFileSync(new URL('../public/timeline/demo.geojson',import.meta.url),'utf8');
+const demo=JSON.parse(text),{rows}=read(demo);
+test('UTC month boundary',()=>assert.equal(monthOf('2026-03-01T01:00:00+03:00'),'2026-02'));
+test('bad dates and missing offset',()=>{
+ for(const d of ['2026-02-29','2026-03-01T01:00',''])assert.equal(monthOf(d),null);
+ assert.equal(monthOf('2024-02-29'),'2024-02');
+});
+test('exclude invalid points',()=>{
+ const f=demo.features[0];
+ assert.equal(read({...demo,features:[f,null,{...f,geometry:{type:'Point',coordinates:[30,95]}}]}).skipped,2);
+});
+test('reject grids',()=>assert.throws(()=>read({...demo,metadata:{location_precision:'aggregation_cell'}}),/Grid/));
+test('missing month',()=>assert.deepEqual(series([{month:'2026-01'},{month:'2026-03'}]).map(x=>x.items.length),[1,0,1]));
+test('filters keep months',()=>assert.deepEqual(series(rows,'month','absent').map(x=>x.items.length),Array(24).fill(0)));
+test('year totals',()=>assert.deepEqual(series(rows,'year').map(x=>x.items.length),[249,272]));
+test('monthly change',()=>{
+ const s=series(rows),c=compare(s.at(-1).items,s.at(-2).items);
+ assert.deepEqual([c.current,c.previous,c.delta,c.changes[0].zone,c.changes[0].delta],[36,24,12,'Centre',10]);
+});
+test('move one December date to November',()=>{
+ const s=series(read(JSON.parse(text.replace('2026-12-01T11:00:00.000Z','2026-11-01T11:00:00.000Z'))).rows);
+ assert.deepEqual(s.slice(-2).map(x=>x.items.length),[25,35]);
+});
+test('HTTP demo and private paths',async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port;
+ try{
+  assert.deepEqual(await (await fetch(url+'/sample-time')).json(),{current:36,previous:24,delta:12});
+  assert.equal((await fetch(url+'/timeline/')).status,200);
+  assert.equal((await fetch(url+'/.env')).status,404);
+ }finally{server.close()}
+});
