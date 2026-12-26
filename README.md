@@ -80,6 +80,25 @@ The demo dataset contained 100 events and 12 spatial clusters.
 ![Automated test results](images/ss/after/github_actions_tests.png)
 
 
+
+### Continuous Integration History
+
+Three consecutive GitHub Actions workflow runs
+completed successfully on the development branch.
+
+| Workflow | Commit | Duration | Result |
+|---|---|---|---|
+| DiDE CI #1 | 7e80c9e | 68 s | Passed |
+| DiDE CI #2 | 4f440d7 | 77 s | Passed |
+| DiDE CI #3 | 2184d33 | 72 s | Passed |
+
+The workflow validates Docker builds, unit tests,
+PostGIS integration, API authentication and
+database persistence.
+
+![GitHub Actions history](images/ss/after/github_ci_final.png)
+
+
 ## What problem does the dashboard solve?
 
 A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.
