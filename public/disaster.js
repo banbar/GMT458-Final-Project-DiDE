@@ -478,6 +478,7 @@ map.on("click", async function (event) {
     locationButton.textContent = "Yeni Konum Seç";
 
     analysisLayer.clearLayers();
+    walkingRouteLayer.clearLayers();
 
     document.getElementById(
         "analysis-results"
@@ -507,6 +508,9 @@ map.on("click", async function (event) {
         if (requestId !== analysisRequestId) return;
 
         renderLocationAnalysis(data);
+        await loadWalkingAccessibility(
+    lat, lon, requestId
+);
 
     } catch (error) {
 
@@ -692,6 +696,248 @@ function renderLocationAnalysis(data) {
         })
         .bindTooltip("En yakın kayıtlı toplanma alanı")
         .addTo(analysisLayer);
+    }
+}
+
+// ========================================
+// DYNAMIC WALKING ACCESSIBILITY
+// ========================================
+
+const walkingRouteLayer =
+    L.layerGroup().addTo(map);
+
+async function loadWalkingAccessibility(
+    lat, lon, requestId
+) {
+
+    walkingRouteLayer.clearLayers();
+
+    const panel = document.createElement("div");
+
+    panel.className =
+        "analysis-card accessibility-result";
+
+    panel.innerHTML = `
+        <h3>Yürüyüş Erişilebilirliği</h3>
+        <p>OSRM rotası hesaplanıyor...</p>
+    `;
+
+    document.getElementById(
+        "analysis-results"
+    ).appendChild(panel);
+
+    try {
+
+        const data = await fetchData(
+            `accessibility?lat=${lat}&lon=${lon}`
+        );
+
+        if (requestId !== analysisRequestId) return;
+
+        if (data.status !== "success") {
+
+            panel.innerHTML = `
+                <h3>Yürüyüş Erişilebilirliği</h3>
+                <p>Uygun rota hesaplanamadı.</p>
+                <small>
+                    Yol ağı veya kayıtlı toplanma
+                    alanı kapsamı yetersiz olabilir.
+                </small>
+            `;
+
+            return;
+        }
+
+        const best = data.fastest_assembly;
+        const summary = data.accessibility_summary;
+        const quality = data.routing_quality;
+
+        const ranking = data.top_3_areas.map(
+            (area, index) => `
+                <div class="ranking-item">
+                    <span>
+                        ${index + 1}.
+                        ${escapeHtml(area.area_name)}
+                    </span>
+                    <strong>
+                        ${formatNumber(
+                            area.duration_min, 2
+                        )} dk
+                    </strong>
+                </div>
+            `
+        ).join("");
+
+        panel.innerHTML = `
+
+            <h3>En Hızlı Yürüyüş Rotası</h3>
+
+            <strong class="result-value">
+                ${formatNumber(
+                    best.duration_min, 2
+                )} dk
+            </strong>
+
+            <p>
+                ${escapeHtml(best.area_name)}
+            </p>
+
+            <div class="detail-row">
+                <span>Yürüyüş mesafesi</span>
+                <strong>
+                    ${formatNumber(
+                        best.distance_m / 1000, 2
+                    )} km
+                </strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Ulaşılabilen kayıtlı alan</span>
+                <strong>
+                    ${data.reachable_areas}/${data.total_areas}
+                </strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Başlangıç-yol bağlantısı</span>
+                <strong>
+                    ${formatNumber(
+                        quality.start_snap_m, 2
+                    )} m
+                </strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Hedef-yol bağlantısı</span>
+                <strong>
+                    ${formatNumber(
+                        quality.end_snap_m, 2
+                    )} m
+                </strong>
+            </div>
+
+            <h3 class="accessibility-heading">
+                Zamansal Erişilebilirlik
+            </h3>
+
+            <div class="detail-row">
+                <span>5 dakika içinde</span>
+                <strong>${summary.within_5min}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>10 dakika içinde</span>
+                <strong>${summary.within_10min}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>15 dakika içinde</span>
+                <strong>${summary.within_15min}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>20 dakika içinde</span>
+                <strong>${summary.within_20min}</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>30 dakika içinde</span>
+                <strong>${summary.within_30min}</strong>
+            </div>
+
+            <h3 class="accessibility-heading">
+                En Hızlı 3 Alan
+            </h3>
+
+            ${ranking}
+
+            <button
+                type="button"
+                id="zoom-walking-route"
+                class="route-button">
+                Rotaya Yakınlaş
+            </button>
+
+            <p class="analysis-warning">
+                OSRM normal yol ağı koşullarını kullanır.
+                Yol hasarı, giriş engelleri ve afet
+                sonrası koşullar doğrulanmamıştır.
+                Bu rota güvenli tahliye garantisi değildir.
+            </p>
+        `;
+
+        // Draw route outline
+
+        L.geoJSON(data.route, {
+            style: {
+                color: "#ffffff",
+                weight: 8,
+                opacity: 0.95
+            },
+            interactive: false
+        }).addTo(walkingRouteLayer);
+
+        // Draw walking route
+
+        const routeGeometry = L.geoJSON(
+            data.route,
+            {
+                style: {
+                    color: "#7c3aed",
+                    weight: 5,
+                    opacity: 0.95
+                }
+            }
+        ).addTo(walkingRouteLayer);
+
+        routeGeometry.bindTooltip(
+            `Yürüyüş: ${formatNumber(
+                best.duration_min, 2
+            )} dk`
+        );
+
+        // Mark the selected destination
+
+        L.circleMarker(
+            [best.latitude, best.longitude],
+            {
+                radius: 11,
+                color: "#7c3aed",
+                weight: 3,
+                fillColor: "#c4b5fd",
+                fillOpacity: 1
+            }
+        )
+        .bindTooltip("En hızlı ulaşılabilen kayıtlı alan")
+        .addTo(walkingRouteLayer);
+
+        document.getElementById(
+            "zoom-walking-route"
+        ).addEventListener("click", function () {
+
+            map.fitBounds(
+                routeGeometry.getBounds(),
+                {
+                    paddingTopLeft: [30, 30],
+                    paddingBottomRight: [340, 30],
+                    maxZoom: 16
+                }
+            );
+        });
+
+    } catch (error) {
+
+        if (requestId !== analysisRequestId) return;
+
+        console.error("[WALKING ACCESSIBILITY]", error);
+
+        panel.innerHTML = `
+            <h3>Yürüyüş Erişilebilirliği</h3>
+            <p>OSRM servisine erişilemedi.</p>
+            <small>
+                Mekânsal yakınlık analizi kullanılabilir.
+            </small>
+        `;
     }
 }
 
