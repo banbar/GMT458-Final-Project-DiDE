@@ -6,6 +6,56 @@
 
 [Run the isolated Docker demo](docker/README.md)
 
+
+## Live Application
+
+**[Open DiDE Ankara](https://dide-burak-2220674009.onrender.com)**
+
+The application is deployed on Render using Docker and
+a managed PostgreSQL database with PostGIS support.
+
+| Component | Technology |
+|---|---|
+| Hosting | Render |
+| Backend | Node.js and Express |
+| Database | PostgreSQL 17 |
+| Spatial Extension | PostGIS 3.6 |
+| Containerization | Docker |
+| Security | HTTPS and two-factor authentication |
+| CI/CD | GitHub Actions and Render |
+| Region | Frankfurt, Germany |
+
+### Cloud Deployment
+
+The first deployment was successfully completed on
+26 December 2026 in 41.2 seconds.
+
+![Render Deployment](images/ss/after/render_deployment.png)
+
+### Spatial Analysis on the Live Application
+
+The cloud database was initialized with 100 synthetic
+event records across four categories in Ankara.
+
+The DBSCAN analysis identified 12 clusters using a
+distance threshold of 2000 metres and a minimum of
+3 points in EPSG:32636.
+
+![Live Analytics](images/ss/after/render_analytics.png)
+
+### Continuous Delivery
+
+Render is configured to automatically deploy changes
+from the development branch after successful GitHub
+Actions checks.
+
+### Access and Availability
+
+The analytics dashboard requires supervisor authentication.
+Credentials are excluded from the public repository.
+The application uses a free hosting plan and may require
+additional startup time after inactivity.
+
 ## Continuous integration
 
 [DiDE CI](.github/workflows/dide-ci.yml) runs on pushes and pull requests. It builds the app and PostGIS images, runs the unit tests, checks the polygon query and exercises the HTTP API with temporary demo credentials. It verifies 100 events and 12 clusters again after a credential change and restart. No deployment credentials are required.
