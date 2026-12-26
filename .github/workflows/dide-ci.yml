@@ -1,0 +1,36 @@
+name: DiDE CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  analytics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check scripts
+        run: |
+          bash -n docker/demo.sh
+          bash -n docker/rotate.sh
+      - name: Build images, run unit tests and check PostGIS
+        run: bash docker/demo.sh up
+      - name: Test the supervisor API and demo data
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:3100/api/config > /dev/null
+          docker compose --env-file docker/.env.demo -p dide-demo -f compose.demo.yaml exec -T app node - < docker/check-http.js
+      - name: Rotate demo credentials and verify persistence
+        run: |
+          bash docker/rotate.sh
+          docker compose --env-file docker/.env.demo -p dide-demo -f compose.demo.yaml exec -T app node - < docker/check-http.js
+      - name: Show service status on failure
+        if: failure()
+        run: docker ps -a --format '{{.Names}} {{.Status}}'
+      - name: Clean up runner
+        if: always()
+        run: |
+          if test -s docker/.env.demo; then
+            bash docker/demo.sh down
+          fi

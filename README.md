@@ -1,5 +1,185 @@
-<<<<<<< HEAD
+# DiDE | Spatial and temporal analysis of event reports
+
+**Burak Üçüncü · 2220674009 · GMT 458 Web GIS · Hacettepe University**
+
+[Original project](https://github.com/banbar/GMT458-Final-Project-DiDE) · [Development branch](https://github.com/burakucncu/GMT458-Final-Project-DiDE/tree/2220674009-dide-enhancement) · [Original setup guide](#dide)
+
+[Live demo](https://dide-burak-2220674009.onrender.com) · [Docker setup](#run-the-ankara-demo) · [Validation](#local-validation) · [Load test](#apache-jmeter-load-test) · [Deployment](#deployment-and-automated-tests) · [References](#references) · [AI usage report (PDF)](docs/AI_Usage_Report.pdf)
+
+## What problem does the dashboard solve?
+
+A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.
+
+## Why I chose these methods
+
+Kitchin, Lauriault and McArdle (2015) discuss how urban indicators and dashboards shape the way people interpret a city. A high count can reflect the size of the area or how often people report events. I show the area, report count and reports per square kilometre together. For example, a selection with 58 reports over 432.6 km² has about 0.1341 reports per km². This describes reporting activity. It cannot establish the level of environmental risk.
+
+Schubert et al. (2017) discuss the role of parameter choices in DBSCAN. I made the neighbourhood distance and minimum number of points editable. Supervisors can see how many points fall outside clusters after each run. These points remain in the charts and exports.
+
+Ozer et al. (2024) compared spatial DBSCAN and spatial–temporal DBSCAN using transit data from Konya. Their comparison highlights why the role of time must be clear. In DiDE, the date filter selects reports before spatial DBSCAN runs. The chart then groups reports by day, week or month. Two nearby reports can belong to one cluster even if they occurred on different days.
+
+I chose DBSCAN because supervisors do not know how many groups of reports to expect. A group can follow an irregular street pattern, and isolated reports can remain unassigned. The 2,000 m neighbourhood determines which points are neighbours. A chain of neighbours can span more than 2,000 m. The settings below provide a reproducible example for Ankara. They would need evaluation before use in another city.
+
+## Run the Ankara demo
+
+The hosted dashboard requires a supervisor account. Reviewers can create their own credentials locally with Docker Compose, Bash and OpenSSL. From a fresh checkout, use the student branch below. If you already have that branch checked out, start with the third command.
+
+```bash
+git clone --branch 2220674009-dide-enhancement --single-branch https://github.com/burakucncu/GMT458-Final-Project-DiDE.git
+cd GMT458-Final-Project-DiDE
+bash docker/demo.sh up
+bash docker/demo.sh ps
+bash docker/demo.sh login
+```
+
+Keep the login output private. Follow the [authenticator instructions](docker/README.md) and open [the local demo](http://127.0.0.1:3100) as `demo_admin`. Select **All** under **Status**, leave the type and dates unrestricted, and use 2,000 m and three points. On first setup, expect **100 reports in 12 clusters**. Run `bash docker/demo.sh stop` when finished.
+
+| Docker services | Local analytics view |
+| --- | --- |
+| ![Application and database containers](images/ss/after/docker_containers.png) | ![Ankara demo with all reports selected](images/ss/after/docker_analytics.png) |
+
+## How to use the extension
+
+1. Sign in as a supervisor. Open **Management → Analytics** or **Yönetim → Analizler**.
+2. Choose a status, event type and date range. The default selection includes active reports with point geometry.
+3. Set the distance in metres and the minimum number of points. Run the analysis. Grey markers show points outside the clusters.
+4. Select **Draw polygon**, click at least three corners and choose **Finish**. PostGIS includes points on the boundary and recalculates clusters using only the selected points.
+5. Click a category to filter or a cluster to zoom. Use CSV or GeoJSON to download the selected points. A blank CSV cluster field or a null GeoJSON cluster value marks an unclustered point.
+
+The server uses the existing supervisor/admin access checks. PostGIS transforms WGS 84 points to UTM zone 36N (EPSG:32636) for the Ankara case study. A different study region may require another projected CRS. The area calculation uses PostGIS geography. Calendar dates follow Europe/Istanbul time and weeks start on Monday.
+
+## Interface changes
+
+| Original event map | First DBSCAN dashboard |
+| --- | --- |
+| ![Original expert map](images/ss/before/expert_map.png) | ![Initial analysis dashboard](images/ss/after/analytics_v1.png) |
+
+| Selected area and relative intensity | Cluster envelopes |
+| --- | --- |
+| ![Heatmap with a polygon selection](images/ss/after/heatmap_polygon.png) | ![DBSCAN clusters with convex hulls](images/ss/after/dbscan_hulls.png) |
+
+The heatmap uses a 36-pixel radius, so the visible pattern depends on zoom. The numerical density uses the selected area in km². A convex hull outlines the outer points of a cluster and can include empty space.
+
+![Report counts over time for a selected area](images/ss/after/temporal_analysis.png)
+
+## Local validation
+
+The local database used for validation and JMeter was separate from the 100-point Docker and Render demos. It contained five manually entered test reports and 100 synthetic reports. The synthetic locations were generated randomly and the four categories received 25 records each. The following results describe this test dataset at the time of the run. Time-dependent reports can expire.
+
+With a 2,000 m neighbourhood and a minimum of three points, the local PostGIS check returned the following results.
+
+| Status | Points | Clusters | Clustered points | Noise |
+| --- | ---: | ---: | ---: | ---: |
+| Active | 79 | 6 | 33 | 46 |
+| Inactive | 26 | 1 | 3 | 23 |
+| All | 105 | 11 | 61 | 44 |
+
+DBSCAN runs separately for each selection. Adding points can create new clusters or connect existing ones. This explains why the cluster counts cannot simply be added.
+
+- All nine automated tests passed. They cover counts, input checks, date labels, calendar grouping, hulls, heatmap clipping logic and export formatting.
+- The read-only database check found 42 points in a 284.76 km² rectangle. It compared the API handler result with a separate PostGIS envelope query.
+- A different polygon drawn in the interface contained 58 reports. The weekly counts (1, 12, 11, 5, 15, 14) and monthly counts (25, 33) both sum to 58.
+
+Run the following commands from the project root after local database setup.
+
+```bash
+node --test tests/analytics.test.js
+node scripts/check-analytics.js
+```
+
+## Apache JMeter load test
+
+On 20 December 2026, I tested the DiDE analytics API on my MacBook Air using Apache JMeter 5.6.3. The application, PostgreSQL and JMeter ran on the same computer. I used the [test plan](performance/analytics.jmx) and [Python runner](performance/run.py) with one authenticated supervisor session shared by all virtual users.
+
+Each stage lasted 30 seconds, including a 5-second ramp-up. Each virtual user waited 500 ms before each request. The same query selected all 105 test points and used a 2,000 m radius and a minimum of three points. The initial check returned 11 clusters. Each measured response had to return HTTP 200, the expected number of points and the required fields for the map.
+
+```http
+GET /api/admin/analytics?state=all&eps=2000&min=3
+```
+
+### Results
+
+| Virtual users | Requests | Errors | Mean (ms) | P95 (ms) | Max (ms) | Requests/s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 57 | 0 | 7.04 | 8 | 49 | 1.97 |
+| 10 | 535 | 0 | 6.04 | 8 | 82 | 18.28 |
+| 50 | 2,677 | 0 | 4.72 | 8 | 67 | 91.43 |
+| 100 | 5,334 | 0 | 5.83 | 14 | 68 | 182.45 |
+
+All 8,603 requests passed the response checks. At 100 virtual users, 95% of requests finished within 14 ms. At both 50 and 100 users the mean was below 6 ms, but the 95th percentile increased from 8 ms at 50 users to 14 ms at 100 users.
+
+The [CSV summary](performance/summary_20261220.csv) uses the time from the first request start to the last response. JMeter's console summary covers a slightly longer interval. At 100 users these two windows gave 182.45 and 177.9 requests/s respectively. The table uses the CSV method throughout.
+
+These measurements cover a single local run per load level with a small test dataset. Login, browser rendering and map tiles were outside the timed requests. The results do not establish production capacity or the maximum number of independent users.
+
+### JMeter dashboard for 100 virtual users
+
+![JMeter statistics for the analytics endpoint](images/ss/after/jmeter_100_stats.png)
+
+![JMeter response time percentiles at 100 virtual users](images/ss/after/jmeter_100_percentiles.png)
+
+[Steps to repeat the test](performance/README.md)
+
+## Deployment and automated tests
+
+On 26 December 2026, I deployed [DiDE Ankara](https://dide-burak-2220674009.onrender.com) to Render in Frankfurt. The Docker container runs Node.js and Express with a managed PostgreSQL 17 database and PostGIS 3.6. The site uses HTTPS and supervisor login requires two-factor authentication.
+
+The cloud demo started with 100 synthetic reports across four categories. Selecting all reports with the same parameters as the local Docker demo produced 12 clusters. The free web service may take time to start after inactivity. Render listed 24 January 2027 as the free database expiry date. The Docker demo can run independently of the hosted database.
+
+<details>
+<summary>First deployment and hosted analytics dashboard</summary>
+
+![First Render deployment of 4f440d7](images/ss/after/render_deployment.png)
+
+![Ankara analytics on Render](images/ss/after/render_analytics.png)
+
+</details>
+
+### Continuous integration
+
+[DiDE CI](.github/workflows/dide-ci.yml) runs on pushes and pull requests. It builds the app and PostGIS images, runs the unit tests, checks the polygon query and exercises the HTTP API with temporary demo credentials. It verifies 100 events and 12 clusters again after a credential change and restart. No deployment credentials are required.
+
+For a running local demo, use `bash docker/rotate.sh` to replace the supervisor password, authenticator key and session signing key. This signs out demo sessions and retains the database. Run `bash docker/demo.sh login` privately and set up the new time-based key.
+
+| Workflow | Commit | Duration | CI result |
+| --- | --- | ---: | --- |
+| DiDE CI #1 | `7e80c9e` | 68 s | Passed |
+| DiDE CI #2 | `4f440d7` | 77 s | Passed |
+| DiDE CI #3 | `2184d33` | 72 s | Passed |
+| DiDE CI #4 | `ef32b08` | 97 s | Passed |
+
+<details>
+<summary>Earlier runs and individual test steps</summary>
+
+![First CI run](images/ss/after/github_actions.png)
+
+![Job steps for the first run](images/ss/after/github_actions_tests.png)
+
+![First three successful runs](images/ss/after/github_ci_final.png)
+
+</details>
+
+### Continuous deployment
+
+Render waits for GitHub Actions checks to pass on the development branch. Commit `2184d33` passed CI, but Render timed out while checking the port and `/api/config`. A manual retry of the same revision succeeded in 41.5 seconds. The logs did not establish the cause of the timeout.
+
+On 26 December 2026, **commit `ef32b08` passed CI in 97 seconds and Render automatically deployed it in 27.9 seconds**. The matching commit IDs link the successful workflow to the live revision. The Render entry shows **Auto-Deploy** as the trigger.
+
+![GitHub Actions run 4 for ef32b08](images/ss/after/github_ci_4.png)
+
+![Render automatic deployment of ef32b08](images/ss/after/render_auto_deploy.png)
+
+## References
+
+1. Kitchin, R., Lauriault, T. P., & McArdle, G. (2015). [Knowing and governing cities through urban indicators, city benchmarking and real-time dashboards](https://doi.org/10.1080/21681376.2014.983149). *Regional Studies, Regional Science, 2*(1), 6–28.
+2. Schubert, E., Sander, J., Ester, M., Kriegel, H.-P., & Xu, X. (2017). [DBSCAN Revisited, Revisited: Why and How You Should (Still) Use DBSCAN](https://doi.org/10.1145/3068335). *ACM Transactions on Database Systems, 42*(3), Article 19.
+3. Ozer, F. C., Tuydes-Yaman, H., & Dalkic-Melek, G. (2024). [Increasing the precision of public transit user activity location detection from smart card data analysis via spatial–temporal DBSCAN](https://doi.org/10.1016/j.datak.2024.102343). *Data & Knowledge Engineering, 153*, 102343.
+
+---
+
 # DiDe
+
+> The following guide describes the original DiDE platform. Its clone commands target the upstream DiDe-Web repository. For the GMT 458 analytics extension, use the [student branch and Docker instructions](#run-the-ankara-demo) above.
 
 <div align="center">
 
@@ -625,6 +805,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4

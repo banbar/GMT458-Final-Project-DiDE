@@ -1,0 +1,50 @@
+#analytics-tab { --ink:#182e49; --surface:#fff; --edge:#d7e1eb; color:var(--ink); padding:8px 0 20px; }
+.theme-dark #analytics-tab { --ink:#e4eefb; --surface:#142235; --edge:#39506a; }
+#analytics-tab .an-head, #analytics-tab form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:16px }
+#analytics-tab .an-head { justify-content:space-between; align-items:center; font-size:21px }
+#analytics-tab small { font-size:13px; opacity:.82 }
+#analytics-tab form label { display:grid; gap:6px; font-size:13px; margin:0; flex:1 1 118px }
+#analytics-tab form label:first-child { flex-basis:180px }
+#analytics-tab form :is(input,select,button) { box-sizing:border-box; min-width:0; width:100%; height:40px; margin:0; padding:6px 10px; font-size:14px; background:var(--surface); color:var(--ink); border:1px solid var(--edge); border-radius:8px }
+#analytics-tab form button { background:#145ac2; width:auto; color:white; cursor:pointer; padding:0 20px }
+#analytics-tab .an-stats, #analytics-tab .an-main { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:12px 0 }
+#analytics-tab .an-stats div, #analytics-tab .an-bars, #analytics-tab .an-map { border:1px solid var(--edge); border-radius:12px; background:var(--surface); padding:14px 18px; font-size:14px }
+#analytics-tab .an-stats strong { display:block; font-size:28px; margin-top:5px; font-variant-numeric:tabular-nums }
+#analytics-tab .an-main { grid-template-columns:minmax(0,1fr) minmax(240px,26%) }
+#analytics-tab .an-map { isolation:isolate; height:clamp(360px,49vh,600px); background:#e4ecf2; padding:0; color:#203553 }
+#analytics-tab .an-bars { overflow:auto; height:clamp(360px,49vh,600px); box-sizing:border-box }
+#analytics-tab .an-bars b { float:right }
+#analytics-tab .an-bars i { display:block; height:6px; margin:5px 0 12px; border-radius:4px }
+#analytics-tab h4 { font-size:16px; margin:8px 0 14px }
+@media(max-width:760px){
+  #analytics-tab .an-main {grid-template-columns:1fr}
+  #analytics-tab .an-stats {grid-template-columns:1fr 1fr}
+  #analytics-tab .an-bars {height:auto; max-height:400px}
+}
+
+#analytics-tab .an-work {background:var(--surface);color:var(--ink)}
+#analytics-tab .an-work:fullscreen {padding:16px;overflow:auto;box-sizing:border-box}
+#analytics-tab .an-work:fullscreen .an-map {height:calc(100vh - 240px);min-height:320px}
+#analytics-tab .an-main {display:block}
+#analytics-tab .an-map {height:clamp(380px,53vh,700px)}
+#analytics-tab .an-map.an-drawing {cursor:crosshair}
+#analytics-tab .an-stats {grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+#analytics-tab .an-tools {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0}
+#analytics-tab .an-tools :is(button,select),#analytics-tab form button[type=button] {background:var(--surface);color:var(--ink);padding:7px 12px;border:1px solid var(--edge);width:auto;border-radius:8px;font-size:14px;cursor:pointer}
+#analytics-tab .an-tools label {display:flex;align-items:center;gap:5px;margin:0 8px;font-size:14px}
+#analytics-tab .an-tools input {width:16px;height:16px;margin:0}
+#analytics-tab .an-tools button:disabled {opacity:.45;cursor:default}
+#analytics-tab .an-tools strong,#analytics-tab [data-an=clear] {margin-right:auto}
+#analytics-tab .an-tools button:hover:enabled,#analytics-tab .an-bars button:hover {background:#2877e31a}
+#analytics-tab .an-heat {position:absolute;inset:0;pointer-events:none;z-index:450}
+#analytics-tab .an-map .leaflet-map-pane {z-index:400!important}
+#analytics-tab .an-key {font-size:13px}
+#analytics-tab .an-key i {display:inline-block;width:140px;height:9px;border-radius:8px;background:linear-gradient(90deg,#2c5cda,#00b1d5,#23c37f,#ffd12a,#f54624,#af0c40)}
+#analytics-tab .an-series {display:flex;align-items:end;gap:4px;overflow:auto;font-size:11px;margin:10px 0 20px;padding-bottom:6px}
+#analytics-tab .an-series div {flex:1 0 37px;text-align:center;font-variant-numeric:tabular-nums}
+#analytics-tab .an-series i {display:block;margin:4px auto;width:72%;max-width:60px;background:#176ac6;border-radius:4px 4px 0 0}
+#analytics-tab .an-bars {display:grid;grid-template-columns:1fr 1fr;gap:24px;height:auto;max-height:none;overflow:visible;margin-bottom:16px}
+#analytics-tab .an-bars button {display:block;width:100%;background:none;color:inherit;font:inherit;border:0;text-align:left;cursor:pointer;padding:3px 6px}
+#analytics-tab .an-bars:empty {display:none}
+@media(max-width:680px){#analytics-tab .an-bars {grid-template-columns:1fr} #analytics-tab .an-map {height:360px}}
+#analytics-tab .an-series div {flex-basis:58px;white-space:nowrap}

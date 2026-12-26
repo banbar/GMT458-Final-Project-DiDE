@@ -6,3 +6,5 @@ npm-debug.log
 osrm-data/
 case_study/*/existing_data/.routing_boundary.geojson
 .dide_cache/
+/jmeter.log
+/docker/.env.demo*
