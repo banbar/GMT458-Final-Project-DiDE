@@ -1,0 +1,15 @@
+node_modules
+.git
+.github
+.env
+.env.*
+!.env.example
+npm-debug.log*
+jmeter.log
+osrm-data
+images/ss
+docs/disaster_analysis/jmeter/results
+docs/disaster_analysis/data
+public/uploads
+*.dump
+*.log

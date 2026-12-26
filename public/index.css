@@ -6163,3 +6163,30 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
   text-overflow:clip;
   vertical-align:middle;
 }
+/* DISASTER ANALYSIS NAVIGATION */
+
+#btn-disaster-analysis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #1d4ed8;
+    color: #ffffff;
+    border: 1px solid #1d4ed8;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s ease;
+}
+
+#btn-disaster-analysis:hover {
+    background: #1e40af;
+    border-color: #1e40af;
+}
+
+#btn-disaster-analysis:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 2px;
+}
