@@ -266,7 +266,29 @@ The first workflow run on the `2220674028-ankara-dide` branch completed successf
 
 The workflow runs unit tests without a database. The integration tests still require the application and PostgreSQL to be running and were executed locally.
 
-## 9. Limitations and Possible Improvements
+## 9. Deployment on Render
+
+DiDE Ankara is hosted on Render as a Node.js web service connected to a PostgreSQL 16 database with PostGIS 3.6.4. Both services are located in Frankfurt. The web service is linked to the `2220674028-ankara-dide` branch of the GitHub repository.
+
+Live application: [DiDE Ankara](https://gmt458-final-project-dide-js1n.onrender.com)
+
+### 9.1. Database and Application Configuration
+
+The database used in Docker was transferred to Render through a PostgreSQL backup created in pgAdmin. The database contains user accounts, reports, report categories, contributions and the Ankara boundary. Record counts were compared after the transfer and all seven application tables contained the same number of records as the local database.
+
+The web service accesses PostgreSQL through the internal database connection on Render. Application settings and database credentials are stored as environment variables. The application is built with `npm install` and runs with `npm run start` on port `10000`.
+
+### 9.2. HTTPS and Web GIS Features
+
+Render provides the TLS certificate for the published address. The application can be accessed through HTTPS from a browser without a local Docker installation. The HTTPS connection also allows users to grant location permission for reporting.
+
+The published version uses the Ankara GeoJSON boundary to define the study area. Current weather information is obtained from Open-Meteo through the application API or directly from the browser when required. Authentication headers are restricted to the application's own requests.
+
+Media storage was configured for the hosted application so uploaded photographs can be accessed through personal galleries and reports on the map. The hosted application retains the reporting radius and personal CSV export functions developed for the local version.
+
+The application uses Render's free hosting plan. The free database provisioned for the project is scheduled to expire on 25 January 2027.
+
+## 10. Limitations and Possible Improvements
 
 | Limitation | Possible improvement |
 | --- | --- |
@@ -276,7 +298,7 @@ The workflow runs unit tests without a database. The integration tests still req
 | Browser-based positioning can have limited accuracy, particularly on desktop computers. | Test the location restriction with more accurate mobile positioning and account for reported location uncertainty. |
 | Users cannot generally add new photographs to reports created by other ordinary users. | Allow nearby users to attach updated photographs to existing reports while keeping the original report and its history. |
 
-## 10. References
+## 11. References
 
 1. Tavra, M., Lisec, A., Galešić Divić, M. & Cetl, V. (2024). Unpacking the role of volunteered geographic information in disaster management: focus on data quality. *Geomatics, Natural Hazards and Risk*, 15(1), 2300825. [https://doi.org/10.1080/19475705.2023.2300825](https://www.tandfonline.com/doi/full/10.1080/19475705.2023.2300825)
 
