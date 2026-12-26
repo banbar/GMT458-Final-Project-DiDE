@@ -1,0 +1,20 @@
+#spatial-dialog{width:min(1200px,96vw);height:90vh;max-height:94dvh;max-width:96vw;padding:0;border:0;border-radius:16px;margin:auto;background:#fff;color:#183147;font:15px/1.4 system-ui;box-shadow:0 12px 70px #09223644}
+#spatial-dialog::backdrop{background:#081d32a6}
+#spatial-dialog[open]{display:grid;grid-template-rows:auto 1fr}
+#spatial-dialog .sp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #dce4ee;font-size:18px}
+#spatial-dialog .sp-body{display:grid;grid-template-columns:272px 1fr;min-height:0}
+#spatial-dialog aside{overflow:auto;padding:16px;background:#f6f9fc}
+#spatial-dialog form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#spatial-dialog .full{grid-column:1/-1}
+#spatial-dialog label{font-size:13px;font-weight:600;margin:0;display:block}
+#spatial-dialog :is(select,input,button){box-sizing:border-box;width:100%;font:inherit;border:1px solid #c3d1df;border-radius:8px;color:#183147;background:white;padding:8px;min-width:0;margin:3px 0;cursor:pointer}
+#spatial-dialog button[type=submit]{background:#175ac3;color:white;border:none;font-weight:600}
+#spatial-dialog .sp-close{width:36px;padding:4px}
+#spatial-dialog .sp-stats{display:flex;justify-content:space-between;padding:12px 0;gap:4px;font-size:12px}
+#spatial-dialog .sp-stats b{display:block;font-size:22px;color:#115896}
+#spatial-dialog .sp-key{padding:5px 0;font-size:14px}
+#spatial-dialog .sp-key i{display:inline-block;height:11px;width:11px;border-radius:50%;margin-right:8px}
+#spatial-dialog .sp-ramp{height:9px;border-radius:6px;background:linear-gradient(90deg,#225be6,#17c8d6,#ffdb46,#db2141);margin:10px 0}
+#spatial-dialog .sp-map{position:relative;min-height:0;isolation:isolate}
+#spatial-dialog .sp-note{font-size:12px;color:#465d74;margin:10px 0}
+@media(max-width:720px){#spatial-dialog .sp-body{grid-template-columns:1fr;grid-template-rows:43% 57%}#spatial-dialog aside{padding:10px}#spatial-dialog .sp-head{font-size:15px}}

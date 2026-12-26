@@ -13989,6 +13989,7 @@ function ensureSupervisorToggle(){
     <button id="sup-btn-admin" class="btn ghost" type="button" title="${t('managementPanel')}">${t('management')}</button>
   `;
   host.appendChild(box);
+  window.attachSpatialAnalysis(box);
   const saved = (localStorage.getItem(SUP_MODE_KEY) || 'admin');
   setSupervisorMode(saved === 'form' ? 'form' : 'admin');
   qs('#sup-btn-form')?.addEventListener('click', () => setSupervisorMode('form'));
@@ -15567,6 +15568,7 @@ async function updateUIWithNewLanguage() {
     supBtnForm.title = t('eventView');
   }
   
+  document.getElementById('spatial-launch')?.refreshLabel?.();
   const supBtnAdmin = document.querySelector('#sup-btn-admin');
   if (supBtnAdmin) {
     supBtnAdmin.textContent = t('management');

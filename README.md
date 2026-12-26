@@ -1,4 +1,205 @@
-<<<<<<< HEAD
+![DiDE at Beytepe. Mapping clusters of environmental reports.](images/beytepe.svg)
+
+<p align="center"><strong>Egemen Erken</strong> &nbsp; · &nbsp; 21967483 &nbsp; · &nbsp; GMT 458 final report &nbsp; · &nbsp; December 2026</p>
+
+<p align="center"><a href="https://dide-beytepe-21967483.onrender.com/"><strong>Live demo</strong></a> &nbsp; · &nbsp; <a href="#local-demo">Run locally</a> &nbsp; · &nbsp; <a href="#field-of-view">Compare maps</a> &nbsp; · &nbsp; <a href="#performance">JMeter</a> &nbsp; · &nbsp; <a href="#delivery">Deployment</a> &nbsp; · &nbsp; <a href="#references">References</a></p>
+
+## When do three clusters disappear?
+
+I filtered the Beytepe map to show only road damage. The same 27 reports formed three clusters in one run and none in the next. I had changed just one setting, the minimum number of nearby reports needed to form a cluster.
+
+That difference is why I added a spatial analysis panel to [Digital Detectives of Environment](https://github.com/banbar/GMT458-Final-Project-DiDE). A supervisor can now check how much a pattern depends on the settings before deciding which reports to investigate together.
+
+![Live supervisor panel with the default DBSCAN result](images/ss/render-dbscan.webp)
+
+*Figure 1. The hosted demo with all event types and dates selected. Each coloured group contains 25 points. The six grey points fall outside the groups.*
+
+All 81 locations are synthetic. The map shows how the method behaves on a known arrangement of points. It cannot tell us which parts of campus have more environmental problems.
+
+<a id="field-of-view"></a>
+
+## What the map shows
+
+| Road damage · MinPts 5 | Road damage · MinPts 10 |
+|:---:|:---:|
+| [![Three clusters at the lower threshold](images/ss/dbscan-road.webp)](images/ss/dbscan-road.webp) | [![All 27 reports appear grey at the higher threshold](images/ss/dbscan-road-min10.webp)](images/ss/dbscan-road-min10.webp) |
+| 8 + 8 + 9 reports in clusters, 2 outside | All 27 reports outside clusters |
+
+*Figure 2. Both runs use a 25 m radius. Open either image for the full map.*
+
+DBSCAN counts the point itself when it checks a neighbourhood. At MinPts 5, a report needs four other reports within 25 m to qualify as a core point. At MinPts 10, even the largest road damage group is one report short. The grey points still represent reports that a supervisor can review.
+
+The [demo script](docker/points.sql) places points 10 m apart in three 5 × 5 grids. It adds six isolated points and cycles through waste accumulation, water leaks and road damage. This arrangement also gives a simple check on the distance calculation. At a radius of 1 m, no point can reach its nearest neighbour.
+
+| Local run | Radius | MinPts | Reports | Clusters | Outside |
+|---|---:|---:|---:|---:|---:|
+| [All dates](images/ss/dbscan-default.webp) | 25 m | 5 | 81 | 3 | 6 |
+| [All dates](images/ss/dbscan-eps1.webp) | 1 m | 5 | 81 | 0 | 81 |
+| [Road damage](images/ss/dbscan-road.webp) | 25 m | 5 | 27 | 3 | 2 |
+| [Road damage](images/ss/dbscan-road-min10.webp) | 25 m | 10 | 27 | 0 | 27 |
+| [Previous seven days](images/ss/dbscan-7days.webp) | 25 m | 5 | 28 | 4 | 1 |
+
+The last row records the day I ran the test. The seven-day window moves with the server clock. For a repeatable check, use all dates on a fresh demo database.
+
+### Reading the heatmap
+
+| DBSCAN | Heatmap |
+|:---:|:---:|
+| [![Groups at 25 metres](images/ss/dbscan-default.webp)](images/ss/dbscan-default.webp) | [![Heatmap of the same reports](images/ss/heatmap.webp)](images/ss/heatmap.webp) |
+| Neighbourhood radius in metres | Drawing radius of 32 pixels |
+
+Zoom in and the heatmap changes because 32 pixels cover less ground. The cluster count stays the same. I kept the same set of reports when switching views so a supervisor can inspect the individual markers behind a bright patch.
+
+Goodchild and Li (2012) describe geographic context as one way to assess volunteered information. In DiDE, I used proximity to bring reports together for review. Two people could report the same leak, or they could describe different leaks along one path. The panel keeps both records.
+
+Zhang and Zhu (2018) discuss how uneven participation can affect a map of volunteered data. A path used by hundreds of students might attract more reports than a quiet path with similar conditions. DiDE has no count of passers-by here, so I cannot estimate incident rates from these colours.
+
+## How the query works
+
+The [supervisor panel](public/spatial.js) sends the selected event type, time window, radius and MinPts to the [protected route](index.js). The [PostGIS query](spatial-analysis.js) filters the reports **before** it calculates clusters. Hiding a layer on the main map leaves the analysis unchanged.
+
+```sql
+ST_ClusterDBSCAN(ST_Transform(geom, 32636), $1::float8, $2::int)
+  OVER (ORDER BY event_id) AS cid
+```
+
+At Beytepe I used WGS 84 / UTM zone 36N (EPSG:32636) so the distance parameter is in metres. Leaflet receives the original longitude and latitude. Ordering by event ID makes the assignment of a border point repeatable when it could belong to either of two clusters. PostGIS returns a null cluster ID for noise.
+
+Schubert et al. (2017) discuss how neighbourhood size and point density affect DBSCAN. The two road maps illustrate why I exposed both settings in the [interface](public/spatial.css). The default 25 m radius works for this test layout. A different campus would need a suitable projected coordinate system and a fresh assessment of report spacing.
+
+<details>
+<summary>API parameters and limits</summary>
+
+`GET /api/admin/spatial-analysis?type=0&days=0&eps=25&min=5`
+
+The route requires an administrator or supervisor session. It selects active reports with a nonempty geometry and an active event type.
+
+| Parameter | Accepted values |
+|---|---|
+| `type` | 0 for all types, otherwise the event type ID |
+| `days` | 0 for all dates, or 7, 30 or 90 days since creation |
+| `eps` | 1 to 500 metres |
+| `min` | 2 to 100 points |
+
+Invalid parameters return HTTP 400. Above 5,000 matching points the interface asks for a narrower filter. [PostGIS function reference](https://postgis.net/docs/ST_ClusterDBSCAN.html)
+
+</details>
+
+<a id="performance"></a>
+
+## What JMeter measured
+
+My first test loaded the homepage and `spatial.js`. It told me how quickly the server delivered the code, but it never ran the clustering query. I added a second plan that signed in and requested the analysis itself.
+
+Both tests ran on **localhost:3000** in Apache JMeter 5.6.3. Each plan used ten threads, a five-second ramp-up and ten iterations per thread.
+
+| Request | Samples | Mean (ms) | Max (ms) | Errors |
+|---|---:|---:|---:|---:|
+| Homepage | 100 | 1.67 | 37 | 0 |
+| Spatial analysis JavaScript | 100 | 1.13 | 3 | 0 |
+| Authenticated DBSCAN API | 100 | 3 | 51 | 0 |
+
+![JMeter summary of 100 authenticated DBSCAN requests](images/ss/jmeter-dbscan-api.webp)
+
+*Figure 3. The API test averaged 3 ms. The slowest request took 51 ms.*
+
+The [API plan](performance/DiDE_DBSCAN_API.jmx) signed in once and shared that session across threads. Each response had to contain 81 points, three groups of 25 and six noise points. All 100 passed. JMeter recorded 22.4 requests per second. The timing excludes sign-in.
+
+The [raw page and script results](performance/results.jtl) show one active thread at every recorded sample. The requests finished quickly enough that this run provides little evidence about sustained concurrent use. Neither test measures the time a remote user waits for Render to wake up or for the browser to draw the map.
+
+<details>
+<summary>Page and script results · 200 samples</summary>
+
+The [first plan](performance/DiDE_Performance_Test.jmx) recorded a combined mean of 1.40 ms, a 95th percentile of 2 ms and throughput of 44.93 requests per second.
+
+![JMeter dashboard](images/ss/jmeter-dashboard.webp)
+![Response time statistics by request](images/ss/jmeter-statistics.webp)
+
+To repeat the tests, open each plan separately and clear previous results. The original plans target port 3000. For the Docker demo, change the HTTP sampler ports and the login URL in the API setup script to 3001. Enter the local supervisor credentials when prompted.
+
+</details>
+
+<a id="local-demo"></a>
+
+## Run the demo locally
+
+The local demo provides a supervisor account without sharing credentials for the hosted database. Install Git, Node.js and Docker with Compose v2 and Linux containers. In PowerShell, run the following from a directory where you want a new checkout.
+
+```powershell
+git clone --branch 21967483 --single-branch https://github.com/Nekrege/GMT458-Final-Project-DiDE.git DiDE-Beytepe
+Set-Location DiDE-Beytepe
+node docker/init-demo.cjs
+$dc = @('compose','--env-file','docker/.env','-f','docker-compose.yml','-f','compose.beytepe.yml')
+docker @dc up -d --build --wait --wait-timeout 240 web-demo
+```
+
+Open [localhost:3001](http://localhost:3001). Sign in as `demo_supervisor` with the locally generated `DIDE_DEMO_PASSWORD` from `docker/.env`. Keep this file private. Select **Analiz**, choose all event types and dates, enter **25** for EPS and **5** for MinPts, then select **Analizi çalıştır**. Switch the map to the heatmap to compare the two views.
+
+To verify the untouched sample and stop the demo, use the same terminal.
+
+```powershell
+$pw = (Get-Content docker/.env | Where-Object { $_ -match '^DIDE_DEMO_PASSWORD=' }) -replace '^DIDE_DEMO_PASSWORD=',''
+$pw | docker @dc exec -T web-demo node check-demo.cjs
+Remove-Variable pw
+docker @dc stop web-demo db-demo
+```
+
+The [Dockerfile](Dockerfile) builds the Node.js 24 application image. [Compose](compose.beytepe.yml) starts the app and a separate PostGIS 16/3.5 database. The [seed script](docker/points.sql) runs on first initialization. Stopping the containers preserves the data, so edits can change subsequent test results. See the [Docker guide](docker/README.md) for Linux, macOS and optional routing. The demo does not require host PostgreSQL, a Neon account or an SMTP server.
+
+<details>
+<summary>Local Docker build and automated check</summary>
+
+![Docker image build and healthy containers](images/ss/docker-build.png)
+![Local supervisor login and DBSCAN check](images/ss/docker-dbscan.png)
+
+</details>
+
+<a id="delivery"></a>
+
+## From a commit to the live site
+
+The [GitHub Actions run](https://github.com/Nekrege/GMT458-Final-Project-DiDE/actions/runs/51985406133/job/160731208038) for [commit e0d761b](https://github.com/Nekrege/GMT458-Final-Project-DiDE/commit/e0d761b) took 41 seconds. The integration job took 34 seconds. Render published the same commit after the checks passed.
+
+| GitHub Actions | Render |
+|:---:|:---:|
+| [![Supervisor login and DBSCAN check passed](images/ss/github-dbscan.webp)](images/ss/github-dbscan.webp) | [![Automatic deployment of e0d761b](images/ss/render-auto-deploy.webp)](images/ss/render-auto-deploy.webp) |
+
+The [workflow](.github/workflows/dide.yml) builds the Docker image and starts a temporary PostGIS database. It sends an Origin header to the configuration endpoint, signs in as the demo supervisor and checks the cluster sizes. The job then removes its containers and volumes. The hosted data stays in Neon.
+
+### Two deployment problems
+
+On the first deployment the application stopped because its email encryption key was 28 characters long. The startup check requires at least 32. I generated a new 64-character value and saved it in Render.
+
+The second problem was harder to spot. The [configuration endpoint](https://dide-beytepe-21967483.onrender.com/api/config) returned HTTP 200 in a basic check, yet browser sign-in failed. Sending the site origin with the request reproduced an HTTP 500 response. I added the exact HTTPS origin to `CORS_ORIGIN` and signed in again. Figure 1 shows the result after that change.
+
+<details>
+<summary>Deployment settings and run history</summary>
+
+![Successful GitHub Actions workflow](images/ss/github-actions.webp)
+![Render waits for CI checks](images/ss/render-ci-settings.webp)
+![First successful Render deployment](images/ss/render-live.webp)
+
+</details>
+
+The [live site](https://dide-beytepe-21967483.onrender.com/) uses Render HTTPS and a Neon PostGIS database in Frankfurt. The free web service may take time to wake up. Uploaded files have no persistent disk on this instance. I tested the hosted analysis with a supervisor account. Routing was outside this test.
+
+## AI Usage and Personal Reflection
+
+[Read my AI usage and personal reflection report (PDF)](docs/AI_Usage_Egemen_Erken_21967483.pdf)
+
+## References
+
+1. Goodchild, M. F., & Li, L. (2012). [Assuring the quality of volunteered geographic information](https://doi.org/10.1016/j.spasta.2012.03.002). *Spatial Statistics, 1*, 110–120.
+2. Zhang, G., & Zhu, A.-X. (2018). [The representativeness and spatial bias of volunteered geographic information: A review](https://doi.org/10.1080/19475683.2018.1501607). *Annals of GIS, 24*(3), 151–162.
+3. Schubert, E., Sander, J., Ester, M., Kriegel, H.-P., & Xu, X. (2017). [DBSCAN revisited, revisited: Why and how you should (still) use DBSCAN](https://doi.org/10.1145/3068335). *ACM Transactions on Database Systems, 42*(3), Article 19.
+
+
+
+---
+
+<details>
+<summary>Original DiDE project documentation and installation guide</summary>
+
 # DiDe
 
 <div align="center">
@@ -625,6 +826,5 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
+</details>

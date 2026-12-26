@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="DiDE | Local DBSCAN benchmark">
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="Variables">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <SetupThreadGroup guiclass="SetupThreadGroupGui" testclass="SetupThreadGroup" testname="01 | Local sign-in (once)">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </SetupThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Authenticate once" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">import groovy.json.*
+import javax.swing.*
+def key = &apos;dide.21967483.session&apos;
+props.remove(key)
+def user = System.getenv(&apos;DIDE_TEST_USER&apos;)
+def pass = System.getenv(&apos;DIDE_TEST_PASSWORD&apos;)
+def otp = System.getenv(&apos;DIDE_TEST_TOTP&apos;) ?: &apos;&apos;
+if (!user || !pass) {
+    if (java.awt.GraphicsEnvironment.isHeadless()) throw new IllegalStateException(&apos;Set DIDE_TEST_USER and DIDE_TEST_PASSWORD&apos;)
+    SwingUtilities.invokeAndWait({
+        def u = new JTextField(22)
+        def p = new JPasswordField(22)
+        def t = new JPasswordField(8)
+        def fields = [&apos;Supervisor username or email&apos;,u,&apos;Password&apos;,p,&apos;TOTP (optional)&apos;,t] as Object[]
+        if (JOptionPane.showConfirmDialog(null,fields,&apos;DiDE | localhost:3000&apos;,JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION) {
+            user=u.text.trim()
+            pass=new String(p.password)
+            otp=new String(t.password).trim()
+        }
+    } as Runnable)
+}
+if (!user || !pass) throw new IllegalStateException(&apos;Sign-in cancelled&apos;)
+def c = new URL(&apos;http://127.0.0.1:3000/api/auth/login&apos;).openConnection(Proxy.NO_PROXY)
+try {
+    c.instanceFollowRedirects=false
+    c.connectTimeout=5000
+    c.readTimeout=15000
+    c.requestMethod=&apos;POST&apos;
+    c.doOutput=true
+    c.setRequestProperty(&apos;Content-Type&apos;,&apos;application/json&apos;)
+    def body=JsonOutput.toJson([usernameOrEmail:user,password:pass,totp:otp])
+    c.outputStream.withCloseable { it.write(body.getBytes(&apos;UTF-8&apos;)) }
+    if (c.responseCode!=200) throw new IllegalStateException(&apos;Local sign-in failed: HTTP &apos;+c.responseCode)
+    def token=c.inputStream.withCloseable { new JsonSlurper().parse(it,&apos;UTF-8&apos;).token }
+    if (!token) throw new IllegalStateException(&apos;Missing token&apos;)
+    props.setProperty(key,token.toString())
+    SampleResult.setIgnore()
+} finally { c.disconnect() }
+return null</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+      </hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="02 | 10 users x 10 requests, one supervisor session">
+        <intProp name="ThreadGroup.num_threads">10</intProp>
+        <intProp name="ThreadGroup.ramp_time">5</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stopthread</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop">
+          <stringProp name="LoopController.loops">10</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="DBSCAN | EPS 25 m, MinPts 5" enabled="true">
+          <intProp name="HTTPSampler.connect_timeout">5000</intProp>
+          <intProp name="HTTPSampler.response_timeout">15000</intProp>
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">3000</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.path">/api/admin/spatial-analysis?type=0&amp;days=0&amp;eps=25&amp;min=5</stringProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+            <collectionProp name="Arguments.arguments"/>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Session (memory only)" enabled="true">
+            <collectionProp name="HeaderManager.headers">
+              <elementProp name="" elementType="Header">
+                <stringProp name="Header.name">Authorization</stringProp>
+                <stringProp name="Header.value">Bearer ${__P(dide.21967483.session,missing)}</stringProp>
+              </elementProp>
+            </collectionProp>
+          </HeaderManager>
+          <hashTree/>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Check 81 points, 3 x 25 clustered, 6 noise" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (prev.responseCode != &apos;200&apos;) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(&apos;DBSCAN HTTP &apos;+prev.responseCode)
+    return
+}
+def d = new groovy.json.JsonSlurper().parseText(prev.responseDataAsString)
+def sizes = d.points.findAll { it.cid != null }.countBy { it.cid }.values().toList().sort()
+if (d.n != 81 || d.points.size()!=81 || sizes != [25,25,25] || d.points.count { it.cid==null }!=6) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(&apos;Expected Beytepe demo: 81 points, 3 groups of 25 and 6 noise&apos;)
+}</stringProp>
+          </JSR223Assertion>
+          <hashTree/>
+        </hashTree>
+        <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report">
+          <boolProp name="ResultCollector.error_logging">false</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time>
+              <latency>true</latency>
+              <timestamp>true</timestamp>
+              <success>true</success>
+              <label>true</label>
+              <code>true</code>
+              <message>true</message>
+              <threadName>true</threadName>
+              <dataType>true</dataType>
+              <encoding>false</encoding>
+              <assertions>true</assertions>
+              <subresults>true</subresults>
+              <responseData>false</responseData>
+              <samplerData>false</samplerData>
+              <xml>false</xml>
+              <fieldNames>true</fieldNames>
+              <responseHeaders>false</responseHeaders>
+              <requestHeaders>false</requestHeaders>
+              <responseDataOnError>false</responseDataOnError>
+              <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+              <assertionsResultsToSave>0</assertionsResultsToSave>
+              <bytes>true</bytes>
+              <sentBytes>true</sentBytes>
+              <url>true</url>
+              <threadCounts>true</threadCounts>
+              <idleTime>true</idleTime>
+              <connectTime>true</connectTime>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+      <PostThreadGroup guiclass="PostThreadGroupGui" testclass="PostThreadGroup" testname="03 | Clear session">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </PostThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Forget session" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">props.remove(&apos;dide.21967483.session&apos;)
+SampleResult.setIgnore()
+return null</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

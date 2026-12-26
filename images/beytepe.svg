@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 234" width="1100" height="234" font-family="Arial, Helvetica, sans-serif">
+<title>DiDE | Beytepe Campus</title>
+<desc>Three groups of 25 synthetic reports and six isolated reports. Schematic diagram.</desc>
+<defs><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#294762" stroke-width="1"/></pattern></defs>
+<rect width="1100" height="234" rx="16" fill="#0d253c"/>
+<rect x="634" width="466" height="234" rx="16" fill="url(#grid)"/>
+<rect x="40" y="39" width="34" height="4" fill="#68dcc8"/>
+<text x="88" y="47" font-size="16" font-weight="bold" letter-spacing="2.3" fill="#85e5d4">GMT 458   /   WEB GIS</text>
+<text x="38" y="119" font-size="52" font-weight="bold" fill="white">DiDE at Beytepe</text>
+<text x="40" y="163" font-size="24" fill="#c1d7eb">Mapping clusters of environmental reports</text>
+<text x="40" y="202" font-size="16" fill="#9ab9d1">Hacettepe University   ·   Geomatics Engineering</text>
+<circle cx="724" cy="35" r="5" fill="#91a7bd"/>
+<circle cx="724" cy="182" r="5" fill="#91a7bd"/>
+<circle cx="696" cy="80" r="5.3" fill="#60baff"/>
+<circle cx="696" cy="94" r="5.3" fill="#60baff"/>
+<circle cx="696" cy="108" r="5.3" fill="#60baff"/>
+<circle cx="696" cy="122" r="5.3" fill="#60baff"/>
+<circle cx="696" cy="136" r="5.3" fill="#60baff"/>
+<circle cx="710" cy="80" r="5.3" fill="#60baff"/>
+<circle cx="710" cy="94" r="5.3" fill="#60baff"/>
+<circle cx="710" cy="108" r="5.3" fill="#60baff"/>
+<circle cx="710" cy="122" r="5.3" fill="#60baff"/>
+<circle cx="710" cy="136" r="5.3" fill="#60baff"/>
+<circle cx="724" cy="80" r="5.3" fill="#60baff"/>
+<circle cx="724" cy="94" r="5.3" fill="#60baff"/>
+<circle cx="724" cy="108" r="5.3" fill="#60baff"/>
+<circle cx="724" cy="122" r="5.3" fill="#60baff"/>
+<circle cx="724" cy="136" r="5.3" fill="#60baff"/>
+<circle cx="738" cy="80" r="5.3" fill="#60baff"/>
+<circle cx="738" cy="94" r="5.3" fill="#60baff"/>
+<circle cx="738" cy="108" r="5.3" fill="#60baff"/>
+<circle cx="738" cy="122" r="5.3" fill="#60baff"/>
+<circle cx="738" cy="136" r="5.3" fill="#60baff"/>
+<circle cx="752" cy="80" r="5.3" fill="#60baff"/>
+<circle cx="752" cy="94" r="5.3" fill="#60baff"/>
+<circle cx="752" cy="108" r="5.3" fill="#60baff"/>
+<circle cx="752" cy="122" r="5.3" fill="#60baff"/>
+<circle cx="752" cy="136" r="5.3" fill="#60baff"/>
+<circle cx="864" cy="35" r="5" fill="#91a7bd"/>
+<circle cx="864" cy="182" r="5" fill="#91a7bd"/>
+<circle cx="836" cy="80" r="5.3" fill="#ffab72"/>
+<circle cx="836" cy="94" r="5.3" fill="#ffab72"/>
+<circle cx="836" cy="108" r="5.3" fill="#ffab72"/>
+<circle cx="836" cy="122" r="5.3" fill="#ffab72"/>
+<circle cx="836" cy="136" r="5.3" fill="#ffab72"/>
+<circle cx="850" cy="80" r="5.3" fill="#ffab72"/>
+<circle cx="850" cy="94" r="5.3" fill="#ffab72"/>
+<circle cx="850" cy="108" r="5.3" fill="#ffab72"/>
+<circle cx="850" cy="122" r="5.3" fill="#ffab72"/>
+<circle cx="850" cy="136" r="5.3" fill="#ffab72"/>
+<circle cx="864" cy="80" r="5.3" fill="#ffab72"/>
+<circle cx="864" cy="94" r="5.3" fill="#ffab72"/>
+<circle cx="864" cy="108" r="5.3" fill="#ffab72"/>
+<circle cx="864" cy="122" r="5.3" fill="#ffab72"/>
+<circle cx="864" cy="136" r="5.3" fill="#ffab72"/>
+<circle cx="878" cy="80" r="5.3" fill="#ffab72"/>
+<circle cx="878" cy="94" r="5.3" fill="#ffab72"/>
+<circle cx="878" cy="108" r="5.3" fill="#ffab72"/>
+<circle cx="878" cy="122" r="5.3" fill="#ffab72"/>
+<circle cx="878" cy="136" r="5.3" fill="#ffab72"/>
+<circle cx="892" cy="80" r="5.3" fill="#ffab72"/>
+<circle cx="892" cy="94" r="5.3" fill="#ffab72"/>
+<circle cx="892" cy="108" r="5.3" fill="#ffab72"/>
+<circle cx="892" cy="122" r="5.3" fill="#ffab72"/>
+<circle cx="892" cy="136" r="5.3" fill="#ffab72"/>
+<circle cx="1004" cy="35" r="5" fill="#91a7bd"/>
+<circle cx="1004" cy="182" r="5" fill="#91a7bd"/>
+<circle cx="976" cy="80" r="5.3" fill="#57dcc1"/>
+<circle cx="976" cy="94" r="5.3" fill="#57dcc1"/>
+<circle cx="976" cy="108" r="5.3" fill="#57dcc1"/>
+<circle cx="976" cy="122" r="5.3" fill="#57dcc1"/>
+<circle cx="976" cy="136" r="5.3" fill="#57dcc1"/>
+<circle cx="990" cy="80" r="5.3" fill="#57dcc1"/>
+<circle cx="990" cy="94" r="5.3" fill="#57dcc1"/>
+<circle cx="990" cy="108" r="5.3" fill="#57dcc1"/>
+<circle cx="990" cy="122" r="5.3" fill="#57dcc1"/>
+<circle cx="990" cy="136" r="5.3" fill="#57dcc1"/>
+<circle cx="1004" cy="80" r="5.3" fill="#57dcc1"/>
+<circle cx="1004" cy="94" r="5.3" fill="#57dcc1"/>
+<circle cx="1004" cy="108" r="5.3" fill="#57dcc1"/>
+<circle cx="1004" cy="122" r="5.3" fill="#57dcc1"/>
+<circle cx="1004" cy="136" r="5.3" fill="#57dcc1"/>
+<circle cx="1018" cy="80" r="5.3" fill="#57dcc1"/>
+<circle cx="1018" cy="94" r="5.3" fill="#57dcc1"/>
+<circle cx="1018" cy="108" r="5.3" fill="#57dcc1"/>
+<circle cx="1018" cy="122" r="5.3" fill="#57dcc1"/>
+<circle cx="1018" cy="136" r="5.3" fill="#57dcc1"/>
+<circle cx="1032" cy="80" r="5.3" fill="#57dcc1"/>
+<circle cx="1032" cy="94" r="5.3" fill="#57dcc1"/>
+<circle cx="1032" cy="108" r="5.3" fill="#57dcc1"/>
+<circle cx="1032" cy="122" r="5.3" fill="#57dcc1"/>
+<circle cx="1032" cy="136" r="5.3" fill="#57dcc1"/>
+<text x="864" y="218" font-size="14" letter-spacing="1" fill="#c1d7eb" text-anchor="middle">81 REPORTS   /   SCHEMATIC VIEW</text></svg>

@@ -1,0 +1,31 @@
+name: DiDE Beytepe CI
+on:
+  push:
+    branches: ['21967483']
+  pull_request:
+    branches: ['21967483']
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Docker image and test the Beytepe demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          node docker/init-demo.cjs
+          origin=http://127.0.0.1:3001
+          printf 'services:\n  web-demo:\n    environment:\n      CORS_ORIGIN: "%s"\n' "$origin" > "$RUNNER_TEMP/ci.yml"
+          dc=(docker compose --env-file docker/.env -f docker-compose.yml -f compose.beytepe.yml -f "$RUNNER_TEMP/ci.yml")
+          trap '"${dc[@]}" down --volumes' EXIT
+          "${dc[@]}" config --quiet
+          "${dc[@]}" up -d --build --wait --wait-timeout 240 web-demo
+          curl -fsS -H "Origin: $origin" "$origin/api/config" -o /dev/null
+          sed -n 's/^DIDE_DEMO_PASSWORD=//p' docker/.env | "${dc[@]}" exec -T web-demo node check-demo.cjs

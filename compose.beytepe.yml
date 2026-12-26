@@ -1,0 +1,59 @@
+services:
+  db-demo:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: dide_demo
+      POSTGRES_PASSWORD: ${DIDE_DB_ADMIN:?Run node docker/init-demo.cjs}
+      DIDE_APP_PASSWORD: ${DIDE_APP_PASSWORD:?Missing demo DB password}
+      DIDE_DEMO_PASSWORD: ${DIDE_DEMO_PASSWORD:?Missing demo sign-in password}
+    volumes:
+      - beytepe_pg:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/opt/dide/schema.sql:ro
+      - ./docker/points.sql:/opt/dide/points.sql:ro
+      - ./docker/30-demo.sql:/docker-entrypoint-initdb.d/30-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d dide_demo && psql -U postgres -d dide_demo -Atc 'SELECT 1 FROM public.users LIMIT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  web-demo:
+    build: .
+    image: dide-beytepe:21967483
+    init: true
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      db-demo:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      CORS_ORIGIN: "http://localhost:3001,http://127.0.0.1:3001"
+      PGHOST: db-demo
+      PGPORT: "5432"
+      PGDATABASE: dide_demo
+      PGUSER: dide_web
+      PGPASSWORD: ${DIDE_APP_PASSWORD:?Missing demo DB password}
+      JWT_SECRET: ${DIDE_JWT:?Missing demo JWT secret}
+      EMAIL_ENCRYPTION_KEY: ${DIDE_EMAIL_KEY:?Missing demo encryption key}
+      SITE_TITLE: DiDE - Beytepe Demo
+      DEFAULT_LANG: TR
+      CASE_STUDY: Hacettepe
+      MAP_INITIAL_LAT: "39.8681"
+      MAP_INITIAL_LNG: "32.7349"
+      MAP_INITIAL_ZOOM: "16"
+      SHOW_EVENTS_ON_LOGIN: "true"
+      RESTRICT_GNSS: "false"
+      OPEN_DATA: "false"
+      EVENT_TYPE_VALIDITY_UNITS: days
+      LICENSE_CITIZEN: citizen_license.txt
+      LICENSE_EXPERT: expert_license.txt
+      LICENSE_SUPERVISOR: supervisor_license.txt
+      OSRM_AUTOSTART: "false"
+      OSRM_CAR_URL: http://osrm-car:5000
+      OSRM_BIKE_URL: http://osrm-bike:5000
+      OSRM_FOOT_URL: http://osrm-foot:5000
+    volumes:
+      - beytepe_uploads:/app/public/uploads
+volumes:
+  beytepe_pg:
+  beytepe_uploads:
