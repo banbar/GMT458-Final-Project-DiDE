@@ -192,6 +192,45 @@
         </section>
 
     </main>
+    
+<section class="charts-section">
+
+    <div class="charts-header">
+        <h2>Analitik Göstergeler</h2>
+        <p>Mekânsal verilerin istatistiksel değerlendirmesi</p>
+    </div>
+
+    <div class="charts-grid">
+
+        <div class="chart-card">
+            <h3>Deprem Büyüklüğü Dağılımı</h3>
+            <p>USGS deprem kayıtları</p>
+            <div class="chart-container">
+                <canvas id="magnitude-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Yıllara Göre Deprem Dağılımı</h3>
+            <p>2000–2026 kayıtları</p>
+            <div class="chart-container">
+                <canvas id="yearly-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Zamansal Erişilebilirlik</h3>
+            <p id="accessibility-chart-message">
+                Haritadan bir konum seçiniz.
+            </p>
+            <div class="chart-container">
+                <canvas id="accessibility-chart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+</section>
 
     <footer>
         GMT 458 – Web GIS |
@@ -204,7 +243,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
     </script>
-
+    <script src="/vendor/chart.umd.js"></script>
     <script src="/disaster.js"></script>
 
 </body>

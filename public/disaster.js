@@ -407,6 +407,10 @@ async function initializeDashboard() {
         renderEarthquakes();
         renderAssemblyAreas();
         renderStatistics(results[3]);
+        renderMagnitudeChart();
+        renderYearlyChart();
+        renderAccessibilityChart(null);
+        
 
         status.textContent = "● Veri bağlantısı aktif";
         status.className = "connected";
@@ -479,6 +483,7 @@ map.on("click", async function (event) {
 
     analysisLayer.clearLayers();
     walkingRouteLayer.clearLayers();
+    renderAccessibilityChart(null);
 
     document.getElementById(
         "analysis-results"
@@ -749,6 +754,7 @@ async function loadWalkingAccessibility(
         }
 
         const best = data.fastest_assembly;
+        renderAccessibilityChart(data.accessibility_summary);
         const summary = data.accessibility_summary;
         const quality = data.routing_quality;
 
@@ -939,5 +945,231 @@ async function loadWalkingAccessibility(
             </small>
         `;
     }
+}
+
+// ========================================
+// ANALYTICAL CHARTS
+// ========================================
+
+let magnitudeChart = null;
+let yearlyChart = null;
+let accessibilityChart = null;
+
+function createChart(
+    canvasId,
+    type,
+    labels,
+    values,
+    datasetLabel,
+    colors
+) {
+
+    const canvas = document.getElementById(canvasId);
+
+    return new Chart(canvas, {
+
+        type: type,
+
+        data: {
+            labels: labels,
+            datasets: [{
+                label: datasetLabel,
+                data: values,
+                backgroundColor: colors,
+                borderColor: colors,
+                borderWidth: 1,
+                borderRadius: 5,
+                tension: 0.3,
+                fill: false
+            }]
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    },
+                    grid: {
+                        color: "#e2e8f0"
+                    }
+                },
+
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+
+
+// EARTHQUAKE MAGNITUDE DISTRIBUTION
+
+function renderMagnitudeChart() {
+
+    const counts = [0, 0, 0, 0, 0];
+
+    earthquakeData.features.forEach(feature => {
+
+        const raw = feature.properties.magnitude;
+
+        if (raw == null) return;
+
+        const magnitude = Number(raw);
+
+        if (!Number.isFinite(magnitude)) return;
+
+        if (magnitude < 2.5) return;
+
+        if (magnitude < 3) counts[0]++;
+        else if (magnitude < 4) counts[1]++;
+        else if (magnitude < 5) counts[2]++;
+        else if (magnitude < 6) counts[3]++;
+        else counts[4]++;
+    });
+
+    if (magnitudeChart) {
+        magnitudeChart.destroy();
+    }
+
+    magnitudeChart = createChart(
+
+        "magnitude-chart",
+
+        "bar",
+
+        [
+            "2,5–2,9",
+            "3–3,9",
+            "4–4,9",
+            "5–5,9",
+            "6+"
+        ],
+
+        counts,
+
+        "Deprem sayısı",
+
+        [
+            "#facc15",
+            "#eab308",
+            "#f97316",
+            "#dc2626",
+            "#991b1b"
+        ]
+    );
+}
+
+
+// YEARLY EARTHQUAKE DISTRIBUTION
+
+function renderYearlyChart() {
+
+    const years = Array.from(
+        { length: 27 },
+        (_, index) => 2000 + index
+    );
+
+    const counts = years.map(() => 0);
+
+    earthquakeData.features.forEach(feature => {
+
+        const raw = feature.properties.event_time;
+
+        if (!raw) return;
+
+        const date = new Date(raw);
+
+        if (Number.isNaN(date.getTime())) return;
+
+        const year = date.getUTCFullYear();
+
+        const index = years.indexOf(year);
+
+        if (index !== -1) {
+            counts[index]++;
+        }
+    });
+
+    if (yearlyChart) {
+        yearlyChart.destroy();
+    }
+
+    yearlyChart = createChart(
+
+        "yearly-chart",
+
+        "line",
+
+        years,
+
+        counts,
+
+        "Deprem sayısı",
+
+        "#2563eb"
+    );
+}
+
+
+// WALKING ACCESSIBILITY DISTRIBUTION
+
+function renderAccessibilityChart(summary) {
+
+    if (accessibilityChart) {
+        accessibilityChart.destroy();
+    }
+
+    const values = summary
+        ? [
+            summary.within_5min,
+            summary.within_10min,
+            summary.within_15min,
+            summary.within_20min,
+            summary.within_30min
+        ]
+        : [null, null, null, null, null];
+
+    accessibilityChart = createChart(
+
+        "accessibility-chart",
+
+        "bar",
+
+        [
+            "5 dk",
+            "10 dk",
+            "15 dk",
+            "20 dk",
+            "30 dk"
+        ],
+
+        values,
+
+        "Toplanma alanı sayısı",
+
+        "#7c3aed"
+    );
+
+    setText(
+        "accessibility-chart-message",
+        summary
+            ? "Seçilen konuma göre kümülatif erişilebilirlik"
+            : "Haritadan bir konum seçiniz."
+    );
 }
 
