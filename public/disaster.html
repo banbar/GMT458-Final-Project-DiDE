@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Ankara | Afet Analiz Merkezi</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet" href="/disaster.css">
+</head>
+
+<body>
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-icon">✚</div>
+
+            <div>
+                <h1>ANKARA</h1>
+                <p>AFET ANALİZ MERKEZİ</p>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <span id="api-status">Bağlanıyor...</span>
+            <a href="/" class="back-button">DiDE Ana Sayfa</a>
+        </div>
+    </header>
+
+    <section class="statistics">
+
+        <article class="stat-card earthquake-card">
+            <span>Deprem kayıtları</span>
+            <strong id="earthquake-count">--</strong>
+            <small>USGS deprem kataloğu</small>
+        </article>
+
+        <article class="stat-card fault-card">
+            <span>Aktif fay segmentleri</span>
+            <strong id="fault-count">--</strong>
+            <small>GEM Global Active Faults</small>
+        </article>
+
+        <article class="stat-card assembly-card">
+            <span>Toplanma alanları</span>
+            <strong id="assembly-count">--</strong>
+            <small>OpenStreetMap kayıtları</small>
+        </article>
+
+        <article class="stat-card magnitude-card">
+            <span>Maksimum büyüklük</span>
+            <strong id="max-magnitude">--</strong>
+            <small>2000–2026 veri seti</small>
+        </article>
+
+    </section>
+
+    <main class="workspace">
+
+        <aside class="sidebar">
+
+            <h2>Harita Katmanları</h2>
+
+            <label class="layer-option">
+                <input type="checkbox"
+                       id="toggle-earthquakes" checked>
+                <span class="layer-dot orange"></span>
+                Deprem noktaları
+            </label>
+
+            <label class="layer-option">
+                <input type="checkbox"
+                       id="toggle-faults" checked>
+                <span class="layer-dot red"></span>
+                Aktif fay hatları
+            </label>
+
+            <label class="layer-option">
+                <input type="checkbox"
+                       id="toggle-assembly" checked>
+                <span class="layer-dot green"></span>
+                Toplanma alanları
+            </label>
+
+            <hr>
+
+            <h2>Deprem Filtresi</h2>
+
+            <label for="magnitude-filter">
+                Minimum büyüklük:
+                <strong id="magnitude-value">2.5</strong>
+            </label>
+
+            <input type="range"
+                   id="magnitude-filter"
+                   min="2.5"
+                   max="6.1"
+                   step="0.1"
+                   value="2.5">
+
+            <p class="muted">
+                Gösterilen deprem:
+                <strong id="visible-earthquakes">--</strong>
+            </p>
+
+            <hr>
+
+            <h2>Harita Lejantı</h2>
+
+            <div class="legend-item">
+                <span class="layer-dot yellow"></span>
+                M 2.5 – 3.9
+            </div>
+
+            <div class="legend-item">
+                <span class="layer-dot orange"></span>
+                M 4.0 – 4.9
+            </div>
+
+            <div class="legend-item">
+                <span class="layer-dot red"></span>
+                M 5.0 ve üzeri
+            </div>
+
+            <div class="legend-item">
+                <span class="legend-line"></span>
+                Fay segmenti
+            </div>
+
+            <div class="legend-item">
+                <span class="layer-dot green"></span>
+                Toplanma alanı
+            </div>
+
+            <hr>
+
+            <h2>Genel İstatistikler</h2>
+
+            <div class="detail-row">
+                <span>Ort. büyüklük</span>
+                <strong id="avg-magnitude">--</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Ort. derinlik</span>
+                <strong id="avg-depth">--</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>Fay uzunluğu</span>
+                <strong id="fault-length">--</strong>
+            </div>
+
+            <div class="detail-row">
+                <span>M ≥ 5 depremler</span>
+                <strong id="large-earthquakes">--</strong>
+            </div>
+
+        </aside>
+
+        <section class="map-container">
+
+            <div id="map"></div>
+
+            <div class="analysis-panel">
+
+                <h2>Konum Analizi</h2>
+
+                <p id="analysis-message">
+                    Haritadan bir konum seçerek
+                    mekânsal analiz yapabilirsiniz.
+                </p>
+
+                <button id="select-location" disabled>
+                    Konum Seç
+                </button>
+
+                <div id="analysis-results"></div>
+
+            </div>
+
+            <div id="map-coordinates">
+                Enlem: -- | Boylam: --
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        GMT 458 – Web GIS |
+        Afet Analiz Merkezi |
+        USGS · GEM · OpenStreetMap · OSRM
+        <span>
+            Akademik çalışma – Resmî afet yönlendirme sistemi değildir.
+        </span>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+
+    <script src="/disaster.js"></script>
+
+</body>
+</html>
