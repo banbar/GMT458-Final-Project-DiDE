@@ -907,3 +907,7 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 # GMT458-Final-Project-DiDE
 >>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
 
+
+## AI Usage and Learning Report
+
+[View the AI usage report](AI_USAGE.md)
