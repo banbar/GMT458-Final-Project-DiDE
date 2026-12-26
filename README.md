@@ -4,135 +4,7 @@
 
 [Original project](https://github.com/banbar/GMT458-Final-Project-DiDE) · [Development branch](https://github.com/burakucncu/GMT458-Final-Project-DiDE/tree/2220674009-dide-enhancement) · [Original setup guide](#dide)
 
-[Run the isolated Docker demo](docker/README.md)
-
-
-## Live Application
-
-**[Open DiDE Ankara](https://dide-burak-2220674009.onrender.com)**
-
-The application is deployed on Render using Docker and
-a managed PostgreSQL database with PostGIS support.
-
-| Component | Technology |
-|---|---|
-| Hosting | Render |
-| Backend | Node.js and Express |
-| Database | PostgreSQL 17 |
-| Spatial Extension | PostGIS 3.6 |
-| Containerization | Docker |
-| Security | HTTPS and two-factor authentication |
-| CI/CD | GitHub Actions and Render |
-| Region | Frankfurt, Germany |
-
-### Cloud Deployment
-
-The first deployment was successfully completed on
-26 December 2026 in 41.2 seconds.
-
-![Render Deployment](images/ss/after/render_deployment.png)
-
-### Spatial Analysis on the Live Application
-
-The cloud database was initialized with 100 synthetic
-event records across four categories in Ankara.
-
-The DBSCAN analysis identified 12 clusters using a
-distance threshold of 2000 metres and a minimum of
-3 points in EPSG:32636.
-
-![Live Analytics](images/ss/after/render_analytics.png)
-
-### Continuous Delivery
-
-Render is configured to automatically deploy changes
-from the development branch after successful GitHub
-Actions checks.
-
-### Access and Availability
-
-The analytics dashboard requires supervisor authentication.
-Credentials are excluded from the public repository.
-The application uses a free hosting plan and may require
-additional startup time after inactivity.
-
-## Continuous integration
-
-[DiDE CI](.github/workflows/dide-ci.yml) runs on pushes and pull requests. It builds the app and PostGIS images, runs the unit tests, checks the polygon query and exercises the HTTP API with temporary demo credentials. It verifies 100 events and 12 clusters again after a credential change and restart. No deployment credentials are required.
-
-For a running local demo, use `bash docker/rotate.sh` to replace the supervisor password, authenticator key and session signing key. This signs out demo sessions and retains the database. Run `bash docker/demo.sh login` privately and set up the new time-based key.
-
-
-### CI Validation Results
-
-The first GitHub Actions workflow completed successfully on
-25 December 2026 for commit `7e80c9e`. The analytics job
-finished in 59 seconds.
-
-The automated tests verified Docker image builds, PostGIS
-integration, supervisor authentication, unauthorized access
-control and database persistence after credential rotation.
-
-The demo dataset contained 100 events and 12 spatial clusters.
-
-![GitHub Actions](images/ss/after/github_actions.png)
-
-![Automated test results](images/ss/after/github_actions_tests.png)
-
-
-
-### Continuous Integration History
-
-Three consecutive GitHub Actions workflow runs
-completed successfully on the development branch.
-
-| Workflow | Commit | Duration | Result |
-|---|---|---|---|
-| DiDE CI #1 | 7e80c9e | 68 s | Passed |
-| DiDE CI #2 | 4f440d7 | 77 s | Passed |
-| DiDE CI #3 | 2184d33 | 72 s | Passed |
-
-The workflow validates Docker builds, unit tests,
-PostGIS integration, API authentication and
-database persistence.
-
-![GitHub Actions history](images/ss/after/github_ci_final.png)
-
-
-
-### Continuous Deployment Validation
-
-On December 26, 2026, the complete CI/CD pipeline
-was successfully validated using commit `ef32b08`.
-
-After the changes were pushed to GitHub, GitHub Actions
-automatically executed the test workflow. Once the checks
-passed, Render automatically deployed the new version
-without manual intervention.
-
-| Validation Step | Result |
-|---|---|
-| Git commit | `ef32b08` |
-| GitHub Actions workflow | DiDE CI #4 |
-| CI duration | 97 seconds |
-| CI status | Passed |
-| Deployment trigger | Auto-Deploy |
-| Deployment duration | 27.9 seconds |
-| Deployment status | Live |
-| Protocol | HTTPS |
-
-#### Successful GitHub Actions Workflow
-
-![CI validation](images/ss/after/github_ci_4.png)
-
-#### Successful Automatic Deployment on Render
-
-![Automatic deployment](images/ss/after/render_auto_deploy.png)
-
-The same commit identifier appears in both screenshots,
-confirming that the tested revision was automatically
-deployed to the cloud environment.
-
+[Live demo](https://dide-burak-2220674009.onrender.com) · [Docker setup](#run-the-ankara-demo) · [Validation](#local-validation) · [Load test](#apache-jmeter-load-test) · [Deployment](#deployment-and-automated-tests) · [References](#references)
 
 ## What problem does the dashboard solve?
 
@@ -145,6 +17,26 @@ Kitchin, Lauriault and McArdle (2015) discuss how urban indicators and dashboard
 Schubert et al. (2017) discuss the role of parameter choices in DBSCAN. I made the neighbourhood distance and minimum number of points editable. Supervisors can see how many points fall outside clusters after each run. These points remain in the charts and exports.
 
 Ozer et al. (2024) compared spatial DBSCAN and spatial–temporal DBSCAN using transit data from Konya. Their comparison highlights why the role of time must be clear. In DiDE, the date filter selects reports before spatial DBSCAN runs. The chart then groups reports by day, week or month. Two nearby reports can belong to one cluster even if they occurred on different days.
+
+I chose DBSCAN because supervisors do not know how many groups of reports to expect. A group can follow an irregular street pattern, and isolated reports can remain unassigned. The 2,000 m neighbourhood determines which points are neighbours. A chain of neighbours can span more than 2,000 m. The settings below provide a reproducible example for Ankara. They would need evaluation before use in another city.
+
+## Run the Ankara demo
+
+The hosted dashboard requires a supervisor account. Reviewers can create their own credentials locally with Docker Compose, Bash and OpenSSL. From a fresh checkout, use the student branch below. If you already have that branch checked out, start with the third command.
+
+```bash
+git clone --branch 2220674009-dide-enhancement --single-branch https://github.com/burakucncu/GMT458-Final-Project-DiDE.git
+cd GMT458-Final-Project-DiDE
+bash docker/demo.sh up
+bash docker/demo.sh ps
+bash docker/demo.sh login
+```
+
+Keep the login output private. Follow the [authenticator instructions](docker/README.md) and open [the local demo](http://127.0.0.1:3100) as `demo_admin`. Select **All** under **Status**, leave the type and dates unrestricted, and use 2,000 m and three points. On first setup, expect **100 reports in 12 clusters**. Run `bash docker/demo.sh stop` when finished.
+
+| Docker services | Local analytics view |
+| --- | --- |
+| ![Application and database containers](images/ss/after/docker_containers.png) | ![Ankara demo with all reports selected](images/ss/after/docker_analytics.png) |
 
 ## How to use the extension
 
@@ -172,7 +64,7 @@ The heatmap uses a 36-pixel radius, so the visible pattern depends on zoom. The 
 
 ## Local validation
 
-The Ankara dataset contained five manually entered test reports and 100 synthetic reports. The synthetic locations were generated randomly and the four categories received 25 records each. The following results describe this test dataset at the time of the run. Time-dependent reports can expire.
+The local database used for validation and JMeter was separate from the 100-point Docker and Render demos. It contained five manually entered test reports and 100 synthetic reports. The synthetic locations were generated randomly and the four categories received 25 records each. The following results describe this test dataset at the time of the run. Time-dependent reports can expire.
 
 With a 2,000 m neighbourhood and a minimum of three points, the local PostGIS check returned the following results.
 
@@ -214,7 +106,7 @@ GET /api/admin/analytics?state=all&eps=2000&min=3
 | 50 | 2,677 | 0 | 4.72 | 8 | 67 | 91.43 |
 | 100 | 5,334 | 0 | 5.83 | 14 | 68 | 182.45 |
 
-All 8,603 requests passed the response checks. At 100 virtual users, 95% of requests finished within 14 ms. The mean remained below 6 ms, but the 95th percentile increased from 8 ms at 50 users to 14 ms at 100 users.
+All 8,603 requests passed the response checks. At 100 virtual users, 95% of requests finished within 14 ms. At both 50 and 100 users the mean was below 6 ms, but the 95th percentile increased from 8 ms at 50 users to 14 ms at 100 users.
 
 The [CSV summary](performance/summary_20261220.csv) uses the time from the first request start to the last response. JMeter's console summary covers a slightly longer interval. At 100 users these two windows gave 182.45 and 177.9 requests/s respectively. The table uses the CSV method throughout.
 
@@ -228,6 +120,55 @@ These measurements cover a single local run per load level with a small test dat
 
 [Steps to repeat the test](performance/README.md)
 
+## Deployment and automated tests
+
+On 26 December 2026, I deployed [DiDE Ankara](https://dide-burak-2220674009.onrender.com) to Render in Frankfurt. The Docker container runs Node.js and Express with a managed PostgreSQL 17 database and PostGIS 3.6. The site uses HTTPS and supervisor login requires two-factor authentication.
+
+The cloud demo started with 100 synthetic reports across four categories. Selecting all reports with the same parameters as the local Docker demo produced 12 clusters. The free web service may take time to start after inactivity. Render listed 24 January 2027 as the free database expiry date. The Docker demo can run independently of the hosted database.
+
+<details>
+<summary>First deployment and hosted analytics dashboard</summary>
+
+![First Render deployment of 4f440d7](images/ss/after/render_deployment.png)
+
+![Ankara analytics on Render](images/ss/after/render_analytics.png)
+
+</details>
+
+### Continuous integration
+
+[DiDE CI](.github/workflows/dide-ci.yml) runs on pushes and pull requests. It builds the app and PostGIS images, runs the unit tests, checks the polygon query and exercises the HTTP API with temporary demo credentials. It verifies 100 events and 12 clusters again after a credential change and restart. No deployment credentials are required.
+
+For a running local demo, use `bash docker/rotate.sh` to replace the supervisor password, authenticator key and session signing key. This signs out demo sessions and retains the database. Run `bash docker/demo.sh login` privately and set up the new time-based key.
+
+| Workflow | Commit | Duration | CI result |
+| --- | --- | ---: | --- |
+| DiDE CI #1 | `7e80c9e` | 68 s | Passed |
+| DiDE CI #2 | `4f440d7` | 77 s | Passed |
+| DiDE CI #3 | `2184d33` | 72 s | Passed |
+| DiDE CI #4 | `ef32b08` | 97 s | Passed |
+
+<details>
+<summary>Earlier runs and individual test steps</summary>
+
+![First CI run](images/ss/after/github_actions.png)
+
+![Job steps for the first run](images/ss/after/github_actions_tests.png)
+
+![First three successful runs](images/ss/after/github_ci_final.png)
+
+</details>
+
+### Continuous deployment
+
+Render waits for GitHub Actions checks to pass on the development branch. Commit `2184d33` passed CI, but Render timed out while checking the port and `/api/config`. A manual retry of the same revision succeeded in 41.5 seconds. The logs did not establish the cause of the timeout.
+
+On 26 December 2026, **commit `ef32b08` passed CI in 97 seconds and Render automatically deployed it in 27.9 seconds**. The matching commit IDs link the successful workflow to the live revision. The Render entry shows **Auto-Deploy** as the trigger.
+
+![GitHub Actions run 4 for ef32b08](images/ss/after/github_ci_4.png)
+
+![Render automatic deployment of ef32b08](images/ss/after/render_auto_deploy.png)
+
 ## References
 
 1. Kitchin, R., Lauriault, T. P., & McArdle, G. (2015). [Knowing and governing cities through urban indicators, city benchmarking and real-time dashboards](https://doi.org/10.1080/21681376.2014.983149). *Regional Studies, Regional Science, 2*(1), 6–28.
@@ -237,6 +178,8 @@ These measurements cover a single local run per load level with a small test dat
 ---
 
 # DiDe
+
+> The following guide describes the original DiDE platform. Its clone commands target the upstream DiDe-Web repository. For the GMT 458 analytics extension, use the [student branch and Docker instructions](#run-the-ankara-demo) above.
 
 <div align="center">
 
