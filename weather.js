@@ -14,7 +14,7 @@ async function query(points) {
       const batch = points.slice(i, i + 40);
       const params = new URLSearchParams({latitude: batch.map(p => p[0]).join(','), longitude: batch.map(p => p[1]).join(','), current: fields, timezone: 'Europe/Istanbul'});
       const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params, {signal: AbortSignal.timeout(20000)});
-      if (!response.ok) throw new Error('weather upstream');
+      if (!response.ok) throw new Error('weather upstream HTTP ' + response.status);
       const body = await response.json();
       const values = Array.isArray(body) ? body : [body];
       if (values.length !== batch.length || values.some(v => !v.current)) throw new Error('invalid weather response');
@@ -32,6 +32,9 @@ module.exports = function(app) {
     const points = req.body?.points;
     if (!Array.isArray(points) || !points.length || points.length > 400 || points.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) || Math.abs(p[0]) > 90 || Math.abs(p[1]) > 180)) return res.status(400).json({error:'invalid coordinates'});
     try { res.json(await query(points.map(p => p.map(v => Math.round(v*100)/100)))); }
-    catch { res.status(503).json({error:'weather unavailable'}); }
+    catch (e) {
+      console.warn('[WEATHER] Open-Meteo request failed:', e?.cause?.code || e?.name || 'Error', e?.message || '');
+      res.status(503).json({error:'weather unavailable'});
+    }
   });
 };
