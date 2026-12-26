@@ -4,7 +4,7 @@
 
 [Original project](https://github.com/banbar/GMT458-Final-Project-DiDE) · [Development branch](https://github.com/burakucncu/GMT458-Final-Project-DiDE/tree/2220674009-dide-enhancement) · [Original setup guide](#dide)
 
-[Live demo](https://dide-burak-2220674009.onrender.com) · [Docker setup](#run-the-ankara-demo) · [Validation](#local-validation) · [Load test](#apache-jmeter-load-test) · [Deployment](#deployment-and-automated-tests) · [References](#references)
+[Live demo](https://dide-burak-2220674009.onrender.com) · [Docker setup](#run-the-ankara-demo) · [Validation](#local-validation) · [Load test](#apache-jmeter-load-test) · [Deployment](#deployment-and-automated-tests) · [References](#references) · [AI usage report (PDF)](docs/AI_Usage_Report.pdf)
 
 ## What problem does the dashboard solve?
 
