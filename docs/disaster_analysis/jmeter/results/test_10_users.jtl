@@ -1,0 +1,301 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1798295728675,120,GET Location Analysis,200,OK,Disaster API Load Test 1-1,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,115,0,21
+1798295728800,43,GET Accessibility,200,OK,Disaster API Load Test 1-1,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,43,0,0
+1798295728844,8,GET Earthquakes,200,OK,Disaster API Load Test 1-1,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,8,0,0
+1798295728852,9,GET Statistics,200,OK,Disaster API Load Test 1-1,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,9,0,0
+1798295728861,4,GET Assembly Areas,200,OK,Disaster API Load Test 1-1,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,4,0,0
+1798295728865,6,GET Faults,200,OK,Disaster API Load Test 1-1,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295728872,10,GET Location Analysis,200,OK,Disaster API Load Test 1-1,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,0
+1798295728883,13,GET Accessibility,200,OK,Disaster API Load Test 1-1,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,13,0,0
+1798295728896,24,GET Earthquakes,200,OK,Disaster API Load Test 1-1,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,7,0,0
+1798295728921,8,GET Statistics,200,OK,Disaster API Load Test 1-1,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,8,0,0
+1798295728929,4,GET Assembly Areas,200,OK,Disaster API Load Test 1-1,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,4,0,0
+1798295728934,6,GET Faults,200,OK,Disaster API Load Test 1-1,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295728941,9,GET Location Analysis,200,OK,Disaster API Load Test 1-1,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295728951,12,GET Accessibility,200,OK,Disaster API Load Test 1-1,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,12,0,0
+1798295728964,12,GET Earthquakes,200,OK,Disaster API Load Test 1-1,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,12,0,0
+1798295728977,12,GET Statistics,200,OK,Disaster API Load Test 1-1,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,12,0,0
+1798295728990,6,GET Assembly Areas,200,OK,Disaster API Load Test 1-1,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,6,0,0
+1798295728997,8,GET Faults,200,OK,Disaster API Load Test 1-1,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,8,0,0
+1798295729006,15,GET Location Analysis,200,OK,Disaster API Load Test 1-1,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,15,0,0
+1798295729022,15,GET Accessibility,200,OK,Disaster API Load Test 1-1,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,14,0,0
+1798295729037,11,GET Earthquakes,200,OK,Disaster API Load Test 1-1,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,11,0,0
+1798295729049,9,GET Statistics,200,OK,Disaster API Load Test 1-1,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,9,0,0
+1798295729059,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-1,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729061,6,GET Faults,200,OK,Disaster API Load Test 1-1,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295729068,8,GET Location Analysis,200,OK,Disaster API Load Test 1-1,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295729076,13,GET Accessibility,200,OK,Disaster API Load Test 1-1,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,13,0,0
+1798295729090,6,GET Earthquakes,200,OK,Disaster API Load Test 1-1,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295729096,6,GET Statistics,200,OK,Disaster API Load Test 1-1,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295729103,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-1,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295729106,5,GET Faults,200,OK,Disaster API Load Test 1-1,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295729585,10,GET Location Analysis,200,OK,Disaster API Load Test 1-2,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,2
+1798295729596,11,GET Accessibility,200,OK,Disaster API Load Test 1-2,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295729608,8,GET Earthquakes,200,OK,Disaster API Load Test 1-2,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,7,0,0
+1798295729616,6,GET Statistics,200,OK,Disaster API Load Test 1-2,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295729623,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-2,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729625,6,GET Faults,200,OK,Disaster API Load Test 1-2,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295729631,8,GET Location Analysis,200,OK,Disaster API Load Test 1-2,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295729640,11,GET Accessibility,200,OK,Disaster API Load Test 1-2,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295729651,7,GET Earthquakes,200,OK,Disaster API Load Test 1-2,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,7,0,0
+1798295729658,7,GET Statistics,200,OK,Disaster API Load Test 1-2,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295729666,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-2,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729668,5,GET Faults,200,OK,Disaster API Load Test 1-2,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295729674,8,GET Location Analysis,200,OK,Disaster API Load Test 1-2,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295729682,10,GET Accessibility,200,OK,Disaster API Load Test 1-2,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295729693,6,GET Earthquakes,200,OK,Disaster API Load Test 1-2,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295729700,6,GET Statistics,200,OK,Disaster API Load Test 1-2,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295729706,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-2,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729709,6,GET Faults,200,OK,Disaster API Load Test 1-2,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295729716,8,GET Location Analysis,200,OK,Disaster API Load Test 1-2,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295729725,11,GET Accessibility,200,OK,Disaster API Load Test 1-2,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295729737,6,GET Earthquakes,200,OK,Disaster API Load Test 1-2,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295729744,7,GET Statistics,200,OK,Disaster API Load Test 1-2,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295729751,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-2,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729754,5,GET Faults,200,OK,Disaster API Load Test 1-2,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295729759,9,GET Location Analysis,200,OK,Disaster API Load Test 1-2,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295729769,9,GET Accessibility,200,OK,Disaster API Load Test 1-2,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295729778,7,GET Earthquakes,200,OK,Disaster API Load Test 1-2,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,7,0,0
+1798295729786,6,GET Statistics,200,OK,Disaster API Load Test 1-2,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295729792,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-2,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295729795,5,GET Faults,200,OK,Disaster API Load Test 1-2,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295730586,15,GET Location Analysis,200,OK,Disaster API Load Test 1-3,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,15,0,2
+1798295730604,19,GET Accessibility,200,OK,Disaster API Load Test 1-3,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,19,0,0
+1798295730624,10,GET Earthquakes,200,OK,Disaster API Load Test 1-3,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,10,0,0
+1798295730636,10,GET Statistics,200,OK,Disaster API Load Test 1-3,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,10,0,0
+1798295730647,6,GET Assembly Areas,200,OK,Disaster API Load Test 1-3,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,6,0,0
+1798295730654,9,GET Faults,200,OK,Disaster API Load Test 1-3,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,9,0,0
+1798295730664,14,GET Location Analysis,200,OK,Disaster API Load Test 1-3,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,14,0,0
+1798295730679,18,GET Accessibility,200,OK,Disaster API Load Test 1-3,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,18,0,0
+1798295730697,9,GET Earthquakes,200,OK,Disaster API Load Test 1-3,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,9,0,0
+1798295730707,9,GET Statistics,200,OK,Disaster API Load Test 1-3,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,9,0,0
+1798295730716,4,GET Assembly Areas,200,OK,Disaster API Load Test 1-3,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,4,0,0
+1798295730721,7,GET Faults,200,OK,Disaster API Load Test 1-3,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295730728,12,GET Location Analysis,200,OK,Disaster API Load Test 1-3,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,12,0,0
+1798295730741,21,GET Accessibility,200,OK,Disaster API Load Test 1-3,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,21,0,0
+1798295730763,10,GET Earthquakes,200,OK,Disaster API Load Test 1-3,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,9,0,0
+1798295730773,9,GET Statistics,200,OK,Disaster API Load Test 1-3,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,9,0,0
+1798295730782,5,GET Assembly Areas,200,OK,Disaster API Load Test 1-3,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,5,0,0
+1798295730787,7,GET Faults,200,OK,Disaster API Load Test 1-3,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,7,0,0
+1798295730795,13,GET Location Analysis,200,OK,Disaster API Load Test 1-3,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,13,0,0
+1798295730808,16,GET Accessibility,200,OK,Disaster API Load Test 1-3,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,16,0,0
+1798295730825,12,GET Earthquakes,200,OK,Disaster API Load Test 1-3,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,11,0,0
+1798295730838,10,GET Statistics,200,OK,Disaster API Load Test 1-3,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,10,0,0
+1798295730848,5,GET Assembly Areas,200,OK,Disaster API Load Test 1-3,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,5,0,0
+1798295730853,7,GET Faults,200,OK,Disaster API Load Test 1-3,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,7,0,0
+1798295730861,13,GET Location Analysis,200,OK,Disaster API Load Test 1-3,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,13,0,0
+1798295730875,15,GET Accessibility,200,OK,Disaster API Load Test 1-3,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,15,0,0
+1798295730891,10,GET Earthquakes,200,OK,Disaster API Load Test 1-3,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,10,0,0
+1798295730902,7,GET Statistics,200,OK,Disaster API Load Test 1-3,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295730910,5,GET Assembly Areas,200,OK,Disaster API Load Test 1-3,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,5,0,0
+1798295730915,7,GET Faults,200,OK,Disaster API Load Test 1-3,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,7,0,0
+1798295731585,11,GET Location Analysis,200,OK,Disaster API Load Test 1-4,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,11,0,1
+1798295731596,10,GET Accessibility,200,OK,Disaster API Load Test 1-4,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295731606,6,GET Earthquakes,200,OK,Disaster API Load Test 1-4,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295731612,6,GET Statistics,200,OK,Disaster API Load Test 1-4,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295731618,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-4,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295731620,4,GET Faults,200,OK,Disaster API Load Test 1-4,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295731625,8,GET Location Analysis,200,OK,Disaster API Load Test 1-4,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295731633,11,GET Accessibility,200,OK,Disaster API Load Test 1-4,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295731644,6,GET Earthquakes,200,OK,Disaster API Load Test 1-4,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295731650,6,GET Statistics,200,OK,Disaster API Load Test 1-4,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295731656,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-4,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295731658,5,GET Faults,200,OK,Disaster API Load Test 1-4,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295731663,8,GET Location Analysis,200,OK,Disaster API Load Test 1-4,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295731671,10,GET Accessibility,200,OK,Disaster API Load Test 1-4,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295731682,5,GET Earthquakes,200,OK,Disaster API Load Test 1-4,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295731688,6,GET Statistics,200,OK,Disaster API Load Test 1-4,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295731694,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-4,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295731697,6,GET Faults,200,OK,Disaster API Load Test 1-4,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295731703,9,GET Location Analysis,200,OK,Disaster API Load Test 1-4,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295731712,11,GET Accessibility,200,OK,Disaster API Load Test 1-4,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295731723,6,GET Earthquakes,200,OK,Disaster API Load Test 1-4,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295731729,6,GET Statistics,200,OK,Disaster API Load Test 1-4,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295731735,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-4,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295731737,5,GET Faults,200,OK,Disaster API Load Test 1-4,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295731742,8,GET Location Analysis,200,OK,Disaster API Load Test 1-4,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295731750,10,GET Accessibility,200,OK,Disaster API Load Test 1-4,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295731761,6,GET Earthquakes,200,OK,Disaster API Load Test 1-4,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295731767,6,GET Statistics,200,OK,Disaster API Load Test 1-4,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295731773,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-4,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295731775,4,GET Faults,200,OK,Disaster API Load Test 1-4,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295732582,11,GET Location Analysis,200,OK,Disaster API Load Test 1-5,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,11,0,1
+1798295732594,11,GET Accessibility,200,OK,Disaster API Load Test 1-5,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295732606,8,GET Earthquakes,200,OK,Disaster API Load Test 1-5,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,8,0,0
+1798295732614,7,GET Statistics,200,OK,Disaster API Load Test 1-5,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295732621,4,GET Assembly Areas,200,OK,Disaster API Load Test 1-5,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295732625,8,GET Faults,200,OK,Disaster API Load Test 1-5,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,8,0,0
+1798295732634,10,GET Location Analysis,200,OK,Disaster API Load Test 1-5,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,0
+1798295732645,10,GET Accessibility,200,OK,Disaster API Load Test 1-5,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295732656,6,GET Earthquakes,200,OK,Disaster API Load Test 1-5,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295732662,6,GET Statistics,200,OK,Disaster API Load Test 1-5,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295732669,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-5,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295732671,6,GET Faults,200,OK,Disaster API Load Test 1-5,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295732677,9,GET Location Analysis,200,OK,Disaster API Load Test 1-5,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295732687,10,GET Accessibility,200,OK,Disaster API Load Test 1-5,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295732698,8,GET Earthquakes,200,OK,Disaster API Load Test 1-5,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,8,0,0
+1798295732707,6,GET Statistics,200,OK,Disaster API Load Test 1-5,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295732714,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-5,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295732717,5,GET Faults,200,OK,Disaster API Load Test 1-5,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295732722,8,GET Location Analysis,200,OK,Disaster API Load Test 1-5,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295732731,10,GET Accessibility,200,OK,Disaster API Load Test 1-5,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295732741,8,GET Earthquakes,200,OK,Disaster API Load Test 1-5,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,8,0,0
+1798295732749,7,GET Statistics,200,OK,Disaster API Load Test 1-5,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295732756,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-5,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295732760,5,GET Faults,200,OK,Disaster API Load Test 1-5,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295732765,10,GET Location Analysis,200,OK,Disaster API Load Test 1-5,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,0
+1798295732775,13,GET Accessibility,200,OK,Disaster API Load Test 1-5,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,13,0,0
+1798295732788,7,GET Earthquakes,200,OK,Disaster API Load Test 1-5,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295732795,8,GET Statistics,200,OK,Disaster API Load Test 1-5,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,8,0,0
+1798295732804,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-5,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295732807,5,GET Faults,200,OK,Disaster API Load Test 1-5,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295733599,10,GET Location Analysis,200,OK,Disaster API Load Test 1-6,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,1
+1798295733611,17,GET Accessibility,200,OK,Disaster API Load Test 1-6,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,17,0,0
+1798295733629,9,GET Earthquakes,200,OK,Disaster API Load Test 1-6,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,8,0,0
+1798295733638,8,GET Statistics,200,OK,Disaster API Load Test 1-6,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,8,0,0
+1798295733646,4,GET Assembly Areas,200,OK,Disaster API Load Test 1-6,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,4,0,0
+1798295733650,6,GET Faults,200,OK,Disaster API Load Test 1-6,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,6,0,0
+1798295733656,10,GET Location Analysis,200,OK,Disaster API Load Test 1-6,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,10,0,0
+1798295733667,10,GET Accessibility,200,OK,Disaster API Load Test 1-6,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295733678,6,GET Earthquakes,200,OK,Disaster API Load Test 1-6,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295733685,6,GET Statistics,200,OK,Disaster API Load Test 1-6,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295733691,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-6,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295733694,5,GET Faults,200,OK,Disaster API Load Test 1-6,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295733699,8,GET Location Analysis,200,OK,Disaster API Load Test 1-6,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295733707,10,GET Accessibility,200,OK,Disaster API Load Test 1-6,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295733717,6,GET Earthquakes,200,OK,Disaster API Load Test 1-6,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295733723,6,GET Statistics,200,OK,Disaster API Load Test 1-6,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295733729,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-6,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295733732,8,GET Faults,200,OK,Disaster API Load Test 1-6,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,8,0,0
+1798295733740,12,GET Location Analysis,200,OK,Disaster API Load Test 1-6,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,12,0,0
+1798295733753,12,GET Accessibility,200,OK,Disaster API Load Test 1-6,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,12,0,0
+1798295733765,7,GET Earthquakes,200,OK,Disaster API Load Test 1-6,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,7,0,0
+1798295733772,7,GET Statistics,200,OK,Disaster API Load Test 1-6,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295733780,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-6,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295733782,4,GET Faults,200,OK,Disaster API Load Test 1-6,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295733787,8,GET Location Analysis,200,OK,Disaster API Load Test 1-6,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295733795,9,GET Accessibility,200,OK,Disaster API Load Test 1-6,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295733805,5,GET Earthquakes,200,OK,Disaster API Load Test 1-6,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295733811,6,GET Statistics,200,OK,Disaster API Load Test 1-6,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295733818,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-6,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295733820,5,GET Faults,200,OK,Disaster API Load Test 1-6,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295734582,11,GET Location Analysis,200,OK,Disaster API Load Test 1-7,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,11,0,1
+1798295734593,10,GET Accessibility,200,OK,Disaster API Load Test 1-7,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295734603,6,GET Earthquakes,200,OK,Disaster API Load Test 1-7,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295734609,6,GET Statistics,200,OK,Disaster API Load Test 1-7,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295734616,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-7,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295734618,5,GET Faults,200,OK,Disaster API Load Test 1-7,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295734623,8,GET Location Analysis,200,OK,Disaster API Load Test 1-7,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295734632,9,GET Accessibility,200,OK,Disaster API Load Test 1-7,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295734641,6,GET Earthquakes,200,OK,Disaster API Load Test 1-7,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295734647,7,GET Statistics,200,OK,Disaster API Load Test 1-7,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295734654,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-7,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295734657,5,GET Faults,200,OK,Disaster API Load Test 1-7,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295734662,9,GET Location Analysis,200,OK,Disaster API Load Test 1-7,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295734672,9,GET Accessibility,200,OK,Disaster API Load Test 1-7,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295734682,6,GET Earthquakes,200,OK,Disaster API Load Test 1-7,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295734688,6,GET Statistics,200,OK,Disaster API Load Test 1-7,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295734695,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-7,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295734697,4,GET Faults,200,OK,Disaster API Load Test 1-7,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295734702,7,GET Location Analysis,200,OK,Disaster API Load Test 1-7,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295734710,9,GET Accessibility,200,OK,Disaster API Load Test 1-7,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295734719,6,GET Earthquakes,200,OK,Disaster API Load Test 1-7,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295734725,6,GET Statistics,200,OK,Disaster API Load Test 1-7,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295734731,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-7,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295734733,4,GET Faults,200,OK,Disaster API Load Test 1-7,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295734738,7,GET Location Analysis,200,OK,Disaster API Load Test 1-7,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295734746,9,GET Accessibility,200,OK,Disaster API Load Test 1-7,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295734755,6,GET Earthquakes,200,OK,Disaster API Load Test 1-7,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295734761,6,GET Statistics,200,OK,Disaster API Load Test 1-7,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295734767,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-7,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295734769,4,GET Faults,200,OK,Disaster API Load Test 1-7,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295735582,9,GET Location Analysis,200,OK,Disaster API Load Test 1-8,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,1
+1798295735592,8,GET Accessibility,200,OK,Disaster API Load Test 1-8,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295735601,5,GET Earthquakes,200,OK,Disaster API Load Test 1-8,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295735606,5,GET Statistics,200,OK,Disaster API Load Test 1-8,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295735612,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-8,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295735614,4,GET Faults,200,OK,Disaster API Load Test 1-8,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295735618,8,GET Location Analysis,200,OK,Disaster API Load Test 1-8,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295735627,8,GET Accessibility,200,OK,Disaster API Load Test 1-8,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295735636,5,GET Earthquakes,200,OK,Disaster API Load Test 1-8,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,4,0,0
+1798295735641,5,GET Statistics,200,OK,Disaster API Load Test 1-8,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295735647,10,GET Assembly Areas,200,OK,Disaster API Load Test 1-8,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,10,0,0
+1798295735657,5,GET Faults,200,OK,Disaster API Load Test 1-8,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295735662,7,GET Location Analysis,200,OK,Disaster API Load Test 1-8,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295735670,9,GET Accessibility,200,OK,Disaster API Load Test 1-8,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295735679,6,GET Earthquakes,200,OK,Disaster API Load Test 1-8,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295735685,6,GET Statistics,200,OK,Disaster API Load Test 1-8,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295735691,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-8,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295735694,4,GET Faults,200,OK,Disaster API Load Test 1-8,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295735699,7,GET Location Analysis,200,OK,Disaster API Load Test 1-8,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295735707,9,GET Accessibility,200,OK,Disaster API Load Test 1-8,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295735716,5,GET Earthquakes,200,OK,Disaster API Load Test 1-8,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295735721,5,GET Statistics,200,OK,Disaster API Load Test 1-8,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295735727,1,GET Assembly Areas,200,OK,Disaster API Load Test 1-8,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,1,0,0
+1798295735729,4,GET Faults,200,OK,Disaster API Load Test 1-8,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295735733,7,GET Location Analysis,200,OK,Disaster API Load Test 1-8,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295735741,8,GET Accessibility,200,OK,Disaster API Load Test 1-8,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295735749,5,GET Earthquakes,200,OK,Disaster API Load Test 1-8,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295735755,5,GET Statistics,200,OK,Disaster API Load Test 1-8,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295735760,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-8,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295735762,4,GET Faults,200,OK,Disaster API Load Test 1-8,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295736583,9,GET Location Analysis,200,OK,Disaster API Load Test 1-9,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,1
+1798295736593,9,GET Accessibility,200,OK,Disaster API Load Test 1-9,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295736602,6,GET Earthquakes,200,OK,Disaster API Load Test 1-9,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295736608,6,GET Statistics,200,OK,Disaster API Load Test 1-9,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295736614,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-9,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295736616,5,GET Faults,200,OK,Disaster API Load Test 1-9,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295736621,7,GET Location Analysis,200,OK,Disaster API Load Test 1-9,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295736628,11,GET Accessibility,200,OK,Disaster API Load Test 1-9,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295736639,7,GET Earthquakes,200,OK,Disaster API Load Test 1-9,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295736646,6,GET Statistics,200,OK,Disaster API Load Test 1-9,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295736652,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-9,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295736655,5,GET Faults,200,OK,Disaster API Load Test 1-9,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295736661,8,GET Location Analysis,200,OK,Disaster API Load Test 1-9,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295736669,11,GET Accessibility,200,OK,Disaster API Load Test 1-9,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,11,0,0
+1798295736680,7,GET Earthquakes,200,OK,Disaster API Load Test 1-9,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295736687,7,GET Statistics,200,OK,Disaster API Load Test 1-9,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,7,0,0
+1798295736694,3,GET Assembly Areas,200,OK,Disaster API Load Test 1-9,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,3,0,0
+1798295736697,5,GET Faults,200,OK,Disaster API Load Test 1-9,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,5,0,0
+1798295736703,9,GET Location Analysis,200,OK,Disaster API Load Test 1-9,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,0
+1798295736712,10,GET Accessibility,200,OK,Disaster API Load Test 1-9,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295736722,6,GET Earthquakes,200,OK,Disaster API Load Test 1-9,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295736728,5,GET Statistics,200,OK,Disaster API Load Test 1-9,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295736734,1,GET Assembly Areas,200,OK,Disaster API Load Test 1-9,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,1,0,0
+1798295736736,4,GET Faults,200,OK,Disaster API Load Test 1-9,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295736740,8,GET Location Analysis,200,OK,Disaster API Load Test 1-9,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,8,0,0
+1798295736748,8,GET Accessibility,200,OK,Disaster API Load Test 1-9,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295736757,5,GET Earthquakes,200,OK,Disaster API Load Test 1-9,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295736762,6,GET Statistics,200,OK,Disaster API Load Test 1-9,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295736768,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-9,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295736770,4,GET Faults,200,OK,Disaster API Load Test 1-9,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295737581,9,GET Location Analysis,200,OK,Disaster API Load Test 1-10,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,9,0,1
+1798295737590,11,GET Accessibility,200,OK,Disaster API Load Test 1-10,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295737601,5,GET Earthquakes,200,OK,Disaster API Load Test 1-10,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,5,0,0
+1798295737607,5,GET Statistics,200,OK,Disaster API Load Test 1-10,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295737612,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-10,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295737615,4,GET Faults,200,OK,Disaster API Load Test 1-10,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295737619,7,GET Location Analysis,200,OK,Disaster API Load Test 1-10,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295737626,9,GET Accessibility,200,OK,Disaster API Load Test 1-10,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295737635,14,GET Earthquakes,200,OK,Disaster API Load Test 1-10,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,14,0,0
+1798295737649,6,GET Statistics,200,OK,Disaster API Load Test 1-10,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295737655,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-10,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295737657,4,GET Faults,200,OK,Disaster API Load Test 1-10,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295737662,7,GET Location Analysis,200,OK,Disaster API Load Test 1-10,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295737670,10,GET Accessibility,200,OK,Disaster API Load Test 1-10,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,10,0,0
+1798295737680,9,GET Earthquakes,200,OK,Disaster API Load Test 1-10,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,9,0,0
+1798295737689,6,GET Statistics,200,OK,Disaster API Load Test 1-10,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295737695,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-10,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295737698,3,GET Faults,200,OK,Disaster API Load Test 1-10,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,3,0,0
+1798295737702,7,GET Location Analysis,200,OK,Disaster API Load Test 1-10,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295737709,9,GET Accessibility,200,OK,Disaster API Load Test 1-10,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,9,0,0
+1798295737718,6,GET Earthquakes,200,OK,Disaster API Load Test 1-10,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295737724,6,GET Statistics,200,OK,Disaster API Load Test 1-10,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,6,0,0
+1798295737730,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-10,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295737732,4,GET Faults,200,OK,Disaster API Load Test 1-10,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
+1798295737736,7,GET Location Analysis,200,OK,Disaster API Load Test 1-10,text,true,,783,173,1,1,http://localhost:3000/api/disaster/location-analysis?lat=39.8667&lon=32.7333,7,0,0
+1798295737743,8,GET Accessibility,200,OK,Disaster API Load Test 1-10,text,true,,3391,169,1,1,http://localhost:3000/api/disaster/accessibility?lat=39.8667&lon=32.7333,8,0,0
+1798295737751,6,GET Earthquakes,200,OK,Disaster API Load Test 1-10,text,true,,101453,143,1,1,http://localhost:3000/api/disaster/earthquakes,6,0,0
+1798295737757,5,GET Statistics,200,OK,Disaster API Load Test 1-10,text,true,,485,142,1,1,http://localhost:3000/api/disaster/statistics,5,0,0
+1798295737763,2,GET Assembly Areas,200,OK,Disaster API Load Test 1-10,text,true,,4667,146,1,1,http://localhost:3000/api/disaster/assembly-areas,2,0,0
+1798295737765,4,GET Faults,200,OK,Disaster API Load Test 1-10,text,true,,41673,138,1,1,http://localhost:3000/api/disaster/faults,4,0,0
