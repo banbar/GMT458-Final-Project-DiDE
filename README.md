@@ -99,6 +99,41 @@ database persistence.
 ![GitHub Actions history](images/ss/after/github_ci_final.png)
 
 
+
+### Continuous Deployment Validation
+
+On December 26, 2026, the complete CI/CD pipeline
+was successfully validated using commit `ef32b08`.
+
+After the changes were pushed to GitHub, GitHub Actions
+automatically executed the test workflow. Once the checks
+passed, Render automatically deployed the new version
+without manual intervention.
+
+| Validation Step | Result |
+|---|---|
+| Git commit | `ef32b08` |
+| GitHub Actions workflow | DiDE CI #4 |
+| CI duration | 97 seconds |
+| CI status | Passed |
+| Deployment trigger | Auto-Deploy |
+| Deployment duration | 27.9 seconds |
+| Deployment status | Live |
+| Protocol | HTTPS |
+
+#### Successful GitHub Actions Workflow
+
+![CI validation](images/ss/after/github_ci_4.png)
+
+#### Successful Automatic Deployment on Render
+
+![Automatic deployment](images/ss/after/render_auto_deploy.png)
+
+The same commit identifier appears in both screenshots,
+confirming that the tested revision was automatically
+deployed to the cloud environment.
+
+
 ## What problem does the dashboard solve?
 
 A supervisor wants to know where reports are concentrated and whether reports in a selected area came in during the same week. The original DiDE map groups markers for display and the event table supports filtering. I added an **Analytics** tab so the supervisor can draw an area, run a distance-based analysis and compare the results with a chart of report dates. The map, counts and downloads use the same selection.
