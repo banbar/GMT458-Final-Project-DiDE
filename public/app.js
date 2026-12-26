@@ -335,12 +335,21 @@ function saveToken(t) {
 (function patchFetch(){
   const _fetch = window.fetch.bind(window);
   window.fetch = (url, opts = {}) => {
+    let target;
+    try {
+      target = new URL(url instanceof Request ? url.url : url, window.location.href);
+    } catch {
+      return _fetch(url, opts);
+    }
+    // Never send DiDE authentication or cookies to external services.
+    if (target.origin !== window.location.origin) {
+      return _fetch(url, { ...opts, credentials: 'omit' });
+    }
     const o = { ...opts };
-    o.headers = { ...(opts.headers || {}) };
-    if (authToken) o.headers['Authorization'] = `Bearer ${authToken}`;
-    // Send current app language as Accept-Language header
+    o.headers = new Headers(opts.headers ?? (url instanceof Request ? url.headers : undefined));
+    if (authToken) o.headers.set('Authorization', `Bearer ${authToken}`);
     const lang = (typeof getLanguage === 'function') ? getLanguage() : 'en';
-    o.headers['Accept-Language'] = lang;
+    o.headers.set('Accept-Language', lang);
     if (o.credentials == null) o.credentials = FETCH_CREDENTIALS;
     return _fetch(url, o);
   };
