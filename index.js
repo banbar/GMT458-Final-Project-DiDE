@@ -1018,6 +1018,14 @@ app.use('/i18n', express.static(path.join(__dirname, 'i18n')));
 app.use(gzipStatic(PUBLIC_DIR));
 app.use(express.static(PUBLIC_DIR));
 
+// ================= DISASTER ANALYSIS API =================
+
+const createDisasterRouter = require("./routes/disaster");
+
+app.use("/api/disaster", createDisasterRouter(pool));
+
+// =========================================================
+
 
 //  (SQL injection koruması için)
 function assertSafeIdent(name, kind='ident') {
