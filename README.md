@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -198,7 +197,7 @@ LICENSE_CITIZEN=citizen_license.txt
 LICENSE_EXPERT=expert_license.txt
 LICENSE_SUPERVISOR=expert_license.txt
 
-EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936fd341e
+EMAIL_ENCRYPTION_KEY=<generate-your-own-64-character-hex-key>
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
@@ -625,6 +624,117 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
+## GMT458 Student Contribution: SafeRoute & ReView
+
+Student branch: `2220674004-dide-improvements`
+
+### SafeRoute – Route-Based Hazard Alerts
+
+SafeRoute extends OSRM navigation by detecting reported events
+within approximately 50 metres of the calculated route.
+
+- Uses GeoJSON route coordinates.
+- Retrieves visible active reports from `/api/events_all`.
+- Calculates point-to-route proximity.
+- Displays nearby reports as orange Leaflet markers.
+- Shows the number of nearby reports in a warning banner.
+
+These are unverified citizen reports, not guaranteed hazards.
+SafeRoute does not automatically calculate a safer alternative.
+
+### ReView – Before/After Photo Comparison
+
+ReView enables visual comparison of an original event photo
+with a later follow-up photo.
+
+- Preserves the original image in `event.photo_urls`.
+- Saves follow-up photo metadata in `review_photos`.
+- Provides GET and POST endpoints at `/api/review/:id`.
+- Reuses DiDE's authenticated photo-upload service.
+- Displays an interactive image comparison slider.
+
+A follow-up photo does not automatically prove that an issue
+has been resolved.
+
+### Development Environment
+
+- Study area: Hacettepe Beytepe Campus, Ankara, Türkiye
+- Backend: Node.js and Express
+- Database: PostgreSQL and PostGIS
+- Frontend: Leaflet and JavaScript
+- Routing: OSRM with Docker Compose
+
+ReView database migration:
+
+    psql -h localhost -U postgres -d dide -v ON_ERROR_STOP=1 -f migrations/review_photos.sql
+
+### Continuous Integration
+
+GitHub Actions runs npm ci, checks backend/frontend JavaScript
+syntax and verifies that the ReView migration file exists.
+
+### Functional Tests
+
+SafeRoute warnings were observed for reported events close to
+a calculated route. ReView photo upload and comparison were
+tested locally.
+
+### AI Usage
+
+ChatGPT assisted with debugging, SQL migration development,
+JavaScript implementation and documentation. Generated suggestions
+were tested and reviewed during local development.
+
+### Pending Evaluation Evidence
+
+- JMeter performance results and screenshots
+- Two Scopus-indexed research references
+- Production deployment and HTTPS verification
+- Security checks and final pull request
+
+## JMeter Performance Results
+
+Apache JMeter 5.6.3 was used to test `GET /api/route/status`
+on the local development server.
+
+| Metric | Unrestricted test | Controlled test |
+|---|---:|---:|
+| Virtual users | 10 | 10 |
+| Duration | 60 s | ~59 s |
+| Total samples | 147,404 | 60 |
+| Average response time | 3 ms | 6 ms |
+| Throughput | 2,455.7 req/s | ~1 req/s |
+| Error rate | 77.81% | 0% |
+
+The unrestricted test produced 114,700 Java BindException errors
+on the load-generator side. Therefore, its results cannot be
+interpreted as a definitive measure of server capacity.
+
+The controlled test completed all 60 requests successfully.
+This confirms successful operation under the tested low request
+rate, but does not establish maximum throughput or full routing
+performance.
+
+Test plans:
+- `tests/jmeter/dide-performance.jmx`
+- `tests/jmeter/dide-controlled.jmx`
+
+
+## Scientific References
+
+1. Seto, T., & Sekimoto, Y. (2019).
+   Trends in Citizen-Generated and Collaborative Urban Infrastructure
+   Feedback Data: Toward Citizen-Oriented Infrastructure Management
+   in Japan. ISPRS International Journal of Geo-Information, 8(3), 115.
+   https://doi.org/10.3390/ijgi8030115
+
+2. See, L., et al. (2016).
+   Crowdsourcing, Citizen Science or Volunteered Geographic Information?
+   The Current State of Crowdsourced Geographic Information.
+   ISPRS International Journal of Geo-Information, 5(5), 55.
+   https://doi.org/10.3390/ijgi5050055
+
+These studies informed the design considerations for participatory
+infrastructure reporting, geographic proximity analysis, and
+visual documentation of reported issues.
