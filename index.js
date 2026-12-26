@@ -16,6 +16,7 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const reportUtils = require('./report-utils');
 
 
 const app = express();
@@ -798,6 +799,7 @@ app.use(
 
 
 app.use(express.json({ limit: '30mb' }));
+require('./weather')(app);
 app.use(cookieParser());
 
 /* ===================== HIZ: JSON yanıtlarını sıkıştır (gzip) =====================
@@ -2992,31 +2994,13 @@ async function initBoundary() {
 // Bir noktanın sınır içinde olup olmadığını sunucu tarafında kontrol eder.
 // Sınır yoksa (mode null) her zaman true döner (serbest).
 async function isInsideBoundary(lng, lat) {
-  if (!BOUNDARY_MODE) return true;
-  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return false;
-  try {
-    if (BOUNDARY_MODE === 'aggregation') {
-      const polyTable = assertSafeIdent(POLYGON_TABLE, 'table');
-      const q = `SELECT 1 FROM public.${polyTable} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1,$2),4326)) LIMIT 1`;
-      const r = await pool.query(q, [lng, lat]);
-      return r.rowCount > 0;
-    } else if (BOUNDARY_MODE === 'intersection') {
-      // Nokta hem bir gridin hem de boundary'nin içinde olmalı
-      const polyTable = assertSafeIdent(POLYGON_TABLE, 'table');
-      const q = `SELECT 1
-                  WHERE EXISTS (SELECT 1 FROM public.${polyTable} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1,$2),4326)))
-                    AND EXISTS (SELECT 1 FROM public.${BOUNDARY_DB_TABLE} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1,$2),4326)))`;
-      const r = await pool.query(q, [lng, lat]);
-      return r.rowCount > 0;
-    } else {
-      const q = `SELECT 1 FROM public.${BOUNDARY_DB_TABLE} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1,$2),4326)) LIMIT 1`;
-      const r = await pool.query(q, [lng, lat]);
-      return r.rowCount > 0;
-    }
-  } catch (e) {
-    console.warn('[BOUNDARY] isInsideBoundary error:', e.message);
-    return true; // hata halinde engelleme (mevcut mantığı bozma)
-  }
+  return reportUtils.checkBoundary(lng, lat, {
+    mode: BOUNDARY_MODE,
+    pool,
+    polygonTable: POLYGON_TABLE,
+    boundaryTable: BOUNDARY_DB_TABLE,
+    assertSafeIdent
+  });
 }
 
 /* ===================== Aggregation layer → event tablosu PK sütunları =====================
@@ -4701,22 +4685,7 @@ app.post('/api/auth/forgot/reset', async (req, res) => {
 // gerektirmez. Kimliği doğrulanmış kullanıcı/süpervizör/admin ekranlarında bunun
 // yerine aşağıdaki /api/event_types (tüm aktif türler, public/private ayrımı
 // olmadan) kullanılır.
-app.get('/api/public/event_types', async (req, res) => {
-  try {
-    const r = await pool.query(`
-      SELECT event_type_id, event_type_name, event_type_name_translations, "public_" AS "public",
-             is_point, is_line, is_polygon,
-             COALESCE(time_dependent, false) AS time_dependent, valid_time
-      FROM event_type
-      WHERE COALESCE(active,true)=true AND COALESCE("public_",false)=true
-      ORDER BY event_type_id
-    `);
-    res.json(r.rows);
-  } catch (e) {
-    console.error('GET /api/public/event_types error:', e);
-    res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') });
-  }
-});
+app.get('/api/public/event_types', (req, res) => reportUtils.publicEventTypes(req, res, pool, getErrorMessage));
 
 app.get('/api/event_types', requireAuth, async (req, res) => {
   try {
@@ -4888,10 +4857,10 @@ app.post('/api/event/:id/agree', requireAuth, async (req, res) => {
   }
 
   const uid = req.user.id;
-  // BUFFER_RADIUS tanımlıysa katılım (agree) yalnızca kullanıcının konumunun bu
-  // yarıçap içinde olduğu noktalar için yapılabilir. Konum istemciden gelir.
-  const bLat = Number(req.body?.lat), bLng = Number(req.body?.lng);
-  const hasLoc = Number.isFinite(bLat) && Number.isFinite(bLng) && Math.abs(bLat) <= 90 && Math.abs(bLng) <= 180;
+  const p = req.body?.report_location;
+  const bLat = p?.latitude, bLng = p?.longitude;
+  const hasLoc = Number.isFinite(bLat) && Number.isFinite(bLng) && Math.abs(bLat) <= 90 && Math.abs(bLng) <= 180 && Number.isFinite(p.timestamp) && Math.abs(Date.now() - p.timestamp) <= 60000 && Number.isFinite(p.accuracy) && p.accuracy >= 0;
+  if (!hasLoc) return res.status(403).json({ error: 'location_required', message: _detectLang(req) === 'tr' ? 'Güncel konum bilgisi gerekli.' : 'A current device location is required.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -4926,13 +4895,11 @@ app.post('/api/event/:id/agree', requireAuth, async (req, res) => {
     );
     const already = ex.rowCount > 0;
 
-    // Tampon kontrolü (yalnızca yeni katılımda; GPS sapması için küçük bir pay bırakılır)
-    if (!already && BUFFER_RADIUS > 0) {
-      const dist = cur.rows[0].dist_m;
-      if (dist == null || Number(dist) > BUFFER_RADIUS + 5) {
-        await client.query('ROLLBACK');
-        return res.status(403).json({ error: 'agree_out_of_range', message: getErrorMessage(req, 'agree_out_of_range') });
-      }
+    // Both adding and withdrawing a contribution require proximity.
+    const dist = cur.rows[0].dist_m;
+    if (!reportUtils.isContributionWithinRange(dist)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'agree_out_of_range', message: _detectLang(req) === 'tr' ? 'Katkı için bildirimin en fazla 25 metre yakınında olmalısınız.' : 'You must be within 25 metres of the report to contribute.' });
     }
 
     // Katılım bekleme süresi (.env: COOLDOWN, saat). Opener ve solver için ortaktır.
@@ -5235,7 +5202,7 @@ app.get('/api/me/stats', requireAuth, async (req, res) => {
 app.get('/api/me/posts', requireAuth, async (req, res) => {
   try {
     const isSolver = (req.user.role === 'user' && req.user.solver === true);
-    const whereClause = isSolver ? `o.deactivated_by_id = $1` : `o.created_by_id = $1`;
+    const whereClause = isSolver && req.query.gallery !== "1" ? `o.deactivated_by_id = $1` : `o.created_by_id = $1`;
     const r = await pool.query(
       `SELECT
          o.event_id, o.latitude, o.longitude,
@@ -5280,6 +5247,8 @@ app.get('/api/me/posts', requireAuth, async (req, res) => {
    Olay ekleyen (opener) kullanıcı, kendi eklediği noktaları GeoJSON olarak ve
    bu noktalara eklediği fotoğraf/videoları photos/ ve videos/ klasörlerinde
    (uploads'taki dosya adlarıyla) tek bir ZIP dosyasında indirir. */
+app.get('/api/me/export.csv', requireAuth, (req, res) => reportUtils.personalCsv(req, res, pool, getErrorMessage));
+
 app.get('/api/me/export', requireAuth, async (req, res) => {
   try {
     // Hem opener hem solver kendi eklediği verileri indirebilir
@@ -6121,6 +6090,10 @@ app.get('/api/qfield/events', tryAuth, async (req, res) => {
 
 
 /* ===================== Olay Ekleme / Güncelleme (TEXT JSON) ===================== */
+// Validate the reported device position independently of the map UI.
+function reportLocationError(req, lat, lng) {
+  return reportUtils.reportLocationError(req.body?.report_location, lat, lng, _detectLang(req));
+}
 app.post('/api/submit_olay', requireAuth, async (req, res) => {
   try {
     // Solver (olay kapatan) kullanıcılar olay ekleyemez; yalnızca olay kapatabilir.
@@ -6171,6 +6144,9 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     const lat = parseFloat(latitude), lng = parseFloat(longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng))
       return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
+
+    const proximityError = reportLocationError(req, lat, lng);
+    if (proximityError) return res.status(403).json({error:'report_location_required', message:proximityError});
 
     // Sınır (file modu) kontrolü: sınır dışına veri eklenemez.
     // Aggregation modu zaten aşağıdaki polygon-PK mantığıyla kısıtlanır (mevcut davranış korunur).
@@ -6275,12 +6251,21 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls, latitude, longitude FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
 
     const evt = ownerCheck.rows[0];
+    const newLat = req.body?.latitude == null ? Number(evt.latitude) : Number(req.body.latitude);
+    const newLng = req.body?.longitude == null ? Number(evt.longitude) : Number(req.body.longitude);
+    if (newLat !== Number(evt.latitude) || newLng !== Number(evt.longitude)) {
+      const proximityError = reportLocationError(req, newLat, newLng);
+      if (proximityError) return res.status(403).json({error:'report_location_required', message:proximityError});
+      if (req.body?.latitude == null || req.body?.longitude == null) return res.status(400).json({error:'gecersiz_koordinat'});
+      if (BOUNDARY_MODE === 'file' && !(await isInsideBoundary(newLng,newLat))) return res.status(403).json({error:'outside_boundary',message:getErrorMessage(req,'outside_boundary')});
+    }
+
     existingPhotos = parseJsonText(evt.photo_urls);
     existingVideos = parseJsonText(evt.video_urls);
     const isMine = (evt.created_by_id === req.user.id) || (evt.created_by_name === req.user.username);

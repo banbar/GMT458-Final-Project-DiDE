@@ -202,7 +202,7 @@ async function loadAppConfig() {
         const v = getInitialMapView();
 
         map.setMinZoom(v.minZoom);
-        map.setMaxZoom(18);
+        map.setMaxZoom(19);
         map.setView([v.lat, v.lng], v.zoom, { animate: false });
         map.invalidateSize();
       } else {
@@ -226,14 +226,16 @@ function createOrUpdateMapFromConfig() {
     map = L.map('map', {
       zoomControl: false,
       minZoom: minZoom,
-      maxZoom: 18,
+      maxZoom: 19,
       maxBounds: WORLD_BOUNDS,
       maxBoundsViscosity: 1.0,
       worldCopyJump: false
     }).setView([lat, lng], zoom);
 
+    AnkaraWeather.init(map);
     osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:'© OpenStreetMap contributors',
+      maxZoom: 19,
       noWrap: true,
       bounds: WORLD_BOUNDS
     });
@@ -312,7 +314,7 @@ function createOrUpdateMapFromConfig() {
     });
   } else {
     map.setMinZoom(minZoom);
-    map.setMaxZoom(18);
+    map.setMaxZoom(19);
     map.setView([lat, lng], zoom, { animate: false });
     map.invalidateSize();
   }
@@ -333,12 +335,21 @@ function saveToken(t) {
 (function patchFetch(){
   const _fetch = window.fetch.bind(window);
   window.fetch = (url, opts = {}) => {
+    let target;
+    try {
+      target = new URL(url instanceof Request ? url.url : url, window.location.href);
+    } catch {
+      return _fetch(url, opts);
+    }
+    // Never send DiDE authentication or cookies to external services.
+    if (target.origin !== window.location.origin) {
+      return _fetch(url, { ...opts, credentials: 'omit' });
+    }
     const o = { ...opts };
-    o.headers = { ...(opts.headers || {}) };
-    if (authToken) o.headers['Authorization'] = `Bearer ${authToken}`;
-    // Send current app language as Accept-Language header
+    o.headers = new Headers(opts.headers ?? (url instanceof Request ? url.headers : undefined));
+    if (authToken) o.headers.set('Authorization', `Bearer ${authToken}`);
     const lang = (typeof getLanguage === 'function') ? getLanguage() : 'en';
-    o.headers['Accept-Language'] = lang;
+    o.headers.set('Accept-Language', lang);
     if (o.credentials == null) o.credentials = FETCH_CREDENTIALS;
     return _fetch(url, o);
   };
@@ -1207,6 +1218,7 @@ function renderLayerList(mapInstance, layers, listId){
 
     list.appendChild(wrap);
   });
+  if (mapInstance === map) AnkaraWeather.panel(list, mapInstance);
 }
 
 // Bir olay türüne ait noktaları haritada göster/gizle (küme katmanı üzerinde)
@@ -11371,7 +11383,7 @@ function addLikeControl(container, evt, opts = {}) {
 
   // BUFFER_RADIUS tanımlıysa: buton yalnızca kullanıcının tamponunun içindeki
   // noktalarda aktif (parlak); dışındakilerde soluk görünür ve tıklanınca bir şey yapmaz.
-  if (liveBufferRadius() > 0) {
+  {
     _ensureLikeRangeHook();
     btn.dataset.rangeGated = '1';
     btn.dataset.lat = String(evt.latitude != null ? evt.latitude : '');
@@ -11390,10 +11402,7 @@ function addLikeControl(container, evt, opts = {}) {
 
   btn.onclick = async (e) => {
     e.stopPropagation();
-    if (btn.dataset.rangeGated === '1') {
-      applyLikeRangeState(btn);
-      if (btn.classList.contains('like-out-of-range')) return;   // tampon dışında: hiçbir şey yapma
-    }
+
     // Katılım bekleme süresi dolmadı → kırmızı uyarı (katılımı geri almak serbesttir)
     if (btn.dataset.cdGated === '1' && !evt.i_agreed) {
       let remainMs = agreeCooldownRemainingMs();
@@ -11411,7 +11420,9 @@ function addLikeControl(container, evt, opts = {}) {
     }
     btn.disabled = true;
     try {
-      const body = __slLastFix ? { lat: __slLastFix.lat, lng: __slLastFix.lng } : {};
+      const position = await reportCurrentPosition();
+      reportCheckDistance(position, Number(evt.latitude), Number(evt.longitude));
+      const body = { report_location: position };
       const resp = await fetch(`/api/event/${evt.event_id}/agree`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -11439,7 +11450,7 @@ function addLikeControl(container, evt, opts = {}) {
         // Diğer görünümlerdeki (varsa) aynı olayın verisini de tazele
         try { if (typeof syncEventLikeInStates === 'function') syncEventLikeInStates(evt.event_id, d.num_agrees, d.agreed); } catch {}
         // Puan animasyonu: katılım +1 (yeşil, yukarı) / geri çekme −1 (kırmızı, marker'a düşer)
-        try { showAgreePointsFx(d.points_delta, evt); } catch {}
+        // Contribution score is updated silently.
       }
     } catch (err) {
       toast(t('unknownError') + ': ' + err.message, 'error');
@@ -11815,7 +11826,9 @@ async function loadExistingEvents(opts = {}) {
 
 /* ==================== EVENT FORM ==================== */
 
+let reportOriginalLocation = null;
 function beginEdit(evt){
+  reportOriginalLocation = { latitude: Number(evt.latitude), longitude: Number(evt.longitude) };
   editingEventId = evt.event_id;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
@@ -12001,6 +12014,12 @@ async function submitOlay(){
   
   try {
     let r, d;
+    const moved = !reportOriginalLocation || payload.latitude !== reportOriginalLocation.latitude || payload.longitude !== reportOriginalLocation.longitude;
+    if (!wasEditing || moved) {
+      const position = await reportCurrentPosition();
+      reportCheckDistance(position, payload.latitude, payload.longitude);
+      payload.report_location = position;
+    }
     if (wasEditing) {
       r = await fetch(`/api/event/${editedEventId}`, { 
         method:'PATCH', 
@@ -12161,16 +12180,18 @@ function captureGpsAddDirection(){
 }
 
 function geoFindMeWithPolygonFlow() {
-  if (__polygonFlowLocked) return;
+  if (__polygonFlowLocked || !allowBlackMarker() || isPointReportOpen() || isProfileWindowOpen()) return;
   const upBtn = qs('#btn-use-location-header');
   const setWorking = (on) => { if (upBtn) upBtn.classList.toggle('working', on); };
   if (!("geolocation" in navigator)) { showGridWarning(t('locationUnavailable')); return; }
 
   setWorking(true);
   requestOrientationFromGesture();
-  navigator.geolocation.getCurrentPosition(
+  const selectionVersion = ++pointSelectionVersion;
+  reportCurrentPosition().then(
     (position) => {
-      const { latitude, longitude } = position.coords;
+      if (selectionVersion !== pointSelectionVersion || !allowBlackMarker() || isPointReportOpen() || isProfileWindowOpen()) { setWorking(false); return; }
+      const { latitude, longitude } = position;
       // Konum alındığı andaki yön (koninin baktığı yön) bu gönderinin yönü olarak saklanır
       captureGpsAddDirection();
 
@@ -12179,7 +12200,7 @@ function geoFindMeWithPolygonFlow() {
       if (clickMarker) clickMarker.setLatLng(ll);
       else clickMarker = L.marker(ll, { icon: BLACK_PIN(), zIndexOffset: 1000 }).addTo(map).bindPopup(t('selectedLocation'));
 
-      map.setView(ll, Math.max(map.getZoom(), 17), { animate:true });
+      map.setView(ll, Math.max(map.getZoom(), 19), { animate:true });
 
       // .env'de BUFFER_RADIUS tanımlıysa: siyah marker'ın çevresine tamponu hemen çiz,
       // kullanıcı konumunu ve tamponu birkaç saniye görsün, sonra kayıt paneli açılsın.
@@ -12188,6 +12209,7 @@ function geoFindMeWithPolygonFlow() {
 
       // Önce siyah marker görülsün, sonra form/hata gelsin. Buton bu süre boyunca yanıp söner.
       setTimeout(() => {
+        if (selectionVersion !== pointSelectionVersion || !allowBlackMarker() || isPointReportOpen() || isProfileWindowOpen()) { setWorking(false); return; }
         if (boundaryBlocks(longitude, latitude, 'location')) {
           setWorking(false);
           clearBufferCircle();
@@ -12205,12 +12227,10 @@ function geoFindMeWithPolygonFlow() {
         }
       }, __bufOn ? 2400 : 900);
     },
-    () => {
-      // İzin reddedildi / konuma ulaşılamadı → kırmızı uyarı, form açılmaz
+    (err) => {
       setWorking(false);
-      showGridWarning(t('locationUnavailable'));
-    },
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      showGridWarning(err.message || reportLocationMessage('gps'));
+    }
   );
 }
 window.geoFindMeWithPolygonFlow = geoFindMeWithPolygonFlow;
@@ -12463,7 +12483,7 @@ function _slIsCentered(){
 function _slCenterOnFix(animate){
   if (!map || !__slLastFix) return;
   const ll = L.latLng(__slLastFix.lat, __slLastFix.lng);
-  let z = Math.max(map.getZoom() || 0, 17);
+  let z = Math.max(map.getZoom() || 0, allowBlackMarker() ? 19 : 17);
   try { z = Math.min(z, map.getMaxZoom()); } catch {}
   __slFollow.busy = true;
   try { map.setView(ll, z, { animate: !!animate }); } catch {}
@@ -12495,7 +12515,7 @@ function _slInstallMapHooks(){
     const f = __slFollow;
     if (!f.active || f.busy || f.userMoved || !__slLastFix || !__slMarker) return;
     if (Date.now() > f.until || f.count >= 10) { f.active = false; return; }
-    if (_slIsCentered() && map.getZoom() >= 15) return;
+    if (_slIsCentered() && map.getZoom() >= (allowBlackMarker() ? 19 : 15)) return;
     f.count++;
     setTimeout(() => { if (f.active && !f.userMoved && __slMarker) _slCenterOnFix(false); }, 0);
   });
@@ -12539,6 +12559,7 @@ function _slRender(){
     else __slCircle = L.circle(ll, _accuracyCircleOpts(acc)).addTo(map);
   }
   _slUpdateLiveBuffer(ll);
+  updateReportRange();
   try { scheduleThematicPoints(); } catch {}
   updateLiveLocBtn();
   if (__slCenterPending) {
@@ -12586,16 +12607,11 @@ function _slUpdateLiveBuffer(ll){
 
 // Bir olay noktası kullanıcının tamponunun içinde mi?
 function isWithinLiveBuffer(lat, lng){
-  const r = liveBufferRadius();
-  if (!r) return true;                          // tampon tanımlı değil → kısıt yok
-  if (!__slLastFix) return false;               // konum yoksa kontrol edilemez → pasif
+  const p = reportPositionFromLiveFix();
+  if (!p || lat == null || lng == null || lat === '' || lng === '') return false;
   const la = Number(lat), lo = Number(lng);
   if (!Number.isFinite(la) || !Number.isFinite(lo)) return false;
-  const toRad = Math.PI / 180, R = 6371000;
-  const dLat = (la - __slLastFix.lat) * toRad, dLng = (lo - __slLastFix.lng) * toRad;
-  const h = Math.sin(dLat / 2) ** 2 +
-            Math.cos(__slLastFix.lat * toRad) * Math.cos(la * toRad) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))) <= r;
+  return L.latLng(p.latitude, p.longitude).distanceTo(L.latLng(la, lo)) <= REPORT_RADIUS_METRES;
 }
 
 function applyLikeRangeState(btn){
@@ -12630,13 +12646,15 @@ function refreshLikeRangeStates(){
 function _slHandlePosition(position){
   if (__slWatch === null) return;
   const c = position && position.coords;
-  if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return;
+  if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) ||
+      !Number.isFinite(c.accuracy) || c.accuracy < 0 || !Number.isFinite(position.timestamp)) return;
+  if (__slLastFix && position.timestamp < __slLastFix.ts) return;
   __slDenied = false;
   __slDeniedNeedsWarn = false;
   // Yakın zamanda çok daha iyi bir ölçüm varsa, kaba (hücre/Wi-Fi) ölçümle noktayı zıplatma.
   if (__slLastFix && Number.isFinite(c.accuracy) && Number.isFinite(__slLastFix.acc) &&
       c.accuracy > __slLastFix.acc * 3 && (Date.now() - __slLastFix.ts) < 10000) return;
-  __slLastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
+  __slLastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: position.timestamp };
   _pushGpsCourse(c);
   _slRender();
   refreshLikeRangeStates();
@@ -12752,6 +12770,7 @@ function stopStandaloneLive(){
   if (__slMarker) { try { map.removeLayer(__slMarker); } catch {} __slMarker = null; }
   if (__slCircle) { try { map.removeLayer(__slCircle); } catch {} __slCircle = null; }
   if (__slBufferCircle) { try { map.removeLayer(__slBufferCircle); } catch {} __slBufferCircle = null; }
+  clearReportRange();
   try { refreshLikeRangeStates(); } catch {}
   __slCenterPending = false;
   __slAutoCentered = false;
@@ -12779,7 +12798,7 @@ function updateLiveLocBtn(){
 function toggleStandaloneLive(){
   requestOrientationFromGesture();
   if (__slWatch !== null && __slMarker && __slLastFix) {
-    if (!_slIsCentered()) { _slCenterOnFix(true); _slArmFollow(4000); return; }
+    if (!_slIsCentered() || (allowBlackMarker() && map && map.getZoom() < 19)) { _slCenterOnFix(true); _slArmFollow(4000); return; }
     stopStandaloneLive();
     return;
   }
@@ -13527,6 +13546,7 @@ function pushOverlayState(name){
 }
 
 function restoreMapViewFromOverlay(){
+  pointSelectionVersion++;
   const mapEl = document.getElementById('map');
   if (mapEl) {
     mapEl.classList.remove('blur-background');
@@ -13718,10 +13738,9 @@ function showForgotStep(step){
 
 function reflectAuth(){
   const who = qs('#whoami'), rolePill = qs('#role-pill');
-  // Liderlik tablosu kupası: header'da YALNIZCA giriş yapılmadan görünür.
-  // Giriş yapıldığında kupa profil ekranında (puanın üstünde) yer alır.
+  // Liderlik tablosu her zaman üst menüde görünür.
   const lbBtn = qs('#btn-leaderboard');
-  if (lbBtn) lbBtn.classList.toggle('hidden', !!currentUser);
+  if (lbBtn) lbBtn.classList.remove('hidden');
   // Bülten butonu da YALNIZCA giriş yapılmadan (kupanın sağında) görünür
   const nlBtn = qs('#btn-newsletter');
   if (nlBtn) nlBtn.classList.toggle('hidden', !!currentUser);
@@ -13827,6 +13846,8 @@ function reflectAuth(){
   }
 
   try { ensureMapLegend(map); } catch (e) {}
+
+  try { updateReportRange(); } catch {}
 
   // Oturum durumu artık belli: yenileme sırasında içeriği gizleyen (login formu /
   // yanlış panel flaşını önleyen) 'auth-pending' sınıfını kaldır. Bkz. index.html <head>.
@@ -14641,11 +14662,80 @@ function setupSpeechToText() {
   if (ac) ac.style.resize = 'none';
 })();
 
+// Olay formu açıkken harita tıklamasını Leaflet'e ulaşmadan yakala.
+function isPointReportOpen() {
+  const card = qs('#olay-card');
+  return !!(currentUser && currentUser.role === 'user' && card &&
+    !card.classList.contains('hidden') && qs('#map')?.classList.contains('blur-background'));
+}
+
+// En üstteki profil penceresini belirle; galeri profilin üzerinde açılır.
+function activeProfileWindow(){
+  const gallery = qs('#profile-photo-gallery');
+  if (gallery?.open) return gallery;
+  for (const id of ['leaderboard-overlay', 'points-info-overlay', 'profile-overlay']){
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('hidden')) return el;
+  }
+  return null;
+}
+
+function isProfileWindowOpen(){
+  return !!activeProfileWindow();
+}
+
+// A download link created by the profile is not a backdrop interaction.
+const profileDownloadLinks = new WeakSet();
+
+function closeProfileOnBackdrop(e){
+  if (!e.isTrusted && profileDownloadLinks.has(e.target)) return false;
+  const panel = activeProfileWindow();
+  if (!panel) return false;
+  const target = e.target;
+  let close;
+
+  if (panel.id === 'profile-photo-gallery'){
+    // Native dialog arka plan tıklamasını dialog öğesine yönlendirir.
+    // Dialog içindeki boş alan ve fotoğraflar normal şekilde çalışmalı.
+    if (target !== panel && panel.contains(target)) return false;
+    if (target === panel){
+      const r = panel.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right &&
+          e.clientY >= r.top && e.clientY <= r.bottom) return false;
+    }
+    close = pfCloseGallery;
+  } else {
+    const inside = {
+      'leaderboard-overlay': '.leaderboard-content, #leaderboard-close',
+      'points-info-overlay': '.points-info-content, #points-info-close',
+      'profile-overlay': '.profile-card, .profile-lang button, #profile-close, .profile-posts-head > *, .profile-table-wrap, .profile-pagination button, .profile-dot, #profile-map-view'
+    }[panel.id];
+    if (panel.contains(target) && target.closest?.(inside)) return false;
+    close = panel.id === 'leaderboard-overlay' ? closeLeaderboard :
+      panel.id === 'points-info-overlay' ? closePointsInfo : closeProfileOverlay;
+  }
+
+  // Kapatma tıklaması alttaki haritaya veya başka bir düğmeye ulaşmasın.
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  close();
+  return true;
+}
+
+document.addEventListener('click', (e) => {
+  if (closeProfileOnBackdrop(e)) return;
+  if (!isPointReportOpen() || !qs('#map-wrap')?.contains(e.target)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  restoreMapViewFromOverlay();
+}, true);
+
 function attachMapClickForLoggedIn(){
   try { map?.off('click'); } catch {}
   if (!map) return;
   
   map.on('click', (e) => {
+    if (isPointReportOpen() || isProfileWindowOpen()) return;
     // restrictGNSS=true: olay yalnızca GPS butonu ile eklenebilir.
     // Bu durumda haritaya tıklamak tamamen etkisizdir; ne siyah pin bırakılır,
     // ne olay formu açılır, ne de devam eden GPS (canlı konum) oturumu bozulur.
@@ -14672,7 +14762,126 @@ function attachMapClickForLoggedIn(){
 /* Haritada seçilen noktada olay ekleme akışını başlatır (siyah pin → [tampon] → form).
    Haritaya tıklama ve (aggregation layer + restrictGNSS=false iken) grid sorusundaki
    "Yeni kayıt eklemek ister misiniz? ✓" aynı akışı kullanır. */
-function startAddAtPoint(lat, lng){
+const REPORT_RADIUS_METRES = 25;
+const REPORT_FIX_MAX_AGE = 30000;
+let reportRangeCircle = null;
+let reportPositionRequest = null;
+
+function reportLocationMessage(key, distance, accuracy) {
+  const tr = String(window.getLanguage?.() || 'en').toLowerCase().startsWith('tr');
+  if (key === 'distance') {
+    const d = Math.round(distance);
+    const a = Math.round(accuracy);
+    return tr ? `Seçilen nokta ${d} m uzakta (konum doğruluğu ±${a} m). Yeşil 25 m çemberin içine tıklayın.`
+      : `The selected point is ${d} m away (location accuracy ±${a} m). Select a point inside the green 25 m circle.`;
+  }
+  return tr ? 'Güncel konum alınamadı. Konum iznini kontrol edin ve konum düğmesiyle tekrar deneyin.'
+    : 'Current location unavailable. Check location permission and try the location button again.';
+}
+
+function reportPositionFromLiveFix() {
+  const f = __slLastFix;
+  if (__slWatch === null || __slDenied || !f || !Number.isFinite(f.lat) || !Number.isFinite(f.lng) ||
+      !Number.isFinite(f.acc) || f.acc < 0 || !Number.isFinite(f.ts) ||
+      Math.abs(Date.now() - f.ts) > REPORT_FIX_MAX_AGE) return null;
+  return { latitude: f.lat, longitude: f.lng, accuracy: f.acc, timestamp: f.ts };
+}
+
+function clearReportRange() {
+  if (reportRangeCircle) {
+    try { reportRangeCircle.remove(); } catch {}
+    reportRangeCircle = null;
+  }
+}
+
+function updateReportRange() {
+  const p = reportPositionFromLiveFix();
+  if (!map || currentUser?.role !== 'user' || !p || _liveLocationOutsideBoundary(p.longitude, p.latitude)) {
+    clearReportRange();
+    return;
+  }
+  const ll = L.latLng(p.latitude, p.longitude);
+  const tr = String(window.getLanguage?.() || 'en').toLowerCase().startsWith('tr');
+  const label = `25 m · ${tr ? 'Doğruluk' : 'Accuracy'} ±${Math.ceil(p.accuracy)} m` +
+    (p.accuracy > REPORT_RADIUS_METRES ? (tr ? ' · Yaklaşık konum' : ' · Approximate location') : '');
+  if (!reportRangeCircle) {
+    // Separate from the blue accuracy circle and optional BUFFER_RADIUS layer.
+    const pane = map.getPane('reportRangePane') || map.createPane('reportRangePane');
+    pane.style.zIndex = '425';
+    pane.style.pointerEvents = 'none';
+    reportRangeCircle = L.circle(ll, {
+      radius: REPORT_RADIUS_METRES, pane: 'reportRangePane', className: 'report-range-circle',
+      color: '#15803d', weight: 3, opacity: 1, fillColor: '#22c55e', fillOpacity: 0.18,
+      interactive: false
+    }).addTo(map);
+    reportRangeCircle.bindTooltip(label, {
+      permanent: true, direction: 'bottom', offset: [0, 14],
+      className: 'report-range-tooltip', interactive: false, opacity: 1
+    });
+  } else {
+    reportRangeCircle.setLatLng(ll).setTooltipContent(label);
+  }
+}
+
+function reportCurrentPosition(refresh = false) {
+  const current = reportPositionFromLiveFix();
+  if (current && !refresh) return Promise.resolve(current);
+  if (reportPositionRequest) return reportPositionRequest;
+  if (!_geoAvailable()) return Promise.reject(new Error(reportLocationMessage('gps')));
+  if (__slWatch === null) startStandaloneLive({ center: false, userInitiated: true });
+  if (__slWatch === null) return Promise.reject(new Error(reportLocationMessage('gps')));
+  const watch = __slWatch;
+  reportPositionRequest = new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(p => {
+      if (__slWatch !== watch) return reject(new Error(reportLocationMessage('gps')));
+      // The same accepted measurement drives the blue dot, the green circle and validation.
+      _slHandlePosition(p);
+      const fix = reportPositionFromLiveFix();
+      if (fix) resolve(fix);
+      else reject(new Error(reportLocationMessage('gps')));
+    }, err => {
+      if (__slWatch === watch && err?.code === 1) _slHandleError(err);
+      const fix = reportPositionFromLiveFix();
+      if (fix && err?.code !== 1) resolve(fix);
+      else reject(new Error(reportLocationMessage('gps')));
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }).finally(() => { reportPositionRequest = null; });
+  return reportPositionRequest;
+}
+
+function reportCheckDistance(position, lat, lng) {
+  const distance = L.latLng(position.latitude, position.longitude).distanceTo(L.latLng(lat, lng));
+  if (!Number.isFinite(distance) || distance > REPORT_RADIUS_METRES)
+    throw new Error(reportLocationMessage('distance', distance, position.accuracy));
+}
+
+// Stationary devices may not send frequent watchPosition updates. Refresh the
+// measurement before it expires; never keep a stale circle usable indefinitely.
+function refreshReportRange() {
+  updateReportRange();
+  refreshLikeRangeStates();
+  if (document.hidden || !map || currentUser?.role !== 'user' || __slWatch === null || __slDenied) return;
+  const fix = reportPositionFromLiveFix();
+  if (!fix || Date.now() - fix.timestamp >= 20000) {
+    reportCurrentPosition(true).catch(() => updateReportRange());
+  }
+}
+setInterval(refreshReportRange, 5000);
+document.addEventListener('visibilitychange', refreshReportRange);
+window.addEventListener('languagechange', updateReportRange);
+
+let pointSelectionVersion = 0;
+async function startAddAtPoint(lat, lng){
+    if (isPointReportOpen() || isProfileWindowOpen()) return;
+    const selectionVersion = ++pointSelectionVersion;
+    try {
+      const position = await reportCurrentPosition();
+      if (selectionVersion !== pointSelectionVersion || !allowBlackMarker() || isPointReportOpen() || isProfileWindowOpen()) return;
+      reportCheckDistance(position, lat, lng);
+    } catch (e) {
+      if (selectionVersion === pointSelectionVersion && !isProfileWindowOpen()) toast(e.message, 'error', 5000);
+      return;
+    }
     if (liveMarker) { try { map.removeLayer(liveMarker); } catch {} ; liveMarker = null; }
     if (liveAccuracyCircle) { try { map.removeLayer(liveAccuracyCircle); } catch {} ; liveAccuracyCircle = null; }
     const latlng = L.latLng(lat, lng);
@@ -14691,6 +14900,7 @@ function startAddAtPoint(lat, lng){
     if (__bufOnClick) { try { drawBufferCircle(lat, lng); } catch (e) { console.warn('buffer circle', e); } }
 
     setTimeout(() => {
+      if (selectionVersion !== pointSelectionVersion || isPointReportOpen() || isProfileWindowOpen()) return;
       if (boundaryBlocks(lng, lat, 'map')) {
         clearBufferCircle();
         setTimeout(() => {
@@ -14710,6 +14920,8 @@ function startAddAtPoint(lat, lng){
 }
 
 function detachMapClickForLoggedOut(){
+  pointSelectionVersion++;
+  clearReportRange();
   try { map?.off('click'); } catch {}
   if (clickMarker){ try { map.removeLayer(clickMarker); } catch{}; clickMarker = null; }
   if (liveMarker){ try { map.removeLayer(liveMarker); } catch{}; liveMarker = null; }
@@ -16121,6 +16333,8 @@ async function openProfileOverlay(){
 
   __pf.solver = isSolverUser();
 
+  // Bekleyen harita nokta seçimini iptal et.
+  pointSelectionVersion++;
   // Overlay'i göster
   ov.classList.remove('hidden');
   ov.setAttribute('aria-hidden', 'false');
@@ -16836,6 +17050,7 @@ function pfShowPage(index){
 }
 
 function closeProfileOverlay(){
+  pfCloseGallery();
   try { closePointsInfo(); } catch {}
   try { closeLeaderboard(); } catch {}
   const ov = pfEl('profile-overlay');
@@ -16850,7 +17065,58 @@ function closeProfileOverlay(){
 
 // Overlay açıkken dil değişimini uygula: solver'a göre başlık, rol etiketi, tablo başlıkları
 // ve aktif dil butonu vurgusu güncellenir. (Tablo sütun başlıkları data-i18n ile çevrilir.)
+function pfSaveDownload(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.hidden = true;
+  profileDownloadLinks.add(a);
+  document.body.appendChild(a);
+  try { a.click(); }
+  finally {
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}
+
+function pfWireCsvButton(){
+  const score = pfEl('profile-score-value');
+  if (!score) return;
+  let btn = pfEl('profile-csv-download');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'profile-csv-download';
+    btn.type = 'button';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
+    score.after(btn);
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      btn.disabled = true;
+      try {
+        const response = await fetch('/api/me/export.csv', {cache:'no-store'});
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.message || data.error || String(response.status));
+        }
+        if (!/^text\/csv(?:;|$)/i.test(response.headers.get('Content-Type') || '')) {
+          throw new Error(pfGalleryText('CSV yanıtı alınamadı.', 'Expected a CSV response.'));
+        }
+        const match = (response.headers.get('Content-Disposition') || '').match(/filename="([^";]+)"/i);
+        pfSaveDownload(await response.blob(), match ? match[1] : 'my_events.csv');
+      } catch (err) { toast(t('downloadError') + ': ' + err.message, 'error', 4000); }
+      finally { btn.disabled = false; }
+    };
+  }
+  btn.title = pfGalleryText('Verilerimi CSV olarak indir', 'Download my data as CSV');
+  btn.setAttribute('aria-label', btn.title);
+  btn.hidden = false;
+}
+
 function pfApplyLanguage(){
+  pfWireCsvButton();
+  pfWireGalleryButton(pfEl("profile-gallery-open"));
+  
   // Puan sistemi ekranı açıksa onu da tazele
   const __info = pfEl('points-info-overlay');
   if (__info && !__info.classList.contains('hidden')) { try { pfRenderPointsInfo(); } catch {} }
@@ -16930,6 +17196,7 @@ async function openLeaderboard(){
   const meEl = qs('#leaderboard-me');
   if (list) list.innerHTML = `<div class="lb-empty">${escapeHtml(t('lbLoading'))}</div>`;
   if (meEl) meEl.classList.add('hidden');
+  pointSelectionVersion++;
   ov.classList.remove('hidden');
   ov.setAttribute('aria-hidden', 'false');
 
@@ -16969,7 +17236,7 @@ function closeLeaderboard(){
   document.addEventListener('click', (e) => {
     const tg = e.target;
     if (!tg || !tg.closest) return;
-    if (tg.closest('#btn-leaderboard') || tg.closest('#profile-trophy-btn')) { openLeaderboard(); return; }
+    if (tg.closest('#btn-leaderboard')) { openLeaderboard(); return; }
     if (tg.closest('#leaderboard-close')) { closeLeaderboard(); return; }
   });
   document.addEventListener('keydown', (e) => {
@@ -17723,13 +17990,7 @@ async function pfDownloadMyData(){
     const cd = r.headers.get('Content-Disposition') || '';
     const m = cd.match(/filename="?([^";]+)"?/i);
     if (m && m[1]) fname = m[1];
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch {} }, 800);
+    pfSaveDownload(blob, fname);
     toast(t('myDataDownloaded'), 'success');
   } catch (e) {
     toast(t('downloadError') + ': ' + ((e && e.message) || ''), 'error', 4000);
@@ -17751,6 +18012,69 @@ function closePointsInfo(){
   if (!ov) return;
   ov.classList.add('hidden');
   ov.setAttribute('aria-hidden', 'true');
+}
+
+function pfGalleryText(tr, en){
+  return (typeof window.getLanguage === 'function' && window.getLanguage() === 'en') ? en : tr;
+}
+function pfCloseGallery(){
+  const dialog = pfEl('profile-photo-gallery');
+  if (dialog) {
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  }
+}
+async function pfOpenGallery(){
+  pfCloseGallery();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'profile-photo-gallery';
+  // Escape yalnızca üstteki galeriyi kapatsın.
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') e.stopPropagation();
+  });
+  dialog.style.cssText = 'width:min(92vw,900px);max-height:85vh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:20px;background:var(--panel,#fff);color:var(--text,#222);';
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px';
+  const heading = document.createElement('h2'); heading.textContent = pfGalleryText('Fotoğraf galerim','My photo gallery');
+  const close = document.createElement('button'); close.type='button'; close.className='btn'; close.textContent='✕'; close.setAttribute('aria-label',pfGalleryText('Kapat','Close')); close.onclick=()=>dialog.close();
+  header.append(heading,close); dialog.append(header);
+  const content = document.createElement('div'); dialog.append(content);
+  document.body.append(dialog); dialog.addEventListener('close',()=>dialog.remove()); dialog.showModal();
+  content.textContent=pfGalleryText('Yükleniyor…','Loading…');
+  try {
+    const response=await fetch('/api/me/posts?gallery=1');
+    if (!response.ok) throw new Error('Gallery request failed');
+    const data=await response.json();
+    if (!dialog.isConnected) return;
+    const photos=(data.posts || []).filter(p=>p.is_mine).flatMap(p=>(Array.isArray(p.photo_urls)?p.photo_urls:[]).filter(u=>typeof u==='string' && u.trim()).map(u=>({p,url:normalizeUploadUrl(u)})));
+    const grid=document.createElement('div'); grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px';
+    function showGrid(){ content.replaceChildren(grid); }
+    function showPhoto(item){
+      const back=document.createElement('button'); back.type='button'; back.className='btn'; back.textContent=pfGalleryText('← Galeriye dön','← Back to gallery'); back.onclick=showGrid;
+      const image=document.createElement('img'); image.src=item.url; image.alt=etName(item.p); image.style.cssText='display:block;max-width:100%;max-height:48vh;object-fit:contain;margin:14px auto';
+      const details=document.createElement('dl');
+      const date=new Date(item.p.created_at); const valid=item.p.created_at && Number.isFinite(date.getTime());
+      const locale=pfGalleryText('tr-TR','en-GB');
+      const coords=[item.p.latitude,item.p.longitude];
+      const location=coords.every(v=>v!=null && v!=='' && Number.isFinite(Number(v)))?coords.map(v=>Number(v).toFixed(6)).join(', '):'—';
+      for(const [label,value] of [[pfGalleryText('Bildirim türü','Event type'),etName(item.p)],[pfGalleryText('Tarih','Date'),valid?date.toLocaleDateString(locale):'—'],[pfGalleryText('Saat','Time'),valid?date.toLocaleTimeString(locale):'—'],[pfGalleryText('Konum','Location'),location]]){
+        const dt=document.createElement('dt');dt.style.fontWeight='bold';dt.textContent=label;const dd=document.createElement('dd');dd.style.margin='0 0 10px';dd.textContent=value;details.append(dt,dd);
+      }
+      content.replaceChildren(back,image,details);
+    }
+    for(const item of photos){
+      const button=document.createElement('button');button.type='button';button.style.cssText='padding:0;border:0;border-radius:8px;overflow:hidden;cursor:pointer;background:#ddd;aspect-ratio:1';
+      const img=document.createElement('img');img.src=item.url;img.loading='lazy';img.alt=etName(item.p);img.style.cssText='width:100%;height:100%;object-fit:cover;display:block';button.append(img);button.onclick=()=>showPhoto(item);grid.append(button);
+    }
+    if(!photos.length) content.textContent=pfGalleryText('Henüz fotoğraf eklemediniz.','No photos yet.'); else showGrid();
+  } catch(e){ if(dialog.isConnected) content.textContent=pfGalleryText('Fotoğraflar yüklenemedi.','Could not load photos.'); }
+}
+function pfWireGalleryButton(button){
+  if(!button) return;
+  button.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.7"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>';
+  button.removeAttribute('data-i18n-title');
+  button.title=pfGalleryText('Fotoğraf galerim','My photo gallery');button.setAttribute('aria-label',button.title);
+  button.onclick=pfOpenGallery;
 }
 
 function initProfileOverlay(){
@@ -17837,10 +18161,11 @@ function initProfileOverlay(){
   window.addEventListener('orientationchange', onPfResize);
 
   const bigMap = pfEl('profile-map-open-big');
-  if (bigMap) bigMap.onclick = () => pfOpenMap(null);
+  if (bigMap) bigMap.onclick = () => pfOpenMap();
+  pfWireGalleryButton(pfEl("profile-gallery-open"));
 
   const listMap = pfEl('profile-map-open-list');
-  if (listMap) listMap.onclick = () => pfOpenMap(null);
+  if (listMap) listMap.onclick = () => pfOpenMap();
 
   const backBtn = pfEl('profile-map-back');
   if (backBtn) backBtn.onclick = pfCloseMap;

@@ -6163,3 +6163,61 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
   text-overflow:clip;
   vertical-align:middle;
 }
+.aw-control,.aw-panel{background:var(--surface,#fff);color:var(--text,#222);border:1px solid #aaa;border-radius:8px;padding:7px;font-size:12px;max-width:220px}.aw-location{cursor:pointer;font:inherit;padding:5px}.aw-info{line-height:1.5}.aw-panel select{max-width:100%;margin:5px 0}.aw-status{font-size:11px}.aw-marker span{display:block;border-radius:7px;color:white;text-align:center;font:bold 11px/22px sans-serif;white-space:nowrap;opacity:.85}.aw-marker{pointer-events:none!important}.aw-control a,.aw-panel a{color:#2675bc}
+
+/* Profile actions */
+.profile-main-actions { display:flex; align-items:center; justify-content:center; gap:16px; }
+#profile-info-btn, #profile-qr { display:none !important; }
+
+/* Profil pencereleri açıkken ana haritanın işaretçileri ve kontrolleri pasif kalır. */
+body:has(#profile-overlay:not(.hidden), #leaderboard-overlay:not(.hidden), #profile-photo-gallery[open]) #map-wrap,
+body:has(#profile-overlay:not(.hidden), #leaderboard-overlay:not(.hidden), #profile-photo-gallery[open]) #map-wrap * {
+  pointer-events: none !important;
+}
+.profile-overlay, .leaderboard-overlay { pointer-events: auto; }
+#profile-photo-gallery::backdrop { background: rgba(15, 23, 42, .38); }
+
+
+/* 15 m reporting area, independent of the device accuracy indicator. */
+path.report-range-circle {
+  stroke: #15803d;
+  stroke-width: 3;
+  fill: #22c55e;
+  fill-opacity: .18;
+  pointer-events: none;
+}
+:root.theme-dark path.report-range-circle {
+  stroke: #86efac;
+  fill: #4ade80;
+  fill-opacity: .19;
+}
+.leaflet-tooltip.report-range-tooltip {
+  background: #f0fdf4;
+  color: #14532d;
+  border: 1px solid #15803d;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.leaflet-tooltip-bottom.report-range-tooltip::before { border-bottom-color: #15803d; }
+:root.theme-dark .leaflet-tooltip.report-range-tooltip {
+  background: #143524;
+  color: #dcfce7;
+  border-color: #86efac;
+}
+:root.theme-dark .leaflet-tooltip-bottom.report-range-tooltip::before { border-bottom-color: #86efac; }
+
+.aw-header{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex-shrink:0;gap:4px;padding:4px 6px;font-size:14px;font-weight:600;color:inherit;text-decoration:none;line-height:1.3}.aw-header:hover{text-decoration:none;color:inherit}
+
+/* CSV download next to the current profile score */
+#profile-csv-download {
+  align-self:center; display:inline-flex; align-items:center; justify-content:center;
+  width:36px; height:36px; padding:0; border:1.5px solid var(--primary,#2563eb);
+  border-radius:10px; background:transparent; color:var(--primary,#2563eb); cursor:pointer;
+}
+#profile-csv-download[hidden] { display:none; }
+#profile-csv-download:hover { background:rgba(37,99,235,.09); }
+#profile-csv-download:disabled { opacity:.55; cursor:wait; }
