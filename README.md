@@ -1,3 +1,295 @@
+﻿# Enhancing Participatory Web GIS with Spatial Disaster Risk Assessment and Emergency Accessibility Analysis
+
+**Student:** Faik Geçdoğan  
+**Student ID:** 2220674027  
+**Course:** GMT 458 – Web GIS  
+**Study Area:** Ankara, Türkiye  
+**Final Assignment – January 2027**
+
+## 1. Project Overview
+
+This project extends the Digital Detectives of Environment (DiDE) participatory Web GIS framework by integrating earthquake information, active fault lines, emergency assembly areas and pedestrian accessibility analysis.
+
+The main objective is to provide an interactive environment where users can explore earthquake-related spatial information and evaluate accessibility to mapped assembly areas.
+
+**Live application:** https://dide-disaster-analysis.onrender.com/disaster.html
+
+**Original repository:** https://github.com/banbar/GMT458-Final-Project-DiDE
+
+## 2. Motivation and Scientific Background
+
+The original DiDE framework supports participatory geographic data collection and management. My contribution extends these capabilities by adding spatial disaster analysis and network-based accessibility functions.
+
+Styron and Pagani (2020) developed a global active fault database that provides standardized spatial information for earthquake-related research. This study supports the integration of active fault geometries into the developed Web GIS application.
+
+Ertugay et al. (2016) investigated accessibility to emergency facilities by considering transportation networks and earthquake-related road closure probabilities. Their research demonstrates the importance of network-based accessibility rather than relying only on straight-line distances.
+
+Based on these studies, the project combines earthquake observations, fault proximity and pedestrian accessibility within a single Web GIS interface. However, it does not implement probabilistic seismic risk assessment or earthquake-related road closure modelling.
+
+## 3. Technologies
+
+| Technology | Purpose |
+|---|---|
+| Node.js and Express.js | Backend and REST API |
+| PostgreSQL 17 | Database management |
+| PostGIS | Spatial queries and analysis |
+| Leaflet | Interactive web mapping |
+| Chart.js | Statistical visualization |
+| Python | Spatial data preparation |
+| OSRM | Network-based accessibility |
+| Docker | Application containerization |
+| Apache JMeter | Performance testing |
+| GitHub Actions | CI/CD automation |
+| Render | Cloud deployment and HTTPS |
+
+## 4. Spatial Datasets
+
+| Dataset | Source | Records |
+|---|---|---:|
+| Earthquake events | USGS | 359 |
+| Active fault lines | GEM | 103 |
+| Emergency assembly points | OpenStreetMap | 15 |
+
+Earthquake observations were collected for the period between 2000 and December 2026, using a minimum magnitude of 2.5 and a search radius of approximately 200 km around Ankara.
+
+Fault geometries were processed and clipped to the study area. A total of 110 fault records were imported, and seven duplicate records were excluded through a database view.
+
+Assembly points were obtained from OpenStreetMap. Their official designation, capacity and current operational condition have not been independently verified.
+
+## 5. Database Design and Spatial Analysis
+
+A separate PostgreSQL schema named `disaster` was created to preserve the existing DiDE database structure.
+
+The new tables include:
+
+- `disaster.earthquake_events`
+- `disaster.fault_lines`
+- `disaster.assembly_areas`
+- `disaster.hazard_zones`
+
+The hazard zone table was reserved for future development and is not populated in the current implementation.
+
+Spatial geometries were stored using EPSG:4326. GiST indexes were created to support spatial queries.
+
+The main PostGIS functions used were:
+
+| Function | Purpose |
+|---|---|
+| ST_MakePoint | Creating point geometries |
+| ST_SetSRID | Assigning coordinate reference systems |
+| ST_GeomFromText | Importing fault geometries |
+| ST_Distance | Calculating spatial distances |
+| ST_DWithin | Performing proximity analysis |
+| ST_Equals | Identifying duplicate geometries |
+| ST_AsGeoJSON | Providing spatial API responses |
+
+The analysis includes nearest fault distance, nearest assembly point distance, historical earthquake counts and assembly point availability within predefined distance thresholds.
+
+## 6. REST API Development
+
+Six new REST API endpoints were integrated into the existing Express application.
+
+| Endpoint | Function |
+|---|---|
+| `/api/disaster/earthquakes` | Earthquake geometries |
+| `/api/disaster/faults` | Active fault geometries |
+| `/api/disaster/assembly-areas` | Assembly point locations |
+| `/api/disaster/statistics` | Summary statistics |
+| `/api/disaster/location-analysis` | Dynamic spatial analysis |
+| `/api/disaster/accessibility` | Walking accessibility analysis |
+
+The spatial endpoints return GeoJSON data. Coordinate-based endpoints validate user input and restrict analysis to the defined study region.
+
+## 7. Web GIS Interface
+
+A separate disaster analysis dashboard was developed and connected to the original DiDE interface.
+
+The dashboard provides interactive layers, earthquake magnitude filtering, feature information, location selection, proximity analysis and statistical charts.
+
+![Analytical charts](images/ss/07_analytical_charts.png)
+
+*Figure 1. Earthquake statistics and accessibility charts.*
+
+## 8. Earthquake and Fault Analysis
+
+| Indicator | Result |
+|---|---:|
+| Earthquake observations | 359 |
+| Maximum magnitude | 6.1 |
+| Average magnitude | 3.67 |
+| Average depth | 10.86 km |
+| Earthquakes with magnitude ≥ 5 | 11 |
+| Cleaned fault records | 103 |
+| Total cleaned fault length | 5,094.02 km |
+
+A nearest-fault analysis was performed for each earthquake observation. The average distance between earthquake epicentres and their nearest mapped faults was approximately 10.90 km.
+
+A total of 164 earthquake observations were located within 5 km of a mapped fault.
+
+These results describe spatial proximity and do not establish a causal relationship between individual earthquakes and fault segments.
+
+## 9. Emergency Accessibility Analysis
+
+OSRM was integrated to calculate pedestrian travel distances and estimated travel times.
+
+A sample analysis was conducted near Hacettepe University Beytepe Campus using coordinates 39.8667° N and 32.7333° E.
+
+| Assembly point | Walking distance | Estimated time |
+|---|---:|---:|
+| Misak-ı Milli İlkokulu Bahçesi | 1,656.6 m | 19.91 min |
+| Güzelsanatlar ve Spor Lisesi Bahçesi | 1,821.3 m | 21.86 min |
+| Fine Arts | 1,860.8 m | 22.36 min |
+
+Although Güzelsanatlar ve Spor Lisesi Bahçesi was the closest mapped assembly point in straight-line distance, Misak-ı Milli İlkokulu Bahçesi provided the shortest estimated walking time.
+
+This result demonstrates why road network analysis can provide different accessibility results from Euclidean proximity analysis.
+
+The OSRM functionality was successfully tested locally. Cloud-based routing integration remains incomplete.
+
+## 10. Performance Testing
+
+Apache JMeter 5.6.3 was used to evaluate the performance of the six disaster API endpoints.
+
+Three valid test scenarios were conducted with five iterations per simulated user.
+
+| Users | Ramp-up | Requests | Average response | Maximum response | Error rate |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 10 s | 300 | 7 ms | 120 ms | 0% |
+| 50 | 30 s | 1,500 | 6 ms | 140 ms | 0% |
+| 100 | 60 s | 3,000 | 5 ms | 98 ms | 0% |
+
+A total of 4,800 requests were completed without reported request errors in the valid local test runs.
+
+These tests used ramped user arrivals and fixed analysis coordinates. They do not establish maximum concurrent capacity or production performance.
+
+### 10-user test
+
+![10-user JMeter test](images/ss/08_jmeter_10_users.png)
+
+### 50-user test
+
+![50-user JMeter test](images/ss/09_jmeter_50_users.png)
+
+### 100-user test
+
+![100-user JMeter test](images/ss/10_jmeter_100_users.png)
+
+The JMeter test plan and valid result files are available under `docs/disaster_analysis/jmeter/`.
+
+## 11. Docker Containerization
+
+A Dockerfile and `.dockerignore` file were created to package the Node.js application.
+
+The application image was built using:
+
+```bash
+docker build -t dide-disaster-analysis:1.0 .
+```
+
+The application container was connected to PostgreSQL/PostGIS and OSRM through a shared Docker network.
+
+![Docker image](images/ss/11_docker_image.png)
+
+![Running Docker application](images/ss/12_docker_running_application.png)
+
+An automated database initialization script was developed:
+
+```text
+docs/disaster_analysis/setup_database.sh
+```
+
+The script was tested against a separate clean database. The expected counts of 359 earthquake records, 103 cleaned fault records and 15 assembly points were successfully obtained.
+
+Independent installation requires the processed CSV datasets and appropriate environment variables. Dataset redistribution and complete standalone installation remain limitations of the current repository.
+
+## 12. Cloud Deployment and HTTPS
+
+The application was deployed on Render using its Docker runtime and managed PostgreSQL 17 database.
+
+The clean disaster database was transferred to Render, and the expected record counts were verified.
+
+The application is accessible through an HTTPS endpoint:
+
+https://dide-disaster-analysis.onrender.com
+
+![Render deployment](images/ss/13_render_deployment.png)
+
+![Live application](images/ss/14_live_application.png)
+
+The hosted application provides the dashboard and database-backed spatial analysis. The pedestrian routing service is currently available in the local environment but has not been fully deployed to the cloud.
+
+## 13. Continuous Integration and Deployment
+
+A GitHub Actions workflow was created at:
+
+```text
+.github/workflows/ci-cd.yml
+```
+
+The CI/CD pipeline performs dependency installation, JavaScript syntax validation, Docker image building and deployment triggering through a protected Render deploy hook.
+
+![Successful GitHub Actions workflow](images/ss/15_github_actions.png)
+
+The workflow completed successfully. Deployment triggering and successful application startup are separate verification steps.
+
+## 14. Contribution to the Original DiDE Framework
+
+The developed extension adds the following capabilities:
+
+- Earthquake and active fault visualization.
+- Emergency assembly point mapping.
+- Dynamic spatial proximity analysis.
+- Pedestrian network accessibility.
+- Statistical charts.
+- Disaster-related REST API endpoints.
+- Docker containerization.
+- Automated CI/CD workflow.
+
+The original DiDE interface and database structure were retained while the disaster analysis functionality was implemented as a separate module.
+
+Development branch:
+
+`2220674027-disaster-risk-analysis`
+
+## 15. Limitations and Future Improvements
+
+The project is an academic decision-support prototype rather than an official disaster management system.
+
+The current limitations include incomplete assembly point coverage, unavailable capacity information, unverified assembly point status, incomplete cloud routing integration and pending dataset redistribution arrangements.
+
+The routing analysis assumes ordinary road network conditions. It does not account for earthquake damage, road closures or evacuation congestion.
+
+Fault proximity and historical earthquake counts are not sufficient to calculate comprehensive seismic risk because exposure, vulnerability and probabilistic hazard information are not included.
+
+Dependency security warnings and deployment credential management also require further attention before production use.
+
+## 16. Conclusion
+
+This project demonstrates how an existing participatory Web GIS framework can be extended with spatial disaster information and emergency accessibility analysis.
+
+PostGIS, Leaflet, OSRM and REST API services were combined to provide interactive spatial analysis. The application was packaged with Docker, tested using JMeter and deployed through Render with HTTPS.
+
+The developed module provides a foundation for future improvements in participatory disaster management and spatial decision support.
+
+## 17. References
+
+1. Styron, R., & Pagani, M. (2020). The GEM Global Active Faults Database. *Earthquake Spectra, 36*(1_suppl), 160–180. https://doi.org/10.1177/8755293020944182
+
+2. Ertugay, K., Argyroudis, S., & Düzgün, H. Ş. (2016). Accessibility modeling in earthquake case considering road closure probabilities: A case study of health and shelter service accessibility in Thessaloniki, Greece. *International Journal of Disaster Risk Reduction, 17*, 49–66. https://doi.org/10.1016/j.ijdrr.2016.03.005
+
+## 18. Data Sources
+
+- USGS Earthquake Catalog: https://earthquake.usgs.gov/
+- GEM Global Active Faults Database: https://github.com/GEMScienceTools/gem-global-active-faults
+- OpenStreetMap contributors: https://www.openstreetmap.org/copyright
+- OSRM: https://project-osrm.org/
+
+Data remain subject to their respective source licenses and attribution requirements.
+
+---
+
+# Original DiDE Documentation
+
 <<<<<<< HEAD
 # DiDe
 
@@ -614,3 +906,4 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 =======
 # GMT458-Final-Project-DiDE
 >>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
