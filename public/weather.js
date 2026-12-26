@@ -7,9 +7,42 @@ const AnkaraWeather = (() => {
   const condition = c => c === 0 ? s('Açık','Clear') : c <= 3 ? s('Bulutlu','Cloudy') : c <= 48 ? s('Sisli','Fog') : c >= 71 && c <= 77 || c >= 85 && c <= 86 ? s('Karlı','Snow') : c >= 95 ? s('Fırtına','Thunderstorm') : s('Yağışlı','Rain');
   const symbol = c => c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '≋' : c >= 71 && c <= 77 || c >= 85 && c <= 86 ? '❄' : c >= 95 ? 'ϟ' : '☂';
   const fmt = (v,u) => Number.isFinite(v) ? `${Math.round(v*10)/10} ${u}` : '—';
+  const weatherFields = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m';
+  let proxyRetryAt = 0;
+  async function fetchWeather(url, options = {}, timeout = 10000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      if (!response.ok) throw Error('Weather HTTP ' + response.status);
+      return await response.json();
+    } finally { clearTimeout(timer); }
+  }
+  function validWeather(rows, points) {
+    return Array.isArray(rows) && rows.length === points.length && rows.every(r => r && Number.isFinite(r.temperature_2m));
+  }
+  async function directWeather(points) {
+    const rows = [];
+    for (let i = 0; i < points.length; i += 40) {
+      const batch = points.slice(i, i + 40).map(p => p.map(v => Math.round(v * 100) / 100));
+      const params = new URLSearchParams({latitude: batch.map(p => p[0]).join(','), longitude: batch.map(p => p[1]).join(','), current: weatherFields, timezone: 'Europe/Istanbul'});
+      const data = await fetchWeather('https://api.open-meteo.com/v1/forecast?' + params, {}, 15000);
+      const values = Array.isArray(data) ? data : [data];
+      if (values.length !== batch.length || values.some(v => !v || !v.current)) throw Error('Invalid weather response');
+      values.forEach((v,j) => rows.push({lat: batch[j][0], lon: batch[j][1], ...v.current}));
+    }
+    if (!validWeather(rows, points)) throw Error('Invalid weather response');
+    return rows;
+  }
   async function request(points) {
-    const r = await fetch('/api/ankara-weather',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({points})});
-    if (!r.ok) throw Error('weather'); return r.json();
+    if (Date.now() >= proxyRetryAt) {
+      try {
+        const rows = await fetchWeather('/api/ankara-weather', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({points})}, 12000);
+        if (!validWeather(rows, points)) throw Error('Invalid weather response');
+        return rows;
+      } catch { proxyRetryAt = Date.now() + 5 * 60 * 1000; }
+    }
+    return directWeather(points);
   }
   function source() { return '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'; }
   let timer, watch, busy = false, lastPoint = null, lastRequest = 0, requestedKey = '', pendingRefresh = false;
