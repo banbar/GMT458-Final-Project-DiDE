@@ -45,3 +45,15 @@ This project helped us understand why we need to test
 the code that AI gives us. We learned that we should
 check the results and understand each step before using
 the code.
+
+## AI Prompts
+
+Selected original prompts in Turkish
+
+> bunda tüm tasklara dikkat ederek ödevi sıfır eksiksiz yapıp anlatır mısın yapacağım tüm kısımları mala anlatır gibi tüm ince ayrıntısına kadar anlat kalanını sana bırakıyorum her şey eksiksiz olsun çok dikkatli ol teşekkür ederim
+
+> bide node 26 var bi şey olur mu
+
+> sen bana göre b1 seviye ingilizce we do dilinde şunlarla karşılaştım şunları öğrendim yapabileceğim şeyler için şunları yaptım filan de öğrenci dilinde yaz
+
+> sence reference yazması mı daha iyi önceki noktalar ın ingilizcesi yazması mı daha iyi olur bir de dide nin altında adım soyadımı biraz daha büyük yaz ve numaramı ekle 2220674058 son olarak mobil entegrasyonu da güzel olmalı

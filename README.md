@@ -3,7 +3,7 @@
 Utku Keklik · 2220674058 · Hacettepe University · Geomatics Engineering · GMT458 Web GIS
 
 <!-- proof-start -->
-Local version. Public demo, workflow and pull request links are pending.
+[Open the map](https://dide-time-2220674058.onrender.com/timeline/) · [GitHub Actions](https://github.com/utkukeklik04/GMT458-Final-Project-DiDE/actions) · [Health check](https://dide-time-2220674058.onrender.com/health)
 <!-- proof-end -->
 
 ## 1. What changed in December?
@@ -30,6 +30,9 @@ The first GitHub Actions run stopped during the Docker check. We saw curl error 
 
 [Live demo](https://dide-time-2220674058.onrender.com/timeline/) · [HTTPS](images/ss/https.png) · [Location test](images/ss/location.png) · [First deployment](images/ss/render.png)
 
+<!-- evidence-3 -->
+[GitHub Actions run 3](images/ss/ci.png) · [Render deployment for 851e3dd](images/ss/deploy.png) · [Docker test](images/ss/docker.png)
+
 ## 2. Why we use a map and a chart
 
 Multimäki and colleagues [1] study how people read changes in animated maps. It can be hard to remember many moving points. We keep a second period on the map and show the difference in a table. A user can stop the animation and check the numbers.
@@ -38,6 +41,8 @@ Kveladze and colleagues [2] study how people use different views to understand m
 
 1. S. Multimäki, A. Hall & P. Ahonen-Rainio (2015). [Comparison of Temporally Classified and Unclassified Map Animations](https://doi.org/10.14714/CP82.1296). Cartographic Perspectives. [Aalto record](https://research.aalto.fi/en/publications/comparison-of-temporally-classified-and-unclassified-map-animatio/).
 2. I. Kveladze, M. J. Kraak & C. P. J. M. van Elzakker (2015). [The space-time cube as part of a GeoVisual analytics environment to support the understanding of movement data](https://doi.org/10.1080/13658816.2015.1058386). International Journal of Geographical Information Science, 29(11), 2001–2016. [Twente record](https://research.utwente.nl/en/publications/the-space-time-cube-as-part-of-a-geovisual-analytics-environment-/).
+
+[Scopus record 1](images/ss/scopus1.png) · [Scopus record 2](images/ss/scopus2.png)
 
 ## 3. Try the feature
 
@@ -102,7 +107,7 @@ Our [GitHub Actions workflow](.github/workflows/time-machine.yml) runs the tests
 
 ## 7. AI use
 
-[Personal reflection and prompts](timeline/AI.md). The author must complete this section in their own words.
+[Personal reflection and prompts](timeline/AI.md).
 
 
 ---
