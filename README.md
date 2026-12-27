@@ -95,11 +95,11 @@ On 27 December 2026, Apache JMeter 5.6.3 sent three GET requests per loop to the
 
 All 480 requests succeeded. The ten-user dashboard below covers the last 300 requests.
 
-![JMeter overview for ten users showing a 100% pass rate](images/ss/jmeter-summary.png)
+![JMeter overview for ten users showing a 100% pass rate](images/ss/jmeter-summary.webp)
 
 At ten users, 95% of requests across all three endpoints finished within 18 ms. Recurrence had the highest endpoint p95 at 27.75 ms, compared with 16 ms for the event list and 14.90 ms for the map HTML. With a larger dataset, the spatial query is the first place to investigate. The small first run is sensitive to individual slow requests. These short runs cannot establish capacity or a speedup with more users.
 
-![JMeter response times and zero errors by endpoint](images/ss/jmeter-statistics.png)
+![JMeter response times and zero errors by endpoint](images/ss/jmeter-statistics.webp)
 
 The test excludes browser rendering, tiles, uploads, writes and live weather calls. See the [test plan](performance/DiDE.jmx) and [per-endpoint results](performance/results.csv). To repeat on Windows with Java 17+ and the local stack running, use the following command from the repository root. Replace 1 with an active public event ID if needed.
 
