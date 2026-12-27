@@ -1,6 +1,22 @@
 // DiDe — File di traduzione italiana
 window.i18nLangs = window.i18nLangs || {};
 window.i18nLangs.it = {
+    repeatCheck: "Verifica ricorrenze vicine",
+    repeatClose: "Chiudi analisi",
+    repeatYes: "Segnalato in giorni diversi",
+    repeatNo: "Segnalato in un solo giorno",
+    repeatCounts: "{{n}} segnalazioni · {{d}} giorni distinti",
+    repeatScope: "Stesso tipo entro 100 m · 90 giorni fino alla data dell’evento · Segnalazione inclusa",
+    repeatFail: "Analisi non disponibile. Chiudi e riprova.",
+    wxAdd: "Includi meteo",
+    wxTime: "Ora locale dell’evento (vuoto = ora)",
+    wxNotice: "Coordinate arrotondate e data vengono inviate a Open-Meteo.",
+    wxTitle: "Meteo dell’evento",
+    wxPrecip: "Precipitazioni nell’ora precedente",
+    wxWind: "Vento",
+    wxMissing: "Meteo non disponibile.",
+    wxModel: "Modello orario",
+    wxInvalid: "Seleziona un orario valido dal 1940 ad oggi.",
     application: 'Applicazione',
     close: 'Chiudi',
     leaderboard: 'Classifica',

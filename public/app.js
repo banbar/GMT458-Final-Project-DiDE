@@ -1,6 +1,31 @@
 const FETCH_CREDENTIALS = 'include';
 let currentUser = null;
 let editingEventId = null;
+document.addEventListener('change', event => {
+  if (event.target.id === 'include-weather') {
+    document.getElementById('weather-options').hidden = !event.target.checked;
+  }
+});
+
+function weatherCard(w) {
+  if (!w) return '';
+  const date = value => escapeHtml(new Date(value).toLocaleString([], {
+    dateStyle: 'medium', timeStyle: 'short'
+  }));
+  const valid = w.status === 'ok' && [w.temperature,w.precipitation,w.wind].every(Number.isFinite);
+  return `<section class="event-weather">
+    <div class="wx-top"><div><b>${t('wxTitle')}</b><time>${date(w.eventTime)}</time></div>
+      ${valid ? `<strong>${w.temperature} °C</strong>` : ''}
+    </div>
+    ${valid ? `<div class="wx-metrics">
+      <span>${t('wxPrecip')}<b>${w.precipitation} mm</b></span>
+      <span>${t('wxWind')}<b>${w.wind} km/h</b></span>
+    </div>` : t('wxMissing')}
+    <small>${t('wxModel')} · ${date(w.hour)} ·
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+    </small></section>`;
+}
+
 const eventIndex = new Map();
 
 /* ==================== POLYGON STATE (VG0-VG3) ==================== */
@@ -6990,7 +7015,8 @@ function addEventMarkerToLayer(e){
       <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
     </div>
     ${turHtml}
-    <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+    <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7162,7 +7188,8 @@ function syncEventsMapWithFilteredEvents(){
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7541,7 +7568,8 @@ function syncRegionsEventMarkers() {
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7744,7 +7772,8 @@ function syncEventsMapWithSelection() {
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -11576,6 +11605,71 @@ async function populateEventMedia(container, evt){
     console.error('populateEventMedia error:', err);
   }
 }
+// Each popup owns its own layer and request. Closing it removes both.
+function attachRecurrence(content, marker, evt) {
+  if (!evt.event_type_id) return;
+  const section = document.createElement('section');
+  section.className = 'recurrence';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t('repeatCheck');
+  button.setAttribute('aria-expanded','false');
+  const panel = document.createElement('div');
+  panel.setAttribute('aria-live','polite');
+  section.append(button,panel);
+  const ref = content.querySelector('.event-weather, .popup-body');
+  (content.querySelector('.event-weather') || ref).after(section);
+  let ring, request;
+  function clear() {
+    request?.abort();
+    request = null;
+    ring?.remove();
+    ring = null;
+    panel.replaceChildren();
+    button.setAttribute('aria-expanded','false');
+    button.textContent = t('repeatCheck');
+  }
+  marker.once('popupclose',clear);
+  button.onclick = async () => {
+    if (request) { clear(); marker.getPopup()?.update(); return; }
+    const job = request = new AbortController();
+    button.setAttribute('aria-expanded','true');
+    button.textContent = t('repeatClose');
+    panel.textContent = '…';
+    try {
+      const response = await fetch('/api/event/' + evt.event_id + '/recurrence', {signal:job.signal});
+      if (!response.ok) throw Error('recurrence');
+      const data = await response.json();
+      if (request !== job || !marker.isPopupOpen()) return;
+      const repeated = data.days.length > 1;
+      ring = L.circle(marker.getLatLng(),{radius:data.radius,interactive:false,
+        color:repeated?'#a34a13':'#126668',weight:2,fillOpacity:0.09,dashArray:'6 4'}).addTo(map);
+      const title = document.createElement('strong');
+      title.textContent = t(repeated?'repeatYes':'repeatNo');
+      const counts = document.createElement('div');
+      counts.textContent = t('repeatCounts',{n:data.reports,d:data.days.length});
+      const note = document.createElement('small');
+      note.textContent = t('repeatScope');
+      panel.replaceChildren(title,counts,note);
+      if (repeated) {
+        const list = document.createElement('div');
+        list.className = 'repeat-history';
+        for (const row of data.days) {
+          const item = document.createElement('div');
+          item.textContent = row.day + '  ·  ' + row.reports;
+          list.append(item);
+        }
+        panel.append(list);
+      }
+    } catch (err) {
+      if (request !== job) return;
+      panel.textContent = t('repeatFail');
+    }
+    marker.getPopup()?.update();
+  };
+}
+
+
 function recreatePopupContent(evt, marker, opts = {}) {
   const readOnly = !!opts.readOnly; // profil haritası: yalnızca görüntüleme (buton yok)
   const turHtml = evt.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(evt))}<br>` : '';
@@ -11599,6 +11693,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
+    ${weatherCard(evt.weather)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && evt.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(evt.updated_by_name)}(${escapeHtml(evt.updated_by_role_name || '')})</div>` : ''}
@@ -11651,6 +11746,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
   // Rotalama butonları (yaya / bisiklet / araç) — salt-okunur profil haritasında yok
   if (!readOnly) addRouteButtonsToPopup(content, evt);
 
+  if (!readOnly) attachRecurrence(content,marker,evt);
   marker.setPopupContent(content);
   populateEventMedia(content, evt);
 }
@@ -11749,7 +11845,8 @@ async function loadExistingEvents(opts = {}) {
           <span class="badge ${e2.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e2.is_mine ? t('mine') : t('other')}</span>
         </div>
         ${turHtml}
-        <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
+        <div class="popup-body"><b>${t('description')}:</b> ${e2.description  ? escapeHtml(e2.description) : ''}</div>
+        ${weatherCard(e2.weather)}
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
         ${!publicMode && e2.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e2.updated_by_name)}(${escapeHtml(e2.updated_by_role_name || '')})</div>` : ''}
@@ -11817,6 +11914,7 @@ async function loadExistingEvents(opts = {}) {
 
 function beginEdit(evt){
   editingEventId = evt.event_id;
+  qs('#event-weather').hidden = true;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
   const lat = qs('#lat');
@@ -11892,6 +11990,10 @@ function beginEdit(evt){
 }
 
 function resetEdit(){
+  qs('#event-weather').hidden = false;
+  qs('#include-weather').checked = false;
+  qs('#weather-options').hidden = true;
+  qs('#weather-time').value = '';
   editingEventId = null;
   hide(qs('#edit-hint')); 
   hide(qs('#cancel-edit-btn')); 
@@ -12011,6 +12113,14 @@ async function submitOlay(){
       if (!r.ok) throw new Error(d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
+      payload.include_weather = qs('#include-weather').checked;
+      const input = qs('#weather-time');
+      if (payload.include_weather && (input.value || !input.validity.valid)) {
+        const when = new Date(input.value);
+        if (!input.validity.valid || !Number.isFinite(+when) || +when > Date.now())
+          return setError(errEl, t('wxInvalid'));
+        payload.occurred_at = when.toISOString();
+      }
       r = await fetch('/api/submit_olay', { 
         method:'POST', 
         headers:{'Content-Type':'application/json'}, 

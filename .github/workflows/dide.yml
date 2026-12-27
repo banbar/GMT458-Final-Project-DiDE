@@ -1,0 +1,53 @@
+name: DiDE verification and deployment
+on:
+  push:
+    branches: [2200674058-weather-integration]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Trigger the configured Render deploy hook after tests
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run tests and syntax checks with Node 22
+        run: |
+          docker run --rm -v "$PWD:/app:ro" -w /app node:22-bookworm-slim sh -ec 'node --check index.js && node --check public/app.js && node --test test/weather.test.js'
+      - name: Prepare temporary local secrets
+        run: |
+          for name in DIDE_DB_PASSWORD DIDE_JWT DIDE_EMAIL_KEY DIDE_DEMO_PASSWORD; do
+            echo "$name=$(openssl rand -hex 24)Aa1!" >> "$GITHUB_ENV"
+          done
+      - name: Build image and check PostGIS and web health
+        run: |
+          docker compose -f compose.weather.yaml up -d --build --wait --wait-timeout 180
+          docker compose -f compose.weather.yaml exec -T -e DIDE_TEST_DATABASE=disposable web node - < test/ci-spatial.cjs
+          curl -fsS http://127.0.0.1:33061/ | grep 'site-title' >/dev/null
+      - name: Clean up ephemeral CI containers
+        if: always()
+        run: docker compose -f compose.weather.yaml down -v
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/2200674058-weather-integration' && github.repository == 'mert0037/GMT458-Final-Project-DiDE'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Trigger Render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK"
+          curl --fail --silent --show-error -X POST "$HOOK" -o /dev/null
+

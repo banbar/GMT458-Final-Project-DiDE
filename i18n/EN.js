@@ -1,6 +1,22 @@
 // DiDe — English translation file
 window.i18nLangs = window.i18nLangs || {};
 window.i18nLangs.en = {
+    repeatCheck: "Check nearby recurrence",
+    repeatClose: "Close analysis",
+    repeatYes: "Reported on multiple days",
+    repeatNo: "Reported on one day",
+    repeatCounts: "{{n}} reports · {{d}} distinct days",
+    repeatScope: "Same type within 100 m · 90 days ending on the event date · Selected report included",
+    repeatFail: "Analysis unavailable. Close and retry.",
+    wxAdd: "Include weather",
+    wxTime: "Local event time (blank = now)",
+    wxNotice: "Rounded coordinates and date are sent to Open-Meteo.",
+    wxTitle: "Event weather",
+    wxPrecip: "Previous hour precipitation",
+    wxWind: "Wind",
+    wxMissing: "Weather unavailable.",
+    wxModel: "Hourly model",
+    wxInvalid: "Select a valid time between 1940 and now.",
     application: 'Application',
     close: 'Close',
     leaderboard: 'Leaderboard',

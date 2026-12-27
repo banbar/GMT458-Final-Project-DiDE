@@ -6163,3 +6163,18 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
   text-overflow:clip;
   vertical-align:middle;
 }
+.recurrence {margin:8px 0; font-size:13px; line-height:1.45}
+.recurrence button {width:100%; border:1px solid #176765; background:#fff;
+  color:#125855; font:inherit; font-weight:600; border-radius:7px; padding:7px; cursor:pointer}
+.recurrence button:hover,.recurrence button[aria-expanded=true] {background:#125855;color:white}
+.recurrence [aria-live]:not(:empty) {padding:8px; border-radius:0 0 7px 7px; background:#f1f5f6;color:#193636}
+.recurrence small {display:block; margin-top:4px}
+.repeat-history {max-height:74px;overflow:auto;font-variant-numeric:tabular-nums;margin-top:6px}
+.repeat-history div {border-top:1px solid #ccdada;padding:2px 0}
+
+.event-weather { margin: 8px 0; padding: 10px 12px; border-radius: 8px;
+  background: #eaf6f6; color: #123f46; border-left: 3px solid #167d83; line-height: 1.45; }
+.event-weather input[type="checkbox"] { width:auto; accent-color:#167d83; }
+.event-weather strong { display:block; font-size:1.45em; margin:4px 0; }
+.event-weather small { display:block; margin-top:5px; color:#375c60; }
+.event-weather a { color:#075966; }

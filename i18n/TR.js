@@ -1,6 +1,22 @@
 // DiDe — Türkçe çeviri dosyası
 window.i18nLangs = window.i18nLangs || {};
 window.i18nLangs.tr = {
+    repeatCheck: "Yakındaki tekrarları incele",
+    repeatClose: "Analizi kapat",
+    repeatYes: "Farklı günlerde bildirildi",
+    repeatNo: "Tek bir günde bildirildi",
+    repeatCounts: "{{n}} bildirim · {{d}} farklı gün",
+    repeatScope: "100 m içinde aynı tür · Olay günü dahil 90 gün · Seçili kayıt dahil",
+    repeatFail: "Analiz alınamadı. Kapatıp tekrar deneyin.",
+    wxAdd: "Hava durumunu ekle",
+    wxTime: "Yerel olay zamanı (boşsa şimdi)",
+    wxNotice: "Yuvarlanmış konum ve tarih Open-Meteo’ya gönderilir.",
+    wxTitle: "Olay anındaki hava",
+    wxPrecip: "Son 1 saatlik yağış",
+    wxWind: "Rüzgâr",
+    wxMissing: "Hava verisi alınamadı.",
+    wxModel: "Saatlik model",
+    wxInvalid: "1940’tan bugüne kadar geçerli bir zaman seçin.",
     application: 'Uygulama',
     close: 'Kapat',
     leaderboard: 'Liderlik tablosu',
