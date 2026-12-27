@@ -3469,6 +3469,7 @@ async function ensureDbSqlHelpers() {
   //    olayın süresi, bağlı olduğu olay türünün süresi kadar UZAR.
   //  - created_at HİÇ değişmez (ilk gönderim tarihi korunur).
   await run('event recurrence index', 'CREATE INDEX IF NOT EXISTS event_active_geog_gix ON public.event USING GIST ((geom::geography)) WHERE coalesce(active,true)');
+  await run('observation time', 'ALTER TABLE public.event ADD COLUMN IF NOT EXISTS occurred_at timestamptz');
   await run('event weather', 'ALTER TABLE public.event ADD COLUMN IF NOT EXISTS weather jsonb');
   await run('event add last_agreed_date',          `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS last_agreed_date timestamptz`);
 
@@ -4752,35 +4753,41 @@ app.get('/api/event/:id/recurrence', tryAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1 || id > 2147483647)
     return res.sendStatus(400);
+  const radius = req.query.radius ?? '100', days = req.query.days ?? '90';
+  if (!['50','100','250','500'].includes(radius) || !['7','30','90'].includes(days))
+    return res.status(400).json({error:'invalid_scope'});
   res.set('Cache-Control','private, no-store');
   try {
     await deactivateExpiredEvents();
     const result = await pool.query(`
       WITH anchor AS (
         SELECT a.event_type, a.geom,
-               coalesce((a.weather->>'eventTime')::timestamptz, a.created_at) AS at_time
+               coalesce(a.occurred_at,(a.weather->>'eventTime')::timestamptz, a.created_at) AS at_time
         FROM public.event a
         LEFT JOIN public.event_type t ON t.event_type_id = a.event_type
         WHERE a.event_id = $1 AND coalesce(a.active,true) AND a.geom IS NOT NULL
           AND ($2::boolean OR CASE WHEN t.public_ IS TRUE THEN $3::boolean ELSE $4::boolean END)
       ), nearby AS (
-        SELECT coalesce((b.weather->>'eventTime')::timestamptz,b.created_at) AS ts,
+        SELECT b.event_id, ST_X(b.geom) AS lon, ST_Y(b.geom) AS lat,
+               b.weather->'rain24' AS rain, coalesce(b.occurred_at,(b.weather->>'eventTime')::timestamptz,b.created_at) AS ts,
                a.at_time
         FROM anchor a JOIN public.event b
           ON b.event_type = a.event_type
          AND coalesce(b.active,true)
-         AND ST_DWithin(b.geom::geography,a.geom::geography,100)
+         AND ST_DWithin(b.geom::geography,a.geom::geography,$5::float8)
       ), days AS (
-        SELECT (ts AT TIME ZONE 'Europe/Istanbul')::date AS day, count(*)::int AS reports
+        SELECT (ts AT TIME ZONE 'Europe/Istanbul')::date AS day, count(*)::int AS reports,
+               json_agg(json_build_object('id',event_id,'lat',lat,'lon',lon,'time',ts,'rain24',rain) ORDER BY ts DESC,event_id) AS samples
         FROM nearby WHERE ts <= at_time
           AND (ts AT TIME ZONE 'Europe/Istanbul')::date >=
-              (at_time AT TIME ZONE 'Europe/Istanbul')::date - 89
+              (at_time AT TIME ZONE 'Europe/Istanbul')::date - ($6::integer - 1)
         GROUP BY 1
       )
-      SELECT day::text, reports FROM days ORDER BY day DESC
-    `,[id,Boolean(req.user),SHOW_GOOD_EVENTS_ON_LOGIN,SHOW_BAD_EVENTS_ON_LOGIN]);
+      SELECT day::text, reports, samples FROM days ORDER BY day DESC
+    `,[id,Boolean(req.user),SHOW_GOOD_EVENTS_ON_LOGIN,SHOW_BAD_EVENTS_ON_LOGIN,+radius,+days]);
     if (!result.rowCount) return res.sendStatus(404);
-    res.json({radius:100,windowDays:90,days:result.rows,
+    const samples = result.rows.flatMap(row=>row.samples.map(x=>({...x,day:row.day})));
+    res.json({radius:+radius,windowDays:+days,samples, days:result.rows.map(({day,reports})=>({day,reports})),
       reports:result.rows.reduce((sum,r)=>sum+r.reports,0)});
   } catch (e) {
     console.warn('recurrence lookup failed',e.code || e.name);
@@ -4824,7 +4831,7 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         l.valid_time          AS event_type_valid_time,
         o.description,
         o.direction,
-        o.weather,
+        o.weather, coalesce(o.occurred_at,(o.weather->>'eventTime')::timestamptz,o.created_at) AS occurred_at,
         o.created_by_id              AS created_by_id,
         o.created_by_name            AS created_by_username,
         o.created_by_role_name       AS created_by_role_name,
@@ -6265,7 +6272,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 12; // optional polygon keys follow the weather snapshot
+    let pkIdx = 13; // optional polygon keys follow the weather snapshot
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6296,10 +6303,15 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
       }
     }
 
+    const observed = req.body.occurred_at ?? new Date().toISOString();
+    const instant = new Date(observed);
+    if (typeof observed !== 'string' || !Number.isFinite(+instant) || instant.toISOString()!==observed ||
+        +instant>Date.now() || instant.getUTCFullYear()<1940)
+      return res.status(400).json({error:'invalid_event_time'});
     let weather = null;
     if (req.body.include_weather === true && process.env.EVENT_WEATHER !== 'false') {
       try {
-        weather = await weatherSnapshot(lat, lng, req.body.occurred_at);
+        weather = await weatherSnapshot(lat, lng, observed);
       } catch (err) {
         if (!(err instanceof RangeError)) throw err;
         return res.status(400).json({ error: err.message });
@@ -6309,12 +6321,12 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction, weather${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction, weather, occurred_at${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10, $11::jsonb${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11::jsonb, $12::timestamptz${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, weather, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, weather, observed, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
 
@@ -6454,7 +6466,7 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
       const x = parseFloat(longitude ?? previousEvent.longitude);
       const y = parseFloat(latitude ?? previousEvent.latitude);
       if (x !== Number(previousEvent.longitude) || y !== Number(previousEvent.latitude)) {
-        fields.push('weather=NULL');
+        fields.push("occurred_at=coalesce(occurred_at,(weather->>'eventTime')::timestamptz,created_at)",'weather=NULL');
       }
     }
     let where = `event_id=$${idx++} AND COALESCE(active,true)=true`;

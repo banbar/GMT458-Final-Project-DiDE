@@ -41,7 +41,7 @@ Stop with `docker compose --env-file .env.weather.local -f compose.weather.yaml 
 ## Try it
 
 1. Sign in with a reporting account and select a location on the map.
-2. Choose the event type and check **Include weather**. Leave the time blank for a new event or enter the local date and time of an earlier event. The browser converts the time to UTC.
+2. Choose an event type. Optionally check **Include weather**. Leave the time blank for a new event or enter the local date and time of an earlier event. The browser converts the time to UTC.
 3. Submit the report and open its marker. The weather card displays temperature, precipitation for the hour ending at the model timestamp and wind speed. Both timestamps are displayed in the viewer's local time.
 4. Reload the map. The stored values come from PostgreSQL. In pgAdmin, run the following query to compare the marker with its database row.
 
@@ -64,13 +64,19 @@ The screenshot shows the result columns for the test report. The location and re
 
 ## Nearby recurrence
 
+### Compare precipitation across report dates
+
+Open Demo 2. Switch from 100 m to 50 m to exclude the earlier point, then return to 100 m. Use 7, 30 or 90 local calendar days. The map outlines each matching point in blue for precipitation, amber for zero or grey for unknown. Download **GeoJSON** to inspect the matching points in QGIS (WGS84, longitude first). The export excludes reporter identities.
+
+Each report uses 24 consecutive hourly precipitation amounts ending at the last full UTC hour. Missing hours remain unknown. The chart shows the largest available rolling total on each Istanbul date. A day is wet if any total exceeds 0 mm and dry only if all are known and zero. The percentage excludes unknown days. It describes report dates only and cannot establish flooding risk or causation. Historical reports without a complete window remain unclassified.
+
 ![Event 2 showing hourly weather and one report on one day](images/ss/event-card.png)
 
 For event 2, the 12:00 model hour precedes the 12:56 observation. The panel counts one report on one date, including the selected report. No earlier matching day was found.
 
 Open an active event on the main map and choose **Check nearby recurrence**. The dashed circle has a 100 m radius. Zoom in to street level to see its extent. Close the panel or marker to remove the circle.
 
-PostGIS uses ST_DWithin on WGS84 geography to find active reports of the same type. The selected report counts once. The window runs from midnight 89 days before the event through the selected timestamp in Europe/Istanbul. The query uses the event timestamp stored with the weather snapshot and falls back to the submission time when absent. A later report on the same day is excluded.
+PostGIS uses ST_DWithin on WGS84 geography to find active reports of the same type. The selected report counts once. The window runs from midnight 89 days before the event through the selected timestamp in Europe/Istanbul. The query uses the observation time independently of weather consent. Older rows fall back to the stored weather time and then submission time. A later report on the same day is excluded.
 
 Two reports on one day produce two reports and one distinct day. A report on an earlier eligible day changes the result to three reports on two days. This indicates repeated reporting and does not establish that separate incidents occurred. The panel lists counts by date without showing reporter names. Inspect the query with [the SQL example](test/recurrence.sql).
 
@@ -85,7 +91,7 @@ Run `node --test test/weather.test.js` for offline tests. Set `EVENT_WEATHER=fal
 
 ## Performance on localhost
 
-On 27 December 2026, Apache JMeter 5.6.3 sent three GET requests per loop to the local Docker stack. Each virtual user ran ten loops with a 250 ms pause per request and a three-second ramp-up per run. The sequence fetched the map HTML, the public event list and the recurrence result for event 2. This baseline preceded the final colour and layout changes.
+On 27 December 2026, Apache JMeter 5.6.3 sent three GET requests per loop to the local Docker stack. Each virtual user ran ten loops with a 250 ms pause per request and a three-second ramp-up per run. The sequence fetched the map HTML, the public event list and the recurrence result for event 2. This baseline preceded the interactive rainfall filters and GeoJSON export.
 
 | Virtual users | Requests | Failures | Mean (ms) | 95th percentile (ms) | Requests/s |
 | ---: | ---: | ---: | ---: | ---: | ---: |

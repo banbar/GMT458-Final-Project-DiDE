@@ -53,3 +53,15 @@ header button:focus-visible, .recurrence button:focus-visible {outline:3px solid
   .wx-top {flex-wrap:wrap;gap:5px}
 }
 @media(max-height:650px){.leaflet-popup-content {max-height:55vh}}
+
+.rain-total {margin-top:6px;color:#74ecd8;font-weight:700}
+.rain-controls:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.rain-controls label {font-size:12px;font-weight:600}
+.rain-controls select {display:block;width:100%;background:white;color:#0b3044;border:1px solid #a3c9c9;border-radius:6px;padding:6px}
+.recurrence [aria-live] b {display:block;margin:8px 0;font-size:15px;color:#0b3044}
+.rain-key {display:flex;flex-wrap:wrap;gap:6px;font-size:11px}
+.rain-key span {border-left:4px solid;padding-left:4px}
+.rain-chart {margin:6px 0;max-height:118px;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}
+.rain-chart div {display:grid;grid-template-columns:80px 1fr 60px;gap:5px;align-items:center;padding:3px 0}
+.rain-chart span:last-child {text-align:right}
+.rain-chart i {background:#007296;border-radius:3px;height:7px}

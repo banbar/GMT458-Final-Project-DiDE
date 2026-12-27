@@ -38,10 +38,14 @@ async function setup() {
     await db.query('COMMIT');
     const snapshot = require('../weather').createWeatherService();
     const {rows} = await db.query(`SELECT e.event_id,latitude,longitude,created_at FROM public.event e
-      JOIN public.dide_preview USING(event_id) WHERE weather->>'status' IS DISTINCT FROM 'ok'`);
+      JOIN public.dide_preview USING(event_id) WHERE weather->>'rain24' IS NULL`);
     for(const e of rows) {
       const weather = await snapshot(e.latitude,e.longitude,e.created_at.toISOString());
-      await db.query('UPDATE public.event SET weather=$1 WHERE event_id=$2 AND weather->>\'status\' IS DISTINCT FROM \'ok\'',[weather,e.event_id]);
+      if (weather.status==='ok') {
+        await db.query(`UPDATE public.event SET weather=CASE WHEN weather->>'status'='ok'
+          THEN weather || jsonb_build_object('rain24',$3::numeric) ELSE $1::jsonb END
+          WHERE event_id=$2 AND weather->>'rain24' IS NULL`,[weather,e.event_id,weather.rain24]);
+      } else await db.query('UPDATE public.event SET weather=$1 WHERE event_id=$2 AND weather IS NULL',[weather,e.event_id]);
       console.log('Preview weather',e.event_id,weather.status);
     }
   } finally { await db.end(); }

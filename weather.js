@@ -23,7 +23,7 @@ function createWeatherService(request = fetch, clock = Date.now) {
                                 : 'https://api.open-meteo.com/v1/forecast');
     url.search = new URLSearchParams({
       latitude: latitude.toFixed(2), longitude: longitude.toFixed(2),
-      start_date: day, end_date: day, timezone: 'GMT',
+      start_date: new Date(+time - 23 * 3600000).toISOString().slice(0,10), end_date: day, timezone: 'GMT',
       hourly: 'temperature_2m,precipitation,wind_speed_10m',
       temperature_unit: 'celsius', precipitation_unit: 'mm', wind_speed_unit: 'kmh'
     });
@@ -39,7 +39,13 @@ function createWeatherService(request = fetch, clock = Date.now) {
       const wind = hourly.wind_speed_10m[i];
       if (i < 0 || ![temperature, rain, wind].every(Number.isFinite) ||
           rain < 0 || wind < 0) throw new Error('missing_data');
-      return { ...base, status: 'ok', temperature, precipitation: rain, wind };
+      // Each timestamp marks the end of the preceding one-hour interval.
+      const samples = hourly.precipitation.slice(Math.max(0,i-23),i+1);
+      const complete = samples.length === 24 && samples.every((n,k) =>
+        Number.isFinite(n) && n>=0 && hourly.time[i-23+k] ===
+          new Date(+time-(23-k)*3600000).toISOString().slice(0,16));
+      const rain24 = complete ? Number(samples.reduce((a,b)=>a+b,0).toFixed(3)) : null;
+      return { ...base, status: 'ok', rain24, temperature, precipitation: rain, wind };
     } catch {
       return { ...base, status: 'unavailable' };
     }
