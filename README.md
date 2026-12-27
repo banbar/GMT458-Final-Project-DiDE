@@ -142,6 +142,38 @@ After verification, pushes to this fork’s submission branch can trigger Render
 1. Helmrich et al. (2021). [Opportunities for crowdsourcing in urban flood monitoring](https://doi.org/10.1016/j.envsoft.2021.105124). *Environmental Modelling & Software*, 143, 105124. [Scopus](https://www.scopus.com/pages/publications/85109590524).
 2. Goodchild, M. F. & Li, L. (2012). [Assuring the quality of volunteered geographic information](https://www.sciencedirect.com/science/article/pii/S2211675312000097). *Spatial Statistics*, 1, 110–120. [Institutional record and Scopus citations](https://asu.elsevierpure.com/en/publications/assuring-the-quality-of-volunteered-geographic-information/).
 
-## AI activity
+## AI Activity
 
-Link:
+Throughout this project, I used ChatGPT and Gemini as supporting tools to break down the assignment requirements, plan my workflow, and troubleshoot technical issues. I used them to understand unfamiliar concepts and debug specific problems as they came up.
+
+### How I Used AI
+
+At the start of the project, I used AI to turn the assignment guidelines into a step-by-step roadmap. Breaking the work into smaller milestones, from backend development to Docker, deployment, and JMeter testing, made the process much easier to manage.
+
+I also used AI as a sounding board to brainstorm practical extensions for the existing DiDE application. After comparing a few ideas, I decided to combine historical weather data for reported events with a spatial recurrence analysis.
+
+### What I Learned
+
+Working through the project with AI guidance gave me a much clearer picture of how a Node.js backend communicates with a PostgreSQL/PostGIS database in practice. I became more comfortable writing spatial queries, consuming external APIs, containerizing the application with Docker, and automating checks with GitHub Actions before deploying the tested commit manually on Render.
+
+On the testing side, I also gained hands-on experience with Apache JMeter, learning how to simulate concurrent users and interpret response times and throughput metrics.
+
+### Problems and Solutions
+
+One of the most time-consuming issues happened during deployment. Even though the application ran smoothly on my local machine, it failed to connect to the database once deployed on Render, throwing connection and SSL-related errors. By sharing the deployment logs with AI, I realized that my local database configuration did not account for Render's managed PostgreSQL requirements. I resolved the connection issue by configuring Render’s managed database URL through `DATABASE_URL` and checking the SSL settings used by the backend.
+
+Another tricky bug appeared when I tested the temporary point analysis feature as an anonymous visitor. Clicking on the map did nothing. At first, I assumed the new endpoint was failing, but after reviewing the frontend logic with AI, I saw that the original DiDE map click handler was tied directly to authenticated user roles. To avoid breaking the existing expert data-collection workflow, I added a separate map click listener specifically for preview users, which fixed the interaction.
+
+### Example Prompts
+
+The following prompts are paraphrased examples of how I interacted with AI during development.
+
+- *How can I organize the project requirements into a step-by-step workflow?*
+- *How can I connect a Node.js web application to a PostgreSQL database using environment variables?*
+- *How can I integrate historical weather information based on event coordinates and time?*
+- *How can I identify recurring events within a specific meter radius using PostGIS?*
+- *Why does my application work locally but fail with database/SSL errors during deployment on Render?*
+- *Why is my map click event not triggering for anonymous users in an authentication-based Leaflet setup?*
+- *How can I test my web application's performance using Apache JMeter?*
+
+[AI Link · Gemini conversation](https://share.gemini.google/hKXpvruUrC89)
