@@ -177,3 +177,5 @@ The following prompts are paraphrased examples of how I interacted with AI durin
 - *How can I test my web application's performance using Apache JMeter?*
 
 [AI Link · Gemini conversation](https://share.gemini.google/hKXpvruUrC89)
+
+Hüsamettin Mert Mutlu - 2200674058 - GMT 458 Final Project
