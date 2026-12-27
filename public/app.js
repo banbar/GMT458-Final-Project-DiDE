@@ -11623,7 +11623,12 @@ function setupTrial(button) {
     it: ['Prova punto','Clicca · Annulla','Entro 100 m','segnalazioni','Punto temporaneo. Nessun salvataggio.','Dati non disponibili.']
   };
   const strings = () => words[String(window.getLanguage?.() || 'tr').toLowerCase()] || words.en;
+  function onTrialClick(e) {
+    if (previewArmed && APP_CONFIG.publicPreview) button.tryAt(e.latlng);
+  }
   function arm(value) {
+    map?.off('click', onTrialClick);
+    if (value) map?.on('click', onTrialClick);
     previewArmed = value;
     button.textContent = strings()[Number(value)];
     button.setAttribute('aria-pressed', String(value));
@@ -14880,7 +14885,6 @@ function attachMapClickForLoggedIn(){
   
   map.on('click', (e) => {
     if (APP_CONFIG.publicPreview) {
-      if (previewArmed) document.getElementById('preview-info')?.tryAt(e.latlng);
       return;
     }
     // restrictGNSS=true: olay yalnızca GPS butonu ile eklenebilir.
