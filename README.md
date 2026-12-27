@@ -1,5 +1,13 @@
 # DiDE Ankara | Weather and nearby reports
 
+**[Open the live map](https://dide-ankara.onrender.com/)** · [Passing CI run](https://github.com/mert0037/GMT458-Final-Project-DiDE/actions/runs/52129301737) · [Render configuration](render.yaml)
+
+1. Open the upper-right blue marker near the Rectorate on the Beytepe campus. Select EN for English or keep Turkish.
+2. Check Demo 2, dated 12 May 2025. The saved Open-Meteo estimate shows 17.7 °C, 0 mm precipitation and 7 km/h wind.
+3. Select **Yakındaki tekrarları incele** to draw the 100 m circle. The two sample reports fall on 10 and 12 May. Select the earlier marker to see why only one date counts at that point in time.
+
+The HTTPS preview runs on Render in Frankfurt with a separate PostGIS database. Both reports are fictional. The public demo is read-only. Use Docker below for sign-in and data entry. The pgAdmin example below comes from the local database, where event 2 is a different report. Allow about a minute for a cold start. The free database expires on 26 January 2027.
+
 GMT458 Web GIS · Hacettepe University · 2200674058
 
 A puddle is reported at 12:56. Was there precipitation around that time? Has anyone reported the same problem on another day within walking distance? Open a marker to inspect the saved weather, then check the surrounding 100 m for reports of the same type.
