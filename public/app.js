@@ -213,6 +213,21 @@ async function loadAppConfig() {
       config.multimedia = (config.multimedia === true);
       config.contacts = Array.isArray(config.contacts) ? config.contacts : [];
       APP_CONFIG = { ...APP_CONFIG, ...config };
+      if (config.publicPreview && !document.getElementById('preview-info')) {
+        const login = document.getElementById('btn-open-login');
+        if (login) {
+          login.style.setProperty('display','none','important');
+          const info = document.createElement('a');
+          info.id = 'preview-info';
+          info.className = 'btn';
+          info.textContent = 'Demo';
+          info.title = 'Beytepe · 12 May 2025 · Read-only / Salt okunur';
+          info.href = 'https://github.com/mert0037/GMT458-Final-Project-DiDE/tree/2200674058-weather-integration#nearby-recurrence';
+          info.target = '_blank';
+          info.rel = 'noopener';
+          login.after(info);
+        }
+      }
       console.log('[CONFIG] polygonTable =', APP_CONFIG.polygonTable, '| polygonPk1 =', APP_CONFIG.polygonPk1);
       // HIZ: grid (aggregation layer) GeoJSON'u config gelir gelmez arka planda indirilmeye
       // başlar; olaylar / katmanlar yüklenirken hazır olur (bir kez indirilir, giriş-çıkışta

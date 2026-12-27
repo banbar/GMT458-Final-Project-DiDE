@@ -18,3 +18,7 @@
 **/*.key
 **/*.pem
 **/node_modules
+!docker/render.cjs
+!docs/
+!docs/initial_setup/
+!docs/initial_setup/1_database_tables.sql

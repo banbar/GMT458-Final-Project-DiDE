@@ -20,6 +20,14 @@ const mimeTypes = require('mime-types');
 
 
 const app = express();
+const publicPreview = process.env.DIDE_PUBLIC_PREVIEW === 'true';
+if (publicPreview) {
+  app.use((req,res,next) => {
+    if (!['GET','HEAD','OPTIONS'].includes(req.method) || /^\/api\/(auth|admin)(\/|$)/i.test(req.path))
+      return res.status(403).json({error:'read_only_preview'});
+    next();
+  });
+}
 
 /* ===================== GENEL ===================== */
 const PORT = parseInt(process.env.PORT, 10);
@@ -4169,6 +4177,7 @@ app.get('/api/config', (_req, res) => {
   const mapZoom = parseInt(process.env.MAP_INITIAL_ZOOM, 10);
 
   res.json({
+    publicPreview,
     siteTitle: process.env.SITE_TITLE,
     siteLogoUrl: process.env.SITE_LOGO_URL,
     allowedDomains: ALLOWED_EMAIL_DOMAINS.length > 0 ? ALLOWED_EMAIL_DOMAINS : null,

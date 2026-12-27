@@ -1,0 +1,50 @@
+databases:
+  - name: dide-ankara-db
+    databaseName: dide_ankara
+    user: dide
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: dide-ankara
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: 2200674058-weather-integration
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/events_all
+    dockerCommand: node docker/render.cjs
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dide-ankara-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DIDE_MAIL_SEED
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: SITE_TITLE
+        value: DiDE Ankara
+      - key: DEFAULT_LANG
+        value: TR
+      - key: MAP_INITIAL_LAT
+        value: "39.8672"
+      - key: MAP_INITIAL_LNG
+        value: "32.7343"
+      - key: MAP_INITIAL_ZOOM
+        value: "17"
+      - key: CASE_STUDY
+        value: Hacettepe
+      - key: OSRM_AUTOSTART
+        value: "false"
+      - key: OPEN_DATA
+        value: "false"
+      - key: RESTRICT_GNSS
+        value: "false"
+      - key: EVENT_TYPE_VALIDITY_UNITS
+        value: days;months;seconds
