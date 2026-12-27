@@ -107,10 +107,34 @@ Our [GitHub Actions workflow](.github/workflows/time-machine.yml) runs the tests
 
 ## 7. AI use
 
-[Personal reflection and prompts](timeline/AI.md).
+## 8. Pull Request
 
+We created a new branch called 2220674058-time-machine
+and submitted our contribution to the original DiDE
+repository.
 
----
+We used the main branch as the target because the original
+repository does not have a master branch.
+
+GitHub showed that there were no merge conflicts.
+The GitGuardian security check also passed.
+
+[Pull Request #13](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/13)
+
+![Pull Request](images/ss/pr.png)
+
+## 9. Conclusion
+
+In this project, we developed a tool to explore
+environmental reports over time. We added an interactive
+map, a timeline and a period comparison feature.
+
+We tested our application with synthetic data and
+published it on Render. We learned how to use Docker,
+GitHub Actions and JMeter in a Web GIS project.
+
+In the future, we can improve the application by using
+larger datasets and adding more spatial analysis tools.
 
 ## Original DiDE documentation
 
