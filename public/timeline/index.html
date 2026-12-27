@@ -2,25 +2,25 @@
 <title>DiDE • Environmental Time Machine</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css">
 <script src="leaflet.js"></script><script src="leaflet-heat.js"></script><script type="module" src="app.mjs"></script></head>
 <body>
-<header><nav><b>◈ DiDE</b><span>Digital Detectives of Environment</span><button id="sample">Ankara sample</button><button id="load">Open GeoJSON</button><input id="file" type="file" accept=".json,.geojson" hidden></nav></header>
+<header><nav><b><svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M2 21L18 30L34 21M2 15L18 24L34 15" stroke="#41dec3" stroke-width="2.5"/><path d="M2 9L18 1L34 9L18 18Z" fill="#41dec3"/><circle cx="18" cy="9" r="3" fill="#092233"/></svg>DiDE</b><span>Digital Detectives of Environment</span><button id="lang">TR</button><button id="theme" aria-label="Switch theme">☀</button><button id="sample">Ankara sample</button><button id="load">＋ Open GeoJSON</button><input id="file" type="file" accept=".json,.geojson" hidden></nav></header>
 <main>
-<div class="headline"><div><h1>Environmental Time Machine</h1><p id="info" role="status">Loading…</p></div>
+<div class="headline"><div><div class="author"><strong>Utku Keklik</strong><span>2220674058</span><small>GMT458</small></div><h1>Environmental Time Machine</h1><p id="info" role="status">Loading…</p></div>
 <div class="row"><label>Group by <select id="unit"><option value="month">Month</option><option value="year">Year</option></select></label><label>Event type <select id="type"></select></label></div></div>
-<section class="layout"><article>
-<div class="mapbar"><strong id="period"></strong><div class="row"><label><input type="checkbox" id="heat" checked> Heat</label><label><input type="checkbox" id="dots" checked> Points</label><label title="Send visible tile requests to OpenStreetMap"><input type="checkbox" id="osm"> OSM streets</label><button id="fit">Fit</button></div></div>
-<div id="map" aria-label="Map of selected period"></div>
-<div class="legend"><span>● Selected period</span><span>○ Reference</span><span id="density">Low <i></i> High density</span></div>
+<section class="layout"><article id="atlas">
+<div class="mapbar"><strong id="period"></strong><div class="row"><label><input type="checkbox" id="heat" checked> Heat</label><label><input type="checkbox" id="dots" checked> Points</label><label title="Send visible tile requests to OpenStreetMap"><input type="checkbox" id="osm"> OSM streets</label><button id="swipe" aria-pressed="false">Split</button><button id="fit">Fit</button><button id="expand" aria-label="Expand map">⛶</button></div></div>
+<div id="stage"><div id="map" aria-label="Map of selected period"></div><div id="mask" hidden><div id="refmap"></div></div><div id="pair" hidden><b id="leftdate"></b><b id="rightdate"></b><input type="range" id="divider" aria-label="Compare maps" min="0" max="100" value="50"></div></div>
+<div class="legend" aria-live="off"><span id="legNow"></span><span id="legBase"></span><span id="density">Low <i></i> High density</span></div>
 </article>
 <aside><div class="head">Period comparison</div>
-<label>Reference <select id="base"></select></label>
-<div class="numbers"><div><b id="current"></b>Selected</div><div><b id="previous"></b>Reference</div><div><b id="change"></b>Change</div></div>
-<h2>Change by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Ref.</th><th>Now</th><th>Δ</th></tr></thead><tbody id="zones"></tbody></table></div>
+<label>Compare with <select id="base"></select></label>
+<div class="numbers"><div><b id="current"></b><span id="nowLabel"></span></div><div><b id="previous"></b><span id="baseLabel"></span></div><div><b id="change"></b>Change <span id="percent"></span></div></div>
+<h2>Change by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th id="colBase"></th><th id="colNow"></th><th>Δ</th></tr></thead><tbody id="zones"></tbody></table></div>
 <p id="insight"></p>
 </aside></section>
 <article class="time">
 <div class="row"><button id="play">▶ Play</button><button id="back" aria-label="Previous period">←</button><button id="next" aria-label="Next period">→</button>
 <select id="speed" aria-label="Playback speed"><option value="2000">0.5×</option><option value="1000" selected>1×</option><option value="500">2×</option></select>
-<strong id="when"></strong><button id="csv">Save trend CSV</button></div>
+<strong id="when"></strong><button id="csv">↓ Save trend CSV</button></div>
 <div id="bars" aria-label="Report counts by period"></div><input type="range" min="0" id="slider" aria-label="Selected period"><div id="limits"></div>
 </article>
 <p class="hint" id="hint">Report dates use UTC. Empty periods mean no records in the file. OSM streets requests tiles for the visible area.</p>

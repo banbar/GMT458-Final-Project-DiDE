@@ -14,6 +14,22 @@ We want to know when and where people send more reports. DiDE already has date f
 
 We use 521 artificial reports around Ankara to test the tool. We made up the five areas for this example. We see 24 reports in November 2026 and 36 in December. We get 36 − 24 = 12 more reports, or 50% more. Centre goes from 5 to 15. This helps us see where most of the change comes from. These numbers tell us about the sample only. More people may use the app, or someone may enter an old event today. We cannot say that pollution went up by 50%.
 
+<!-- tm-v2 -->
+<!-- tm-v3 -->
+### Compare two maps
+
+We click **Split** and move the handle. The left side shows the comparison period. The right side shows the selected period. Both maps move together. We show the dates next to the colours so we can also compare months that are far apart. On a phone, we move the slider just below the map. We can see where the points change and check the numbers in the table. In the sample, the count goes from 24 to 36. We show +50% because 12 divided by 24 is 0.5. We leave the percentage blank when the reference is zero or missing.
+
+![November and December in split view](images/ss/split.png)
+
+We use **TR** or **EN** to change the main controls. We can change the theme or expand the map. We press Escape to return. [Light theme](images/ss/light.png)
+
+### Deployment test
+
+The first GitHub Actions run stopped during the Docker check. We saw curl error 56. We added more retries with a short delay and the next run passed. In run 3, GitHub Actions sent a request to Render after the tests. Render showed commit 851e3dd as Live with Deploy Hook as the trigger.
+
+[Live demo](https://dide-time-2220674058.onrender.com/timeline/) · [HTTPS](images/ss/https.png) · [Location test](images/ss/location.png) · [First deployment](images/ss/render.png)
+
 ## 2. Why we use a map and a chart
 
 Multimäki and colleagues [1] study how people read changes in animated maps. It can be hard to remember many moving points. We keep a second period on the map and show the difference in a table. A user can stop the animation and check the numbers.
