@@ -1,0 +1,5 @@
+sampler,requests,errors,mean_ms,p95_nearest_rank_ms
+01 Map,250,0,14.20,39
+02 Events,250,0,49.36,87
+03 Recurrence,250,0,43.26,95
+Total,750,0,35.61,84

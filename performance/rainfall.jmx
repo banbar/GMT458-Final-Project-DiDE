@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+<hashTree>
+ <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="DiDE Ankara | Local read-only benchmark" enabled="true">
+  <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="Variables"><collectionProp name="Arguments.arguments"/></elementProp>
+ </TestPlan>
+ <hashTree>
+  <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Local map readers" enabled="true">
+   <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+   <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Repeat">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <stringProp name="LoopController.loops">${__P(loops,10)}</stringProp>
+   </elementProp>
+   <stringProp name="ThreadGroup.num_threads">${__P(users,5)}</stringProp>
+   <stringProp name="ThreadGroup.ramp_time">3</stringProp>
+   <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  </ThreadGroup>
+  <hashTree>
+   <ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="250 ms pause" enabled="true"><stringProp name="ConstantTimer.delay">250</stringProp></ConstantTimer>
+   <hashTree/>
+   <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="01 Map" enabled="true">
+    <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+    <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+    <stringProp name="HTTPSampler.port">33068</stringProp>
+    <stringProp name="HTTPSampler.protocol">http</stringProp>
+    <stringProp name="HTTPSampler.path">/</stringProp>
+    <stringProp name="HTTPSampler.method">GET</stringProp>
+    <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+    <stringProp name="HTTPSampler.connect_timeout">4000</stringProp>
+    <stringProp name="HTTPSampler.response_timeout">8000</stringProp>
+   </HTTPSamplerProxy>
+   <hashTree>
+    <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Body contains site-title" enabled="true">
+     <collectionProp name="Asserion.test_strings"><stringProp name="1">site-title</stringProp></collectionProp>
+     <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+     <boolProp name="Assertion.assume_success">false</boolProp>
+     <intProp name="Assertion.test_type">16</intProp>
+    </ResponseAssertion>
+    <hashTree/>
+   </hashTree>
+   <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="02 Events" enabled="true">
+    <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+    <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+    <stringProp name="HTTPSampler.port">33068</stringProp>
+    <stringProp name="HTTPSampler.protocol">http</stringProp>
+    <stringProp name="HTTPSampler.path">/api/events_all</stringProp>
+    <stringProp name="HTTPSampler.method">GET</stringProp>
+    <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+    <stringProp name="HTTPSampler.connect_timeout">4000</stringProp>
+    <stringProp name="HTTPSampler.response_timeout">8000</stringProp>
+   </HTTPSamplerProxy>
+   <hashTree>
+    <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Body contains event_id" enabled="true">
+     <collectionProp name="Asserion.test_strings"><stringProp name="1">event_id</stringProp></collectionProp>
+     <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+     <boolProp name="Assertion.assume_success">false</boolProp>
+     <intProp name="Assertion.test_type">16</intProp>
+    </ResponseAssertion>
+    <hashTree/>
+   </hashTree>
+   <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="03 Recurrence" enabled="true">
+    <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+    <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+    <stringProp name="HTTPSampler.port">33068</stringProp>
+    <stringProp name="HTTPSampler.protocol">http</stringProp>
+    <stringProp name="HTTPSampler.path">/api/event/${__P(eventId,2)}/recurrence?radius=250&amp;days=30</stringProp>
+    <stringProp name="HTTPSampler.method">GET</stringProp>
+    <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+    <stringProp name="HTTPSampler.connect_timeout">4000</stringProp>
+    <stringProp name="HTTPSampler.response_timeout">8000</stringProp>
+   </HTTPSamplerProxy>
+   <hashTree>
+    <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Body contains reports" enabled="true">
+     <collectionProp name="Asserion.test_strings"><stringProp name="1">reports</stringProp></collectionProp>
+     <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+     <boolProp name="Assertion.assume_success">false</boolProp>
+     <intProp name="Assertion.test_type">16</intProp>
+    </ResponseAssertion>
+    <hashTree/>
+   </hashTree>
+  </hashTree>
+ </hashTree>
+</hashTree>
+</jmeterTestPlan>
+

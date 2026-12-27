@@ -1,6 +1,7 @@
 // index.js 
 require('dotenv').config();
 const express = require('express');
+const weatherSnapshot = require('./weather').createWeatherService();
 const { Pool } = require('pg');
 const cors = require('cors');
 const path = require('path');
@@ -19,6 +20,14 @@ const mimeTypes = require('mime-types');
 
 
 const app = express();
+const publicPreview = process.env.DIDE_PUBLIC_PREVIEW === 'true';
+if (publicPreview) {
+  app.use((req,res,next) => {
+    if (!['GET','HEAD','OPTIONS'].includes(req.method) || /^\/api\/(auth|admin)(\/|$)/i.test(req.path))
+      return res.status(403).json({error:'read_only_preview'});
+    next();
+  });
+}
 
 /* ===================== GENEL ===================== */
 const PORT = parseInt(process.env.PORT, 10);
@@ -3459,6 +3468,9 @@ async function ensureDbSqlHelpers() {
   //  - Bir kullanıcı olaya KATILDIĞINDA (agree) o anki tarihe güncellenir; böylece
   //    olayın süresi, bağlı olduğu olay türünün süresi kadar UZAR.
   //  - created_at HİÇ değişmez (ilk gönderim tarihi korunur).
+  await run('event recurrence index', 'CREATE INDEX IF NOT EXISTS event_active_geog_gix ON public.event USING GIST ((geom::geography)) WHERE coalesce(active,true)');
+  await run('observation time', 'ALTER TABLE public.event ADD COLUMN IF NOT EXISTS occurred_at timestamptz');
+  await run('event weather', 'ALTER TABLE public.event ADD COLUMN IF NOT EXISTS weather jsonb');
   await run('event add last_agreed_date',          `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS last_agreed_date timestamptz`);
 
   // direction: gönderinin eklendiği andaki kullanıcı/cihaz YÖNÜ (azimut).
@@ -4166,6 +4178,7 @@ app.get('/api/config', (_req, res) => {
   const mapZoom = parseInt(process.env.MAP_INITIAL_ZOOM, 10);
 
   res.json({
+    publicPreview,
     siteTitle: process.env.SITE_TITLE,
     siteLogoUrl: process.env.SITE_LOGO_URL,
     allowedDomains: ALLOWED_EMAIL_DOMAINS.length > 0 ? ALLOWED_EMAIL_DOMAINS : null,
@@ -4735,6 +4748,54 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
   }
 });
 
+// Same event type means all candidates share the anchor's visibility.
+app.get('/api/event/:id/recurrence', tryAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647)
+    return res.sendStatus(400);
+  const radius = req.query.radius ?? '100', days = req.query.days ?? '90';
+  if (!['50','100','250','500'].includes(radius) || !['7','30','90'].includes(days))
+    return res.status(400).json({error:'invalid_scope'});
+  res.set('Cache-Control','private, no-store');
+  try {
+    await deactivateExpiredEvents();
+    const result = await pool.query(`
+      WITH anchor AS (
+        SELECT a.event_type, a.geom,
+               coalesce(a.occurred_at,(a.weather->>'eventTime')::timestamptz, a.created_at) AS at_time
+        FROM public.event a
+        LEFT JOIN public.event_type t ON t.event_type_id = a.event_type
+        WHERE a.event_id = $1 AND coalesce(a.active,true) AND a.geom IS NOT NULL
+          AND ($2::boolean OR CASE WHEN t.public_ IS TRUE THEN $3::boolean ELSE $4::boolean END)
+      ), nearby AS (
+        SELECT b.event_id, ST_X(b.geom) AS lon, ST_Y(b.geom) AS lat,
+               b.weather->'rain24' AS rain, coalesce(b.occurred_at,(b.weather->>'eventTime')::timestamptz,b.created_at) AS ts,
+               a.at_time
+        FROM anchor a JOIN public.event b
+          ON b.event_type = a.event_type
+         AND coalesce(b.active,true)
+         AND ST_DWithin(b.geom::geography,a.geom::geography,$5::float8)
+      ), days AS (
+        SELECT (ts AT TIME ZONE 'Europe/Istanbul')::date AS day, count(*)::int AS reports,
+               json_agg(json_build_object('id',event_id,'lat',lat,'lon',lon,'time',ts,'rain24',rain) ORDER BY ts DESC,event_id) AS samples
+        FROM nearby WHERE ts <= at_time
+          AND (ts AT TIME ZONE 'Europe/Istanbul')::date >=
+              (at_time AT TIME ZONE 'Europe/Istanbul')::date - ($6::integer - 1)
+        GROUP BY 1
+      )
+      SELECT day::text, reports, samples FROM days ORDER BY day DESC
+    `,[id,Boolean(req.user),SHOW_GOOD_EVENTS_ON_LOGIN,SHOW_BAD_EVENTS_ON_LOGIN,+radius,+days]);
+    if (!result.rowCount) return res.sendStatus(404);
+    const samples = result.rows.flatMap(row=>row.samples.map(x=>({...x,day:row.day})));
+    res.json({radius:+radius,windowDays:+days,samples, days:result.rows.map(({day,reports})=>({day,reports})),
+      reports:result.rows.reduce((sum,r)=>sum+r.reports,0)});
+  } catch (e) {
+    console.warn('recurrence lookup failed',e.code || e.name);
+    res.status(500).json({error:'recurrence_failed'});
+  }
+});
+
+
 app.get('/api/events_all', tryAuth, async (req, res) => {
   const isAnon = !req.user;
 
@@ -4770,6 +4831,7 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         l.valid_time          AS event_type_valid_time,
         o.description,
         o.direction,
+        o.weather, coalesce(o.occurred_at,(o.weather->>'eventTime')::timestamptz,o.created_at) AS occurred_at,
         o.created_by_id              AS created_by_id,
         o.created_by_name            AS created_by_username,
         o.created_by_role_name       AS created_by_role_name,
@@ -6210,7 +6272,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 11; // next placeholder index after $10 (direction)
+    let pkIdx = 13; // optional polygon keys follow the weather snapshot
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6241,15 +6303,30 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
       }
     }
 
+    const observed = req.body.occurred_at ?? new Date().toISOString();
+    const instant = new Date(observed);
+    if (typeof observed !== 'string' || !Number.isFinite(+instant) || instant.toISOString()!==observed ||
+        +instant>Date.now() || instant.getUTCFullYear()<1940)
+      return res.status(400).json({error:'invalid_event_time'});
+    let weather = null;
+    if (req.body.include_weather === true && process.env.EVENT_WEATHER !== 'false') {
+      try {
+        weather = await weatherSnapshot(lat, lng, observed);
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        return res.status(400).json({ error: err.message });
+      }
+    }
+
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction, weather, occurred_at${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11::jsonb, $12::timestamptz${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, weather, observed, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
 
@@ -6259,7 +6336,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // Yeni olay eklendi → ekleyen kullanıcının istatistiklerini güncelle
     try { await recomputeUserStats(req.user.id); } catch {}
 
-    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction });
+    res.json({ success: true, event_id, weather, photo_urls: photoUrls, video_urls: videoUrls, direction });
   } catch (e) {
     console.error('submit_olay error:', e);
     res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
@@ -6271,16 +6348,17 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'gecersiz_id', message: getErrorMessage(req, 'gecersiz_id') });
 
   // Olayda zaten kayıtlı medya (MULTIMEDIA=false kuralı için)
-  let existingPhotos = [], existingVideos = [];
+  let existingPhotos = [], existingVideos = [], previousEvent;
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT latitude, longitude, weather, created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
 
     const evt = ownerCheck.rows[0];
+    previousEvent = evt;
     existingPhotos = parseJsonText(evt.photo_urls);
     existingVideos = parseJsonText(evt.video_urls);
     const isMine = (evt.created_by_id === req.user.id) || (evt.created_by_name === req.user.username);
@@ -6383,6 +6461,14 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   }
 
   try {
+    // Never display a snapshot from a previous location.
+    if (latitude != null || longitude != null) {
+      const x = parseFloat(longitude ?? previousEvent.longitude);
+      const y = parseFloat(latitude ?? previousEvent.latitude);
+      if (x !== Number(previousEvent.longitude) || y !== Number(previousEvent.latitude)) {
+        fields.push("occurred_at=coalesce(occurred_at,(weather->>'eventTime')::timestamptz,created_at)",'weather=NULL');
+      }
+    }
     let where = `event_id=$${idx++} AND COALESCE(active,true)=true`;
     vals.push(id);
 

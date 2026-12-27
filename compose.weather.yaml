@@ -1,0 +1,69 @@
+name: dide-ankara-weather
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    environment:
+      POSTGRES_USER: dide
+      POSTGRES_DB: dide_ankara
+      POSTGRES_PASSWORD: ${DIDE_DB_PASSWORD:?missing database password}
+    ports:
+      - "127.0.0.1:55461:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/90-dide.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dide -d dide_ankara && psql -U dide -d dide_ankara -c 'SELECT 1 FROM public.event LIMIT 0'"]
+      interval: 4s
+      timeout: 5s
+      retries: 35
+  mail:
+    image: axllent/mailpit
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_SMTP_DISABLE_RDNS: "1"
+    ports:
+      - "127.0.0.1:8026:8025"
+  web:
+    image: dide-ankara-weather:local
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+    environment:
+      PORT: "3000"
+      CORS_ORIGIN: http://127.0.0.1:33061,http://localhost:33061
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: dide
+      PGDATABASE: dide_ankara
+      PGPASSWORD: ${DIDE_DB_PASSWORD:?missing database password}
+      JWT_SECRET: ${DIDE_JWT:?missing signing key}
+      EMAIL_ENCRYPTION_KEY: ${DIDE_EMAIL_KEY:?missing email key}
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      SMTP_USER: dide@example.test
+      SMTP_PASS: local-mailpit
+      SMTP_FROM_EMAIL: dide@example.test
+      SMTP_FROM_NAME: DiDE Ankara
+      SITE_TITLE: DiDE Ankara
+      DEFAULT_LANG: TR
+      CASE_STUDY: Hacettepe
+      OSRM_AUTOSTART: "false"
+      OPEN_DATA: "false"
+      restrictGNSS: "false"
+      EVENT_TYPE_VALIDITY_UNITS: days;months;seconds
+    ports:
+      - "127.0.0.1:33061:3000"
+    volumes:
+      - uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/events_all').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+volumes:
+  pgdata:
+  uploads:

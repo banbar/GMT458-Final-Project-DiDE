@@ -1,6 +1,28 @@
 const FETCH_CREDENTIALS = 'include';
 let currentUser = null;
 let editingEventId = null;
+
+
+function weatherCard(w, observed) {
+  if (!w) return observed ? '<small>'+escapeHtml(new Date(observed).toLocaleString())+'</small>' : '';
+  const date = value => escapeHtml(new Date(value).toLocaleString([], {
+    dateStyle: 'medium', timeStyle: 'short'
+  }));
+  const valid = w.status === 'ok' && [w.temperature,w.precipitation,w.wind].every(Number.isFinite);
+  return `<section class="event-weather">
+    <div class="wx-top"><div><b>${t('wxTitle')}</b><time>${date(w.eventTime)}</time></div>
+      ${valid ? `<strong>${w.temperature} °C</strong>` : ''}
+    </div>
+    ${valid ? `<div class="wx-metrics">
+      <span>${t('wxPrecip')}<b>${w.precipitation} mm</b></span>
+      <span>${t('wxWind')}<b>${w.wind} km/h</b></span>
+    </div>` : t('wxMissing')}
+    <div class="rain-total">24 h · ${Number.isFinite(w.rain24)?w.rain24+' mm':'—'}</div>
+    <small>${t('wxModel')} · ${date(w.hour)} ·
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+    </small></section>`;
+}
+
 const eventIndex = new Map();
 
 /* ==================== POLYGON STATE (VG0-VG3) ==================== */
@@ -188,6 +210,17 @@ async function loadAppConfig() {
       config.multimedia = (config.multimedia === true);
       config.contacts = Array.isArray(config.contacts) ? config.contacts : [];
       APP_CONFIG = { ...APP_CONFIG, ...config };
+      if (config.publicPreview && !document.getElementById('preview-info')) {
+        const login = document.getElementById('btn-open-login');
+        if (login) {
+          login.style.setProperty('display','none','important');
+          const info = document.createElement('button');
+          info.id = 'preview-info';
+          info.className = 'btn';
+          setupTrial(info);
+          login.after(info);
+        }
+      }
       console.log('[CONFIG] polygonTable =', APP_CONFIG.polygonTable, '| polygonPk1 =', APP_CONFIG.polygonPk1);
       // HIZ: grid (aggregation layer) GeoJSON'u config gelir gelmez arka planda indirilmeye
       // başlar; olaylar / katmanlar yüklenirken hazır olur (bir kez indirilir, giriş-çıkışta
@@ -6990,7 +7023,8 @@ function addEventMarkerToLayer(e){
       <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
     </div>
     ${turHtml}
-    <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+    <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather,e.occurred_at)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7162,7 +7196,8 @@ function syncEventsMapWithFilteredEvents(){
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather,e.occurred_at)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7541,7 +7576,8 @@ function syncRegionsEventMarkers() {
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather,e.occurred_at)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7744,7 +7780,8 @@ function syncEventsMapWithSelection() {
         <span class="badge ${e.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e.is_mine ? t('mine') : t('other')}</span>
       </div>
       ${turHtml}
-      <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      <div class="popup-body"><b>${t('description')}:</b> ${e.description  ? escapeHtml(e.description) : ''}</div>
+        ${weatherCard(e.weather,e.occurred_at)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -11576,6 +11613,191 @@ async function populateEventMedia(container, evt){
     console.error('populateEventMedia error:', err);
   }
 }
+// Each popup owns its own layer and request. Closing it removes both.
+// Preview only. The selected position never leaves this browser.
+let previewArmed = false;
+function setupTrial(button) {
+  const words = {
+    tr: ['Nokta dene','Haritaya tıkla · İptal','100 m içinde','bildirim','Geçici nokta. Kaydedilmez.','Veri hazır değil.'],
+    en: ['Try point','Click map · Cancel','Within 100 m','reports','Temporary point. Nothing is saved.','Data unavailable.'],
+    it: ['Prova punto','Clicca · Annulla','Entro 100 m','segnalazioni','Punto temporaneo. Nessun salvataggio.','Dati non disponibili.']
+  };
+  const strings = () => words[String(window.getLanguage?.() || 'tr').toLowerCase()] || words.en;
+  function onTrialClick(e) {
+    if (previewArmed && APP_CONFIG.publicPreview) button.tryAt(e.latlng);
+  }
+  function arm(value) {
+    map?.off('click', onTrialClick);
+    if (value) map?.on('click', onTrialClick);
+    previewArmed = value;
+    button.textContent = strings()[Number(value)];
+    button.setAttribute('aria-pressed', String(value));
+    if (map) map.getContainer().style.cursor = value ? 'crosshair' : '';
+  }
+  button.type = 'button';
+  button.style.maxWidth = '9em';
+  button.style.whiteSpace = 'normal';
+  button.style.lineHeight = '1.1';
+  arm(false);
+  button.addEventListener('click', () => {
+    if (!map) return;
+    map.closePopup();
+    arm(!previewArmed);
+  });
+  document.addEventListener('keydown', e => { if (previewArmed && e.key === 'Escape') arm(false); });
+  for (const id of ['lang-default','lang-en']) {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(() => arm(false), 100));
+  }
+  button.tryAt = point => {
+    arm(false);
+    const t = strings();
+    const distances = [];
+    for (const row of eventIndex.values()) {
+      const lat = parseFloat(row.latitude), lon = parseFloat(row.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon))
+        distances.push(map.distance(point, [lat,lon]));
+    }
+    const hits = distances.filter(d => d <= 100).sort((a,b) => a-b);
+    const panel = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = distances.length ? t[2] + ' · ' + hits.length + ' ' + t[3] : t[5];
+    panel.append(title, document.createElement('br'));
+    if (hits.length) panel.append(hits.map(d => Math.round(d) + ' m').join(' · '), document.createElement('br'));
+    panel.append(t[4]);
+    const layer = L.layerGroup([
+      L.circle(point,{radius:100,color:'#007e78',weight:2,dashArray:'5 4',interactive:false}),
+      L.circleMarker(point,{radius:5,color:'#102d44',fillOpacity:1,interactive:false})
+    ]).addTo(map);
+    L.popup().setLatLng(point).setContent(panel).once('remove', () => layer.remove()).openOn(map);
+  };
+}
+
+
+function attachRecurrence(content, marker, evt) {
+  if (!evt.event_type_id) return;
+  const section = document.createElement('section');
+  section.className = 'recurrence';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t('repeatCheck');
+  button.setAttribute('aria-expanded','false');
+  const panel = document.createElement('div');
+  panel.setAttribute('aria-live','polite');
+  section.append(button,panel);
+  const ref = content.querySelector('.event-weather, .popup-body');
+  (content.querySelector('.event-weather') || ref).after(section);
+  const controls = document.createElement('div');
+  controls.className='rain-controls';
+  function choice(label,values,selected,unit) {
+    const field=document.createElement('label');
+    field.textContent=label;
+    const select=document.createElement('select');
+    for(const n of values) select.add(new Option(n+' '+unit,String(n),false,n===selected));
+    field.append(select);
+    controls.append(field);
+    select.onchange=load;
+    return select;
+  }
+  const radius=choice(t('rainRadius'),[50,100,250,500],100,'m');
+  const days=choice(t('rainWindow'),[7,30,90],90,t('rainDay'));
+  controls.hidden=true;
+  panel.before(controls);
+  let layer, request;
+  function reset(){
+    request?.abort();
+    request=null;
+    layer?.remove();
+    layer=null;
+    panel.replaceChildren();
+  }
+  function close(){
+    reset();
+    controls.hidden=true;
+    button.setAttribute('aria-expanded','false');
+    button.textContent=t('repeatCheck');
+  }
+  marker.once('popupclose',close);
+  button.onclick=()=>{if(request){close();marker.getPopup()?.update()}else load()};
+  async function load(){
+    reset();
+    const job=request=new AbortController();
+    controls.hidden=false;
+    button.setAttribute('aria-expanded','true');
+    button.textContent=t('repeatClose');
+    panel.textContent='…';
+    try {
+      const query=new URLSearchParams({radius:radius.value,days:days.value});
+      const response=await fetch('/api/event/'+evt.event_id+'/recurrence?'+query,{signal:job.signal});
+      if(!response.ok) throw Error('recurrence');
+      const data=await response.json();
+      if(request!==job || !marker.isPopupOpen())return;
+      layer=L.layerGroup().addTo(map);
+      L.circle(marker.getLatLng(),{radius:data.radius,interactive:false,color:'#08766e',
+        weight:2,fillOpacity:0.07,dashArray:'6 4'}).addTo(layer);
+      const colors=['#007296','#b86612','#667584'];
+      const groups=new Map(data.days.map(d=>[d.day,[]]));
+      for(const x of data.samples){
+        groups.get(x.day).push(x.rain24);
+        const kind=Number.isFinite(x.rain24)?(x.rain24>0?0:1):2;
+        L.circleMarker([x.lat,x.lon],{interactive:false,radius:13,weight:4,
+          color:colors[kind],fillOpacity:0.16}).addTo(layer);
+      }
+      // Use one maximum per local date so repeated reports never sum overlapping windows.
+      const rows=data.days.map(d=>{
+        const values=groups.get(d.day);
+        const valid=values.filter(Number.isFinite);
+        const max=valid.reduce((a,b)=>Math.max(a,b),0);
+        return {...d,mm:max>0 || valid.length===values.length ? max:null};
+      });
+      const wet=rows.filter(d=>d.mm>0).length, dry=rows.filter(d=>d.mm===0).length;
+      const known=wet+dry;
+      const peak=rows.reduce((p,d)=>Math.max(p,d.mm||0),1);
+      panel.replaceChildren();
+      const add=(tag,text,parent=panel)=>{
+        const el=document.createElement(tag);
+        el.textContent=text;parent.append(el);return el;
+      };
+      add('strong',t('repeatCounts',{n:data.reports,d:rows.length}));
+      add('small',t('rainScope'));
+      add('b',t('rainRatio')+' '+(known?Math.round(100*wet/known)+'% ('+wet+'/'+known+')':'—'));
+      const key=add('div','');key.className='rain-key';
+      [t('rainWet'),t('rainDry'),t('rainUnknown')].forEach((name,i)=>{
+        const item=add('span',name+' '+[wet,dry,rows.length-known][i],key);
+        item.style.borderColor=colors[i];
+      });
+      add('small',t('rainChart'));
+      const chart=add('div','');chart.className='rain-chart';
+      for(const row of rows){
+        const line=add('div','',chart);
+        add('span',row.day,line);
+        const bar=add('i','',line);
+        bar.style.width=(row.mm?100*row.mm/peak:0)+'%';
+        add('span',row.mm===null?'—':row.mm+' mm',line);
+      }
+      const save=add('button','↓ GeoJSON');
+      save.type='button';
+      save.onclick=()=>{
+        const features=data.samples.map(({lon,lat,...props})=>({
+          type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},
+          properties:{...props,radius_m:data.radius,window_days:data.windowDays,anchor:evt.event_id}
+        }));
+        const file=new Blob([JSON.stringify({type:'FeatureCollection',features})],{type:'application/geo+json'});
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(file);
+        a.download='dide-'+evt.event_id+'-'+data.radius+'m-'+data.windowDays+'d.geojson';
+        a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      };
+    }catch(err){
+      if(request!==job)return;
+      panel.textContent=t('repeatFail');
+    }
+    marker.getPopup()?.update();
+    const box=section.closest('.leaflet-popup-content');
+    if(box)box.scrollTop+=section.getBoundingClientRect().top-box.getBoundingClientRect().top;
+  }
+}
+
+
 function recreatePopupContent(evt, marker, opts = {}) {
   const readOnly = !!opts.readOnly; // profil haritası: yalnızca görüntüleme (buton yok)
   const turHtml = evt.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(evt))}<br>` : '';
@@ -11599,6 +11821,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
+    ${weatherCard(evt.weather,evt.occurred_at)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && evt.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(evt.updated_by_name)}(${escapeHtml(evt.updated_by_role_name || '')})</div>` : ''}
@@ -11651,6 +11874,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
   // Rotalama butonları (yaya / bisiklet / araç) — salt-okunur profil haritasında yok
   if (!readOnly) addRouteButtonsToPopup(content, evt);
 
+  if (!readOnly) attachRecurrence(content,marker,evt);
   marker.setPopupContent(content);
   populateEventMedia(content, evt);
 }
@@ -11749,7 +11973,8 @@ async function loadExistingEvents(opts = {}) {
           <span class="badge ${e2.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e2.is_mine ? t('mine') : t('other')}</span>
         </div>
         ${turHtml}
-        <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
+        <div class="popup-body"><b>${t('description')}:</b> ${e2.description  ? escapeHtml(e2.description) : ''}</div>
+        ${weatherCard(e2.weather,e2.occurred_at)}
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
         ${!publicMode && e2.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e2.updated_by_name)}(${escapeHtml(e2.updated_by_role_name || '')})</div>` : ''}
@@ -11817,6 +12042,7 @@ async function loadExistingEvents(opts = {}) {
 
 function beginEdit(evt){
   editingEventId = evt.event_id;
+  qs('#event-weather').hidden = true;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
   const lat = qs('#lat');
@@ -11892,6 +12118,10 @@ function beginEdit(evt){
 }
 
 function resetEdit(){
+  qs('#event-weather').hidden = false;
+  qs('#include-weather').checked = false;
+
+  qs('#weather-time').value = '';
   editingEventId = null;
   hide(qs('#edit-hint')); 
   hide(qs('#cancel-edit-btn')); 
@@ -12011,6 +12241,14 @@ async function submitOlay(){
       if (!r.ok) throw new Error(d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
+      payload.include_weather = qs('#include-weather').checked;
+      const input = qs('#weather-time');
+      if (input.value || !input.validity.valid) {
+        const when = new Date(input.value);
+        if (!input.validity.valid || !Number.isFinite(+when) || +when > Date.now())
+          return setError(errEl, t('wxInvalid'));
+        payload.occurred_at = when.toISOString();
+      }
       r = await fetch('/api/submit_olay', { 
         method:'POST', 
         headers:{'Content-Type':'application/json'}, 
@@ -14646,6 +14884,9 @@ function attachMapClickForLoggedIn(){
   if (!map) return;
   
   map.on('click', (e) => {
+    if (APP_CONFIG.publicPreview) {
+      return;
+    }
     // restrictGNSS=true: olay yalnızca GPS butonu ile eklenebilir.
     // Bu durumda haritaya tıklamak tamamen etkisizdir; ne siyah pin bırakılır,
     // ne olay formu açılır, ne de devam eden GPS (canlı konum) oturumu bozulur.

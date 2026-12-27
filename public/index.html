@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="/index.css" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>Loading…</title>
+  <title>DiDE Ankara</title>
   <link id="site-favicon" rel="icon" href="/favicon.ico" />
 
   <!-- Preload icon assets -->
@@ -334,6 +334,7 @@
       } catch (e) {}
     })();
   </script>
+  <link rel="stylesheet" href="/ankara.css">
 </head>
 <body>
   <header>
@@ -556,6 +557,15 @@
 
         <label for="event_type" data-i18n="eventType">Event Type</label>
         <select id="event_type"><option value="" data-i18n="pleaseSelect">-- Select --</option></select>
+
+        <div id="event-weather" class="event-weather">
+          <label><input type="checkbox" id="include-weather"> <span data-i18n="wxAdd">Include weather</span></label>
+          <div id="weather-options">
+            <label for="weather-time" data-i18n="wxTime">Local event time (blank = now)</label>
+            <input type="datetime-local" id="weather-time" min="1940-01-01T00:00">
+            <small data-i18n="wxNotice">Open-Meteo receives rounded coordinates and the date.</small>
+          </div>
+        </div>
 
         <label for="aciklama" style="margin-top:6px;" data-i18n="description">Description</label>
         <textarea id="aciklama" rows="4" data-i18n-placeholder="enterDescriptionPlaceholder" style="resize:none;"></textarea>
