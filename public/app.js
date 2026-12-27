@@ -214,14 +214,10 @@ async function loadAppConfig() {
         const login = document.getElementById('btn-open-login');
         if (login) {
           login.style.setProperty('display','none','important');
-          const info = document.createElement('a');
+          const info = document.createElement('button');
           info.id = 'preview-info';
           info.className = 'btn';
-          info.textContent = 'Demo';
-          info.title = 'Beytepe · 12 May 2025 · Read-only / Salt okunur';
-          info.href = 'https://github.com/mert0037/GMT458-Final-Project-DiDE/tree/2200674058-weather-integration#nearby-recurrence';
-          info.target = '_blank';
-          info.rel = 'noopener';
+          setupTrial(info);
           login.after(info);
         }
       }
@@ -11618,6 +11614,60 @@ async function populateEventMedia(container, evt){
   }
 }
 // Each popup owns its own layer and request. Closing it removes both.
+// Preview only. The selected position never leaves this browser.
+let previewArmed = false;
+function setupTrial(button) {
+  const words = {
+    tr: ['Nokta dene','Haritaya tıkla · İptal','100 m içinde','bildirim','Geçici nokta. Kaydedilmez.','Veri hazır değil.'],
+    en: ['Try point','Click map · Cancel','Within 100 m','reports','Temporary point. Nothing is saved.','Data unavailable.'],
+    it: ['Prova punto','Clicca · Annulla','Entro 100 m','segnalazioni','Punto temporaneo. Nessun salvataggio.','Dati non disponibili.']
+  };
+  const strings = () => words[String(window.getLanguage?.() || 'tr').toLowerCase()] || words.en;
+  function arm(value) {
+    previewArmed = value;
+    button.textContent = strings()[Number(value)];
+    button.setAttribute('aria-pressed', String(value));
+    if (map) map.getContainer().style.cursor = value ? 'crosshair' : '';
+  }
+  button.type = 'button';
+  button.style.maxWidth = '9em';
+  button.style.whiteSpace = 'normal';
+  button.style.lineHeight = '1.1';
+  arm(false);
+  button.addEventListener('click', () => {
+    if (!map) return;
+    map.closePopup();
+    arm(!previewArmed);
+  });
+  document.addEventListener('keydown', e => { if (previewArmed && e.key === 'Escape') arm(false); });
+  for (const id of ['lang-default','lang-en']) {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(() => arm(false), 100));
+  }
+  button.tryAt = point => {
+    arm(false);
+    const t = strings();
+    const distances = [];
+    for (const row of eventIndex.values()) {
+      const lat = parseFloat(row.latitude), lon = parseFloat(row.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon))
+        distances.push(map.distance(point, [lat,lon]));
+    }
+    const hits = distances.filter(d => d <= 100).sort((a,b) => a-b);
+    const panel = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = distances.length ? t[2] + ' · ' + hits.length + ' ' + t[3] : t[5];
+    panel.append(title, document.createElement('br'));
+    if (hits.length) panel.append(hits.map(d => Math.round(d) + ' m').join(' · '), document.createElement('br'));
+    panel.append(t[4]);
+    const layer = L.layerGroup([
+      L.circle(point,{radius:100,color:'#007e78',weight:2,dashArray:'5 4',interactive:false}),
+      L.circleMarker(point,{radius:5,color:'#102d44',fillOpacity:1,interactive:false})
+    ]).addTo(map);
+    L.popup().setLatLng(point).setContent(panel).once('remove', () => layer.remove()).openOn(map);
+  };
+}
+
+
 function attachRecurrence(content, marker, evt) {
   if (!evt.event_type_id) return;
   const section = document.createElement('section');
@@ -14829,6 +14879,10 @@ function attachMapClickForLoggedIn(){
   if (!map) return;
   
   map.on('click', (e) => {
+    if (APP_CONFIG.publicPreview) {
+      if (previewArmed) document.getElementById('preview-info')?.tryAt(e.latlng);
+      return;
+    }
     // restrictGNSS=true: olay yalnızca GPS butonu ile eklenebilir.
     // Bu durumda haritaya tıklamak tamamen etkisizdir; ne siyah pin bırakılır,
     // ne olay formu açılır, ne de devam eden GPS (canlı konum) oturumu bozulur.

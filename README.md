@@ -1,10 +1,12 @@
 # DiDE Ankara | Weather and nearby reports
 
-**[Open the live map](https://dide-ankara.onrender.com/)** · [Passing CI run](https://github.com/mert0037/GMT458-Final-Project-DiDE/actions/runs/52129301737) · [Render configuration](render.yaml)
+**[Open the live map](https://dide-ankara.onrender.com/)** · [Branch checks](https://github.com/mert0037/GMT458-Final-Project-DiDE/actions?query=branch%3A2200674058-weather-integration) · [Render configuration](render.yaml)
 
 1. Open the upper-right blue marker near the Rectorate on the Beytepe campus. Select EN for English or keep Turkish.
 2. Check Demo 2, dated 12 May 2025. The saved Open-Meteo estimate shows 17.7 °C, 0 mm precipitation and 7 km/h wind.
 3. Select **Yakındaki tekrarları incele** to draw the 100 m circle. The two sample reports fall on 10 and 12 May. Select the earlier marker to see why only one date counts at that point in time.
+
+4. Select **Try point** (Nokta dene), then click beside the two markers. The temporary circle counts all loaded public reports within 100 m using Leaflet distances. Close the popup to clear it. This browser-only exercise does not submit a report or request weather. Saved reports use the PostGIS analysis below.
 
 The HTTPS preview runs on Render in Frankfurt with a separate PostGIS database. Both reports are fictional. The public demo is read-only. Use Docker below for sign-in and data entry. The pgAdmin example below comes from the local database, where event 2 is a different report. Allow about a minute for a cold start. The free database expires on 26 January 2027.
 
@@ -72,13 +74,17 @@ Each report uses 24 consecutive hourly precipitation amounts ending at the last 
 
 ![Event 2 showing hourly weather and one report on one day](images/ss/event-card.png)
 
-For event 2, the 12:00 model hour precedes the 12:56 observation. The panel counts one report on one date, including the selected report. No earlier matching day was found.
+![Demo 2 rainfall comparison at 100 metres](images/ss/rainfall-card.svg)
+
+On the live map, the two dates have 0.6 mm and 0 mm respectively. One of two dates is wet (50%). At 50 m only 12 May remains (0%).
+
+For local Docker event 2, the 12:00 model hour precedes the 12:56 observation. The panel counts one report on one date, including the selected report. No earlier matching day was found.
 
 Open an active event on the main map and choose **Check nearby recurrence**. The dashed circle has a 100 m radius. Zoom in to street level to see its extent. Close the panel or marker to remove the circle.
 
 PostGIS uses ST_DWithin on WGS84 geography to find active reports of the same type. The selected report counts once. The window runs from midnight 89 days before the event through the selected timestamp in Europe/Istanbul. The query uses the observation time independently of weather consent. Older rows fall back to the stored weather time and then submission time. A later report on the same day is excluded.
 
-Two reports on one day produce two reports and one distinct day. A report on an earlier eligible day changes the result to three reports on two days. This indicates repeated reporting and does not establish that separate incidents occurred. The panel lists counts by date without showing reporter names. Inspect the query with [the SQL example](test/recurrence.sql).
+Two reports on one day produce two reports and one distinct day. A report on an earlier eligible day changes the result to three reports on two days. This indicates repeated reporting and does not establish that separate incidents occurred. The panel shows precipitation by date without showing reporter names. Inspect the query with [the SQL example](test/recurrence.sql).
 
 
 ## Implementation and limits
@@ -115,11 +121,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\performance\run.ps1 -E
 
 The [runner](performance/run.ps1) caches JMeter under the local DiDE-Tools directory and generates a separate HTML dashboard for each run.
 
+### Additional rainfall test
+
+A separate local PostgreSQL 18 test used 1,010 records including 1,000 synthetic reports. The 250 m, 30-day query matched 695 reports. With 25 virtual users, a 3 s ramp-up and 10 loops, each user requested the map, event list and recurrence endpoint in sequence. All 750 requests succeeded. Mean latency was 35.61 ms and the nearest-rank 95th percentile was 84 ms. The recurrence endpoint averaged 43.26 ms (p95 95 ms). These figures describe this local dataset only.
+
+[Plan](performance/rainfall.jmx) · [Samples](performance/rainfall.jtl) · [Summary](performance/rainfall.csv)
+
+Run against an isolated local instance on port 33068 with an active event 2. Change -JeventId to match your fixture.
+
+    jmeter -n -t performance/rainfall.jmx -Jusers=25 -Jloops=10 -JeventId=2 -l run.jtl
+
 ## Verification and deployment
 
 The [GitHub Actions workflow](.github/workflows/dide.yml) checks JavaScript syntax, runs offline weather tests, builds the image and exercises the recurrence API against disposable PostGIS data. The [integration test](test/ci-spatial.cjs) checks private and inactive records, distances just inside and outside 100 m, the date boundary in Istanbul and future observations. It writes fixtures and must only run on a disposable database.
 
-Deployment requires a separate manual action after verification. See the [deployment checklist](docs/deployment.md). The local demo uses HTTP on the loopback interface.
+After verification, pushes to this fork’s submission branch can trigger Render for the tested SHA when RENDER_DEPLOY_HOOK is configured. Otherwise the workflow records a manual release step. Pull requests cannot trigger deployment. See the [deployment checklist](docs/deployment.md). The local demo uses HTTP on the loopback interface.
 
 ## References
 

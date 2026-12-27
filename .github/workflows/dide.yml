@@ -40,14 +40,19 @@ jobs:
         run: docker compose -f compose.weather.yaml down -v
   deploy:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/2200674058-weather-integration' && github.repository == 'mert0037/GMT458-Final-Project-DiDE'
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy)) && github.ref == 'refs/heads/2200674058-weather-integration' && github.repository == 'mert0037/GMT458-Final-Project-DiDE'
     runs-on: ubuntu-latest
-    environment: production
+    concurrency: dide-preview
+    timeout-minutes: 5
     steps:
-      - name: Trigger Render
+      - name: Publish tested revision or record manual deployment instructions
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
-          test -n "$HOOK"
-          curl --fail --silent --show-error -X POST "$HOOK" -o /dev/null
-
+          if [[ -z "$HOOK" ]]; then
+            echo "Manual Render deploy required for $GITHUB_SHA. No hook configured." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$HOOK" == https://api.render.com/deploy/srv-*\?key=* ]] || exit 1
+          curl --fail --silent --max-time 30 -X POST "${HOOK}&ref=${GITHUB_SHA}" -o /dev/null
+          echo "Render accepted $GITHUB_SHA. Check rollout in Events." >> "$GITHUB_STEP_SUMMARY"
