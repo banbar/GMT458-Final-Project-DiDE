@@ -6,7 +6,8 @@ node_modules
 osrm-data
 .dide_cache
 Artillery-Analysis
-docs
+docs/*
+!docs/initial_setup
 images
 performance
 qfield-DiDe
