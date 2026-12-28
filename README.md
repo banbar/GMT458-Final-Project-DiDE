@@ -16,9 +16,9 @@ This repository is a fork of **DiDe**, a location-based reporting platform. The 
 
 ## 1. Contribution
 
-**Problem.** In a reporting platform, several people report the same broken bench or full bin. DiDe stored each report as a separate event. Duplicate submissions are a known problem of participatory infrastructure reporting [1].
+**Problem.** In a reporting platform, several people report the same broken bench or full bin. DiDe stored each report as a separate event. Duplicate submissions are a known problem of participatory infrastructure reporting [1]. They also carry information: duplicate reports of the same incident have been used to estimate how often residents report problems [2]. This project therefore keeps the measurements of a duplicate instead of discarding them.
 
-**Why a fixed distance is not enough.** Positions come from phones. In an urban study, the average horizontal error of an iPhone 6 was about 7–13 m [2]. Two reports of one object can therefore lie many metres apart, and the distance depends on the quality of both positions. Quality assurance is a general weakness of volunteered geographic information [3], and its positional quality has been studied by comparison with reference data [4].
+**Why a fixed distance is not enough.** Positions come from phones. In an urban study, the average horizontal error of an iPhone 6 was about 7–13 m [3]. With newer phones, 2–6 m can be expected in some forests [4]. Two reports of one object can therefore lie many metres apart, and the distance depends on the quality of both positions. Quality assurance is a general weakness of volunteered geographic information [5], and its positional quality has been studied by comparison with reference data [6].
 
 **What was added.** The browser already returns an accuracy value with every GPS position, but DiDe discarded it. This project stores that value and uses it to
 
@@ -64,7 +64,7 @@ The rule and the formulas are in [duplicate_detection.js](duplicate_detection.js
 
 `node evaluation/detection.js` places 300 objects at random and simulates 1–4 reports of each, so the true answer is known. It uses a fixed seed and 20 repetitions. *Object spacing* is the square root of the area per object.
 
-The meaning of the browser's accuracy value has changed: the W3C text of 2016 describes a 95% confidence level [5], the current draft a 68% level [6]. The rule was designed for 95%, so both cases were tested. F1 scores (full tables with precision and recall: [evaluation/results/detection.md](evaluation/results/detection.md)):
+The meaning of the browser's accuracy value has changed: the W3C text of 2016 describes a 95% confidence level [7], the current draft a 68% level [8]. The rule was designed for 95%, so both cases were tested. F1 scores (full tables with precision and recall: [evaluation/results/detection.md](evaluation/results/detection.md)):
 
 | Object spacing | Rule (95%) | 10 m (95%) | 100 m (95%) | Rule (68%) | 10 m (68%) | 100 m (68%) |
 |---|---|---|---|---|---|---|
@@ -138,7 +138,26 @@ On the free plan, uploaded photos are lost when the service restarts because it 
 jmeter -n -t jmeter/dide-load-test.jmx -Juser=USER -Jpassword=PASSWORD -Jtype=EVENT_TYPE_ID -Jusers=50 -l results.jtl -e -o report
 ```
 
-<!-- TODO: results and screenshots -->
+Measured on 28 December 2026 with JMeter 5.6.3. JMeter, the application and PostgreSQL ran on the same computer (Apple M5, 10 cores, 16 GB). The database held 2,000 events. Users started within 5 seconds, repeated the requests 10 times, and waited 200–800 ms before each request.
+
+| Users | Requests | Errors | Requests/s | Average (ms) | 95th percentile (ms) | Duplicate check, average (ms) |
+|---|---|---|---|---|---|---|
+| 50 | 1,550 | 0 | 75 | 6 | 19 | 2.5 |
+| 100 | 3,100 | 0 | 138 | 6 | 17 | 2.5 |
+| 200 | 6,200 | 0 | 270 | 13 | 42 | 9.0 |
+| 500 | 15,500 | 0 | 400 | 534 | 1,192 | 439 |
+
+- Up to 200 users, throughput grows with the number of users and responses stay fast.
+- At 500 users nothing fails, but the server is saturated at about 400 requests per second and responses slow down. The event list is the slowest request (832 ms on average): it returns all 2,000 events, about 1.2 MB without compression. JMeter did not ask for compression; browsers do.
+- The numbers describe this computer without a network. A small cloud server will be slower.
+
+200 users:
+
+![JMeter report, 200 users](images/ss/07-jmeter-200-users.jpg)
+
+500 users:
+
+![JMeter report, 500 users](images/ss/08-jmeter-500-users.jpg)
 
 ## 9. AI usage
 
@@ -147,6 +166,7 @@ jmeter -n -t jmeter/dide-load-test.jmx -Juser=USER -Jpassword=PASSWORD -Jtype=EV
 ## 10. Limitations
 
 - The evaluation uses synthetic data with independent, normally distributed errors. Real urban GPS errors are partly systematic: two phones at the same wall can be wrong in the same direction. Real performance may be lower, and the combined accuracy may be too optimistic.
+- The method depends on the accuracy value reported by the device. In a forest study with a dedicated GNSS receiver, the real error was on average 2.3 to 7.4 times larger than the reported value [9]. Phones were not tested there, but if they behave similarly, the rule misses more duplicates than in section 3.
 - The rule assumes a 95% accuracy radius, but current browsers may report 68% (see section 3).
 - If a user reports the same object several times from the same place, these measurements count as independent.
 - The description typed by the user is not kept after choosing "Same". The user is told so in the dialog.
@@ -156,15 +176,21 @@ jmeter -n -t jmeter/dide-load-test.jmx -Juser=USER -Jpassword=PASSWORD -Jtype=EV
 
 [1] M. Budde, J. De Melo Borges, S. Tomov, T. Riedel, M. Beigl, "Leveraging Spatio-Temporal Clustering for Participatory Urban Infrastructure Monitoring," *Proc. First International Conference on IoT in Urban Space*, 2014. [doi:10.4108/icst.urb-iot.2014.257282](https://doi.org/10.4108/icst.urb-iot.2014.257282)
 
-[2] K. Merry, P. Bettinger, "Smartphone GPS accuracy study in an urban environment," *PLOS ONE*, 14(7), e0219890, 2019. [doi:10.1371/journal.pone.0219890](https://doi.org/10.1371/journal.pone.0219890)
+[2] Z. Liu, U. Bhandaram, N. Garg, "Quantifying spatial under-reporting disparities in resident crowdsourcing," *Nature Computational Science*, 4(1), 57–65, 2024. [doi:10.1038/s43588-023-00572-6](https://doi.org/10.1038/s43588-023-00572-6)
 
-[3] M. F. Goodchild, L. Li, "Assuring the quality of volunteered geographic information," *Spatial Statistics*, 1, 110–120, 2012. [doi:10.1016/j.spasta.2012.03.002](https://doi.org/10.1016/j.spasta.2012.03.002)
+[3] K. Merry, P. Bettinger, "Smartphone GPS accuracy study in an urban environment," *PLOS ONE*, 14(7), e0219890, 2019. [doi:10.1371/journal.pone.0219890](https://doi.org/10.1371/journal.pone.0219890)
 
-[4] M. Haklay, "How Good is Volunteered Geographical Information? A Comparative Study of OpenStreetMap and Ordnance Survey Datasets," *Environment and Planning B: Planning and Design*, 37(4), 682–703, 2010. [doi:10.1068/b35097](https://doi.org/10.1068/b35097)
+[4] K. Merry, P. Bettinger, R. C. Lowe, "Smartphone GNSS Accuracy Approaches Mapping-Grade Receiver Capabilities in Forest Conditions, and Submeter Accuracy may be Possible using an External Antenna," *Forest Science*, 72(5), 711–730, 2026. [doi:10.1007/s44391-026-00081-9](https://doi.org/10.1007/s44391-026-00081-9)
 
-[5] W3C, *Geolocation API Specification*, 2016. <https://www.w3.org/TR/2016/REC-geolocation-API-20161108/>
+[5] M. F. Goodchild, L. Li, "Assuring the quality of volunteered geographic information," *Spatial Statistics*, 1, 110–120, 2012. [doi:10.1016/j.spasta.2012.03.002](https://doi.org/10.1016/j.spasta.2012.03.002)
 
-[6] W3C, *Geolocation*, Candidate Recommendation Draft, 23 December 2026. <https://www.w3.org/TR/geolocation/>
+[6] M. Haklay, "How Good is Volunteered Geographical Information? A Comparative Study of OpenStreetMap and Ordnance Survey Datasets," *Environment and Planning B: Planning and Design*, 37(4), 682–703, 2010. [doi:10.1068/b35097](https://doi.org/10.1068/b35097)
+
+[7] W3C, *Geolocation API Specification*, 2016. <https://www.w3.org/TR/2016/REC-geolocation-API-20161108/>
+
+[8] W3C, *Geolocation*, Candidate Recommendation Draft, 23 December 2026. <https://www.w3.org/TR/geolocation/>
+
+[9] V. Kolomazník, O. Nuhlíček, S. P. Garcia Jacome, M. Jankovský, "Reliability of receiver-reported GNSS accuracy in forest conditions," *Frontiers in Remote Sensing*, 7, 2043184, 2026. [doi:10.3389/frsen.2026.2043184](https://doi.org/10.3389/frsen.2026.2043184)
 
 ---
 
