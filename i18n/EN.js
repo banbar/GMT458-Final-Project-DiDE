@@ -762,6 +762,9 @@ window.i18nLangs.en = {
     iconBench: 'Bench',
     iconSmokingArea: 'Smoking area',
 
+    // Üst üste binen kayıtların listesi (kümeye tıklayınca)
+    clusterListTitle: '{{n}} records here',
+
     // Tekrar kayıt tespiti
     dupTab: 'Possible Duplicates',
     dupListInfo: 'Based on their location accuracy, these record pairs may be the same object. Records are merged only when you decide so.',

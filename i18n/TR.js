@@ -762,6 +762,9 @@ window.i18nLangs.tr = {
     iconBench: 'Bank',
     iconSmokingArea: 'Sigara içme alanı',
 
+    // Üst üste binen kayıtların listesi (kümeye tıklayınca)
+    clusterListTitle: 'Burada {{n}} kayıt var',
+
     // Tekrar kayıt tespiti
     dupTab: 'Olası Tekrarlar',
     dupListInfo: 'Bu kayıt çiftleri, konum doğruluklarına göre aynı nesne olabilir. Birleştirme yalnızca sizin kararınızla yapılır.',

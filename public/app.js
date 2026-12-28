@@ -4564,14 +4564,90 @@ function wireVeriTipiUI(){
 /* ----------------- Map ----------------- */
 const WORLD_BOUNDS = L.latLngBounds([-85, -180], [85, 180]);
 
+const CLUSTER_LIST_ZOOM = 16;   // bu zoom ve üstünde kümeye tıklanınca kayıt listesi açılır
+
 function makeMarkersLayer() {
   if (L.markerClusterGroup) {
-    return L.markerClusterGroup({
+    const group = L.markerClusterGroup({
+      maxClusterRadius: 40,
       spiderfyOnEveryZoom: false,
+      spiderfyOnMaxZoom: false,
+      zoomToBoundsOnClick: false,
       chunkedLoading: true
     });
+    group.on('clusterclick clusterkeypress', (e) => {
+      if (e.type === 'clusterkeypress' && e.originalEvent?.key !== 'Enter') return;
+      const m = e.layer._map;
+      if (!m || m._animatingZoom || group._inZoomAnimation) return;   // çift tık: kaybolmakta olan eski küme
+      if (m.getZoom() < CLUSTER_LIST_ZOOM) e.layer.zoomToBounds();
+      else openClusterList(e.layer.getAllChildMarkers(), m);
+    });
+    return group;
   }
   return L.layerGroup();
+}
+
+/* Üst üste binen kayıtların listesi ("Burada N kayıt var"). Satır seçilince o kaydın normal pop-up'ı açılır. */
+let __clusterListClose = null;
+function openClusterList(markers, m) {
+  const modal = qs('#cluster-modal'), list = qs('#cluster-list');
+  if (!modal || !list) return;
+  __clusterListClose?.();
+  const rows = markers.filter(mk => mk._dideEvent)
+    .sort((a, b) => new Date(b._dideEvent.created_at) - new Date(a._dideEvent.created_at));
+  const opener = document.activeElement;
+
+  qs('#cluster-title').textContent = t('clusterListTitle', { n: rows.length });
+  list.innerHTML = rows.map((mk, i) => {
+    const e = mk._dideEvent;
+    const photo = Array.isArray(e.photo_urls) && e.photo_urls[0];
+    return `<button type="button" class="cluster-row" data-i="${i}">
+      <span class="cluster-icon" aria-hidden="true">${mk.options.icon.options.html}</span>
+      <span class="cluster-info"><b>${escapeHtml(etName(e, '-'))}</b><span>${escapeHtml(formatDate(e.created_at))}</span></span>
+      ${photo ? `<img class="cluster-photo" src="${escapeHtml(normalizeUploadUrl(photo))}" alt="${t('photo')}" loading="lazy" onerror="this.remove()">` : ''}
+    </button>`;
+  }).join('');
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    __clusterListClose = null;
+    closeModal(modal);
+  };
+  const cancel = () => {
+    close();
+    (opener && opener.isConnected && opener !== document.body ? opener : m.getContainer()).focus({ preventScroll: true });
+  };
+  // capture: Escape yalnızca listeyi kapatır (altındaki profil penceresini değil); Tab pencerede kalır
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); return; }
+    if (ev.key !== 'Tab') return;
+    const btns = [...modal.querySelectorAll('button')];
+    const edge = ev.shiftKey ? btns[0] : btns[btns.length - 1];
+    if (document.activeElement === edge || !modal.contains(document.activeElement)) {
+      ev.preventDefault();
+      (ev.shiftKey ? btns[btns.length - 1] : btns[0]).focus();
+    }
+  };
+  list.querySelectorAll('.cluster-row').forEach(b => {
+    b.onclick = (ev) => {
+      if (ev.detail > 1) return;   // kümeye çift tıklamanın ikinci tıkı satır seçmesin
+      close();
+      m.getContainer().focus({ preventScroll: true });
+      openMarkerPopup(rows[Number(b.dataset.i)], m);
+    };
+  });
+  qs('#cluster-close').onclick = cancel;
+  document.addEventListener('keydown', onKey, true);
+  __clusterListClose = close;
+  showModal(modal);
+  list.scrollTop = 0;
+  list.querySelector('.cluster-row')?.focus();
+}
+
+// Küme içindeki marker haritada olmadığı için marker.openPopup() çalışmaz; pop-up doğrudan haritada açılır.
+function openMarkerPopup(marker, m) {
+  if (m.hasLayer(marker)) marker.openPopup();
+  else marker.getPopup()?.setLatLng(marker.getLatLng()).openOn(m);
 }
 
 let map = null;
@@ -4876,7 +4952,9 @@ function iconForEvent(evt){
 }
 
 function markerFor(e){
-  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  const m = L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  m._dideEvent = e;   // küme listesindeki satır için
+  return m;
 }
 
 let __lightbox = null;
@@ -7202,7 +7280,7 @@ function syncEventsMapWithFilteredEvents(){
   list.forEach(e=>{
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat,lng], { icon: iconForEvent(e) }).addTo(eventsMarkersLayer);
+    const m = markerFor(e).addTo(eventsMarkersLayer);
     
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';
@@ -7583,7 +7661,7 @@ function syncRegionsEventMarkers() {
   allEvents.forEach(e => {
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat, lng], { icon: iconForEvent(e) });
+    const m = markerFor(e);
 
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';
@@ -7788,7 +7866,7 @@ function syncEventsMapWithSelection() {
   selected.forEach(e => {
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat, lng], { icon: iconForEvent(e) }).addTo(eventsMarkersLayer);
+    const m = markerFor(e).addTo(eventsMarkersLayer);
 
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';

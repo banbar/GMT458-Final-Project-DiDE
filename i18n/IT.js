@@ -753,6 +753,9 @@ window.i18nLangs.it = {
     iconBench: 'Panchina',
     iconSmokingArea: 'Area fumatori',
 
+    // Üst üste binen kayıtların listesi (kümeye tıklayınca)
+    clusterListTitle: '{{n}} record qui',
+
     // Tekrar kayıt tespiti
     dupTab: 'Possibili duplicati',
     dupListInfo: 'In base alla precisione della posizione, queste coppie di segnalazioni possono riguardare lo stesso oggetto. L\'unione avviene solo su tua decisione.',
