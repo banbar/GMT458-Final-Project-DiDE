@@ -1,4 +1,173 @@
-<<<<<<< HEAD
+# GMT458 Final Project: Duplicate Report Detection Based on Location Uncertainty
+
+This repository is a fork of **DiDe**, a location-based reporting platform. The original documentation starts at [DiDe](#dide).
+
+- [1. Contribution](#1-contribution)
+- [2. How it works](#2-how-it-works)
+- [3. Evaluation](#3-evaluation)
+- [4. Tests](#4-tests)
+- [5. Docker](#5-docker)
+- [6. CI/CD](#6-cicd)
+- [7. Deployment and HTTPS](#7-deployment-and-https)
+- [8. Load test (JMeter)](#8-load-test-jmeter)
+- [9. AI usage](#9-ai-usage)
+- [10. Limitations](#10-limitations)
+- [References](#references)
+
+## 1. Contribution
+
+**Problem.** In a reporting platform, several people report the same broken bench or full bin. DiDe stored each report as a separate event. Duplicate submissions are a known problem of participatory infrastructure reporting [1].
+
+**Why a fixed distance is not enough.** Positions come from phones. In an urban study, the average horizontal error of an iPhone 6 was about 7–13 m [2]. Two reports of one object can therefore lie many metres apart, and the distance depends on the quality of both positions. Quality assurance is a general weakness of volunteered geographic information [3], and its positional quality has been studied by comparison with reference data [4].
+
+**What was added.** The browser already returns an accuracy value with every GPS position, but DiDe discarded it. This project stores that value and uses it to
+
+1. decide whether two reports may be the same object,
+2. ask the user, and let a supervisor review the remaining pairs,
+3. combine the measurements of one object into a more accurate position.
+
+The system never merges or blocks a report on its own.
+
+## 2. How it works
+
+**Location uncertainty.** Each event stores `location_accuracy` (metres) and `location_source` (`gps` or `manual`). The map shows the accuracy in the popup and as a circle.
+
+**Rule per event type.** A supervisor marks each type as a *fixed object* (bin, bench) or *repeatable* (cigarette butts). Repeatable types are never checked.
+
+![Object kind of an event type](images/ss/04-object-kind.jpg)
+
+**Detection.** For active records of the same type with distance *d* and accuracies *a₁*, *a₂*:
+
+| Condition | Result |
+|---|---|
+| *d* ≤ √(*a₁*² + *a₂*²) | may be the same object, the user is asked |
+| accuracy of one record is unknown | fixed threshold of 10 m |
+| accuracy of one record is worse than 50 m | uncertain, no decision |
+
+Both limits can be changed in `.env` (`DUPLICATE_FALLBACK_M`, `DUPLICATE_MAX_ACCURACY_M`).
+
+![The user is asked: same or different](images/ss/01-same-or-different.jpg)
+
+**Combining measurements.** "Same" adds the measurement and photo to the existing event (table `event_measurement`) and creates no new event. The position becomes the weighted mean with *w* = 1/*a*², and the new accuracy is 1/√Σ*w*. Only GPS measurements with a known accuracy are used. In the example, ±6 m and ±9 m give ±5 m:
+
+![Combined accuracy](images/ss/02-combined-accuracy.jpg)
+
+**Supervisor review.** The *Possible Duplicates* tab lists the remaining pairs. Merging adds the measurements to the older record and deactivates the other one; nothing is deleted. A rejected pair is not listed again.
+
+![Supervisor list](images/ss/03-supervisor-pairs.jpg)
+
+The rule and the formulas are in [duplicate_detection.js](duplicate_detection.js); the server, the tests and the evaluation all use this file.
+
+## 3. Evaluation
+
+### Detection quality
+
+`node evaluation/detection.js` places 300 objects at random and simulates 1–4 reports of each, so the true answer is known. It uses a fixed seed and 20 repetitions. *Object spacing* is the square root of the area per object.
+
+The meaning of the browser's accuracy value has changed: the W3C text of 2016 describes a 95% confidence level [5], the current draft a 68% level [6]. The rule was designed for 95%, so both cases were tested. F1 scores (full tables with precision and recall: [evaluation/results/detection.md](evaluation/results/detection.md)):
+
+| Object spacing | Rule (95%) | 10 m (95%) | 100 m (95%) | Rule (68%) | 10 m (68%) | 100 m (68%) |
+|---|---|---|---|---|---|---|
+| 100 m | **0.905** | 0.834 | 0.354 | **0.757** | 0.666 | 0.347 |
+| 50 m | **0.789** | 0.784 | 0.125 | **0.646** | 0.625 | 0.125 |
+| 25 m | 0.527 | **0.633** | 0.038 | 0.422 | **0.493** | 0.038 |
+| 10 m | 0.168 | **0.275** | 0.009 | 0.133 | **0.208** | 0.009 |
+
+- The rule is better than the fixed 10 m threshold when objects are far apart. At 50 m the difference is small (0.789 ± 0.024 and 0.784 ± 0.021).
+- **The rule is worse than 10 m when objects are 25 m apart or closer.** It finds more true duplicates (recall 0.91 and 0.74) but also flags more neighbouring objects. No distance rule works well at 10 m spacing. This is why a person makes the final decision.
+- If the accuracy value is a 68% radius, the recall of the rule drops from 0.91 to 0.67.
+- The 100 m threshold finds nearly all duplicates, but most of the pairs it flags are different objects.
+
+### Query speed
+
+`node evaluation/index_benchmark.js` runs the nearby-records query on 200,000 records ([results and EXPLAIN output](evaluation/results/index.md)):
+
+| Index | Plan | Median time |
+|---|---|---|
+| none | sequential scan | 109.28 ms |
+| GIST on `geom` (already in DiDe) | sequential scan, index not used | 99.65 ms |
+| GIST on `(geom::geography)` (added) | index scan | 0.04 ms |
+
+The query measures metres on `geography`, so PostgreSQL cannot use an index on `geometry`. The new index is created by the SQL script and at start-up.
+
+## 4. Tests
+
+```bash
+npm test
+```
+
+The unit tests cover the rule and the weighted mean. The integration tests start the real server and need PostgreSQL with PostGIS (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`). They drop and recreate a database named `dide_test` and use no other database.
+
+## 5. Docker
+
+```bash
+cp .env.example .env      # set PGPASSWORD, JWT_SECRET and EMAIL_ENCRYPTION_KEY
+docker compose -f docker-compose.app.yml up -d --build
+```
+
+The application runs at `http://localhost:3000`. The [Dockerfile](Dockerfile) builds the application image; the compose file adds PostGIS and creates the tables on the first start. Routing (OSRM) stays in the original `docker-compose.yml`.
+
+## 6. CI/CD
+
+[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on every push and pull request:
+
+1. **test**: runs `npm test` against a PostGIS service.
+2. **docker**: builds the image, starts it with PostGIS, checks that it answers, and publishes it to GitHub Container Registry (push only).
+3. **deploy**: triggers Render through the secret `RENDER_DEPLOY_HOOK_URL` (push to `main` or the student branch only).
+
+<!-- TODO: screenshot of a successful run: images/ss/05-github-actions.jpg -->
+
+## 7. Deployment and HTTPS
+
+[render.yaml](render.yaml) describes the Render service (Docker) and its PostgreSQL database. Render provides the HTTPS certificate, which browsers also require for GPS access.
+
+1. In Render: **New → Blueprint**, select this repository and branch.
+2. Enter `EMAIL_ENCRYPTION_KEY` (`openssl rand -hex 32`) and `CORS_ORIGIN` (`https://<service>.onrender.com`).
+3. Create the tables once with the external database URL: `psql "<external URL>" -f docs/initial_setup/1_database_tables.sql`
+4. Copy the service's deploy hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
+
+On the free plan, uploaded photos are lost when the service restarts because it has no persistent disk.
+
+<!-- TODO: live address and screenshot: images/ss/06-https.jpg -->
+
+## 8. Load test (JMeter)
+
+[jmeter/dide-load-test.jmx](jmeter/dide-load-test.jmx) logs in once per user, then requests the home page, the event list and the duplicate check. It creates no events.
+
+```bash
+jmeter -n -t jmeter/dide-load-test.jmx -Juser=USER -Jpassword=PASSWORD -Jtype=EVENT_TYPE_ID -Jusers=50 -l results.jtl -e -o report
+```
+
+<!-- TODO: results and screenshots -->
+
+## 9. AI usage
+
+<!-- TODO: to be written by the student (max. one page, with the prompts used) -->
+
+## 10. Limitations
+
+- The evaluation uses synthetic data with independent, normally distributed errors. Real urban GPS errors are partly systematic: two phones at the same wall can be wrong in the same direction. Real performance may be lower, and the combined accuracy may be too optimistic.
+- The rule assumes a 95% accuracy radius, but current browsers may report 68% (see section 3).
+- If a user reports the same object several times from the same place, these measurements count as independent.
+- The description typed by the user is not kept after choosing "Same". The user is told so in the dialog.
+- "Same" gives no points; the points system was not changed. Merging deactivates a record, so its reporter loses points as with any deletion by a supervisor.
+
+## References
+
+[1] M. Budde, J. De Melo Borges, S. Tomov, T. Riedel, M. Beigl, "Leveraging Spatio-Temporal Clustering for Participatory Urban Infrastructure Monitoring," *Proc. First International Conference on IoT in Urban Space*, 2014. [doi:10.4108/icst.urb-iot.2014.257282](https://doi.org/10.4108/icst.urb-iot.2014.257282)
+
+[2] K. Merry, P. Bettinger, "Smartphone GPS accuracy study in an urban environment," *PLOS ONE*, 14(7), e0219890, 2019. [doi:10.1371/journal.pone.0219890](https://doi.org/10.1371/journal.pone.0219890)
+
+[3] M. F. Goodchild, L. Li, "Assuring the quality of volunteered geographic information," *Spatial Statistics*, 1, 110–120, 2012. [doi:10.1016/j.spasta.2012.03.002](https://doi.org/10.1016/j.spasta.2012.03.002)
+
+[4] M. Haklay, "How Good is Volunteered Geographical Information? A Comparative Study of OpenStreetMap and Ordnance Survey Datasets," *Environment and Planning B: Planning and Design*, 37(4), 682–703, 2010. [doi:10.1068/b35097](https://doi.org/10.1068/b35097)
+
+[5] W3C, *Geolocation API Specification*, 2016. <https://www.w3.org/TR/2016/REC-geolocation-API-20161108/>
+
+[6] W3C, *Geolocation*, Candidate Recommendation Draft, 23 December 2026. <https://www.w3.org/TR/geolocation/>
+
+---
+
 # DiDe
 
 <div align="center">
@@ -202,6 +371,10 @@ EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936f
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
+
+# Duplicate detection (metres); the defaults 10 and 50 are used when empty
+DUPLICATE_FALLBACK_M=10                            # Threshold when the accuracy of a record is unknown
+DUPLICATE_MAX_ACCURACY_M=50                        # No decision when the accuracy is worse than this
 ```
 
 > **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.
@@ -625,6 +798,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
