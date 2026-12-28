@@ -16,6 +16,7 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const { fetchEnvironmentalContext, getCacheStats } = require('./services/environmentalEnrichment');
 
 
 const app = express();
@@ -2076,6 +2077,7 @@ app.post('/api/nearby/records', requireAuth, async (req, res) => {
         o.description,
         o.photo_urls,
         o.video_urls,
+        o.env_context,
         o.created_at,
         o.created_by_name,
         ROUND(ST_Distance(o.geom::geography, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography)::numeric, 1) AS distance_m
@@ -3433,6 +3435,7 @@ async function ensureDbSqlHelpers() {
   await run('event add deactivated_by_role', `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS deactivated_by_role_name text`);
   await run('event add deactivated_by_id',   `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS deactivated_by_id integer`);
   await run('event add deactivated_at',      `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS deactivated_at timestamptz`);
+  await run('event add env_context',         `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS env_context jsonb`);
   await run('event drop created_by legacy',  `ALTER TABLE public.event DROP COLUMN IF EXISTS created_by`);
 
   await run('event_type add active',             `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS active boolean DEFAULT true`);
@@ -4778,6 +4781,7 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         o.updated_by_role_name,
         o.photo_urls,
         o.video_urls,
+        o.env_context,
         COALESCE(o.num_agrees, 0) AS num_agrees,
         EXISTS (SELECT 1 FROM public.agrees a
                  WHERE a.event_id = o.event_id
@@ -6080,6 +6084,7 @@ app.get('/api/qfield/events', tryAuth, async (req, res) => {
         l.event_type_name_translations AS event_type_name_translations,
         o.photo_urls,
         o.video_urls,
+        o.env_context,
         o.created_by_id,
         o.created_by_name
       FROM event o
@@ -6210,7 +6215,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 11; // next placeholder index after $10 (direction)
+    let pkIdx = 12; // next placeholder index after $11 (env_context)
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6241,15 +6246,17 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
       }
     }
 
+    const envContext = await fetchEnvironmentalContext(lat, lng);
+
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction, env_context${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11::jsonb${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, envContext ? JSON.stringify(envContext) : null, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
 
@@ -6259,11 +6266,30 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // Yeni olay eklendi → ekleyen kullanıcının istatistiklerini güncelle
     try { await recomputeUserStats(req.user.id); } catch {}
 
-    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction });
+    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction, env_context: envContext });
   } catch (e) {
     console.error('submit_olay error:', e);
     res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
   }
+});
+
+/* ===================== Environmental Context API (Open-Meteo) ===================== */
+app.get('/api/environment/context', async (req, res) => {
+  const lat = parseFloat(req.query.lat);
+  const lng = parseFloat(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return res.status(400).json({ error: 'invalid_coordinates', message: 'Valid lat and lng query parameters are required.' });
+  }
+  const useCache = req.query.nocache !== '1' && req.query.nocache !== 'true';
+  const context = await fetchEnvironmentalContext(lat, lng, { useCache });
+  if (!context) {
+    return res.status(502).json({ error: 'external_api_unavailable', message: 'Environmental data provider temporarily unreachable.' });
+  }
+  res.json({ success: true, lat, lng, env_context: context });
+});
+
+app.get('/api/environment/cache-stats', (_req, res) => {
+  res.json({ success: true, cache: getCacheStats() });
 });
 
 app.patch('/api/event/:id', requireAuth, async (req, res) => {
