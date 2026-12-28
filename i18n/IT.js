@@ -743,5 +743,24 @@ window.i18nLangs.it = {
     objectKindFixed: 'Oggetto fisso',
     objectKindRepeatable: 'Ripetibile',
     objectKindFixedHint: 'Oggetto fisso (es. cestino, panchina)',
-    objectKindRepeatableHint: 'Ripetibile (es. mozziconi)'
+    objectKindRepeatableHint: 'Ripetibile (es. mozziconi)',
+
+    // Tekrar kayıt tespiti
+    dupTab: 'Possibili duplicati',
+    dupListInfo: 'In base alla precisione della posizione, queste coppie di segnalazioni possono riguardare lo stesso oggetto. L\'unione avviene solo su tua decisione.',
+    dupTitle: 'Potrebbe essere lo stesso oggetto',
+    dupQuestion: 'L\'oggetto che stai segnalando è uno di questi?',
+    dupSameNote: 'Con “Stesso” non viene creata una nuova segnalazione: la tua misura di posizione e la foto vengono aggiunte a quella esistente e la descrizione non viene salvata.',
+    dupSame: 'Stesso',
+    dupDifferentNew: 'Diverso, aggiungi come nuova segnalazione',
+    dupDistance: 'Distanza: {{m}} m',
+    dupUncertain: 'La precisione della posizione è troppo bassa per decidere se è un duplicato (incerto). La segnalazione viene aggiunta come nuovo evento.',
+    dupMeasurementAdded: 'La tua misura è stata aggiunta alla segnalazione esistente (#{{id}})',
+    dupPairDistance: 'distanza {{d}} m, soglia {{limit}} m',
+    dupMerge: 'Unisci',
+    dupReject: 'Diverso',
+    dupMergeConfirm: 'Unire la segnalazione #{{drop}} alla #{{keep}}? La #{{drop}} non viene eliminata, solo disattivata.',
+    dupMerged: 'Segnalazioni unite',
+    dupRejected: 'Coppia contrassegnata come diversa',
+    duplicate_not_candidate: 'Questa segnalazione non è più candidata come stesso oggetto. Invia di nuovo.'
 };

@@ -8334,6 +8334,7 @@ async function loadOlayTypes() {
         // Dil değişince seçenek metni yeniden yazılabilsin diye özgün ad + çeviri saklanır
         opt.dataset.nameOrig = o.event_type_name || '';
         opt.dataset.nameEn = o.event_type_name_translations || '';
+        if (o.duplicate_check === true) opt.dataset.duplicateCheck = 'true';   // sabit nesne
         const isTd = isTdOf(o);
         if (isTd) {
           // Time-dependent event types: shown in a distinct color with a small clock logo.
@@ -9865,6 +9866,7 @@ function initTabs() {
           renderTable(tableKey);
         }
       } catch {}
+      if (targetTab === 'duplicates-tab') loadDuplicatePairs();
       if (targetTab === 'companies-tab') { try { loadCompanies(); } catch {} }
       if (targetTab === 'newsletter-tab') { try { loadNewsletters(); } catch {} }
     });
@@ -12004,6 +12006,102 @@ function resetEdit(){
   document.querySelectorAll('.header-back-btn, .card-back-btn').forEach(btn => btn.remove());
 }
 
+/* ==================== TEKRAR KAYIT TESPİTİ ==================== */
+
+// Kayıt özeti kartı: fotoğraf, açıklama, mesafe (varsa), doğruluk, ekleyen ve tarih
+function dupRecordHtml(rec, buttonHtml = ''){
+  const photo = (rec.photo_urls || [])[0];
+  return `<div class="dup-card">
+    ${photo ? `<img src="${escapeHtml(normalizeUploadUrl(photo))}" alt="${t('photo')}" />` : ''}
+    <div class="dup-info">
+      <div><b>#${rec.event_id}</b> ${escapeHtml(rec.description || '')}</div>
+      ${rec.distance_m != null ? `<div>${t('dupDistance', { m: rec.distance_m })}</div>` : ''}
+      ${locationAccuracyHtml(rec)}
+      <div>${escapeHtml(rec.created_by_name || '-')} · ${escapeHtml(formatDate(rec.created_at))}</div>
+    </div>
+    ${buttonHtml}
+  </div>`;
+}
+
+// Kullanıcıya sorar. Sonuç: seçilen event_id ("Aynı") | 'different' ("Farklı") | null (vazgeçildi)
+function askSameOrDifferent(candidates){
+  return new Promise(resolve => {
+    const modal = qs('#dup-modal'), list = qs('#dup-candidates');
+    const done = (answer) => { closeModal(modal); resolve(answer); };
+    list.innerHTML = candidates.map(c =>
+      dupRecordHtml(c, `<button type="button" class="btn primary" data-dup-same="${c.event_id}">${t('dupSame')}</button>`)).join('');
+    list.querySelectorAll('[data-dup-same]').forEach(b => { b.onclick = () => done(Number(b.dataset.dupSame)); });
+    qs('#dup-different').onclick = () => done('different');
+    qs('#dup-cancel').onclick = () => done(null);
+    showModal(modal);
+  });
+}
+
+// Yeni kayıt gönderilmeden önce çalışır. Kontrol yapılamazsa kayıt ENGELLENMEZ ('different' döner).
+async function checkDuplicatesBeforeSubmit(payload){
+  const opt = qs('#event_type')?.selectedOptions?.[0];
+  if (opt?.dataset.duplicateCheck !== 'true') return 'different';   // tekrarlanabilir tür: kontrol yok
+  try {
+    const { event_type, latitude, longitude, location_source, location_accuracy } = payload;
+    const r = await fetch('/api/duplicates/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type, latitude, longitude, location_source, location_accuracy })
+    });
+    const d = await r.json();
+    if (d.status === 'uncertain') toast(t('dupUncertain'), 'info', 6000);
+    if (d.status === 'suspect') return await askSameOrDifferent(d.candidates);
+  } catch (e) {
+    console.warn('[duplicates] check failed:', e);
+  }
+  return 'different';
+}
+
+// Supervisor: şüpheli çiftler listesi
+async function loadDuplicatePairs(){
+  const box = qs('#dup-pairs');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/admin/duplicates');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || r.status);
+    box.innerHTML = d.pairs.length ? '' : `<p style="color:var(--muted);">${t('noRecordsFound')}</p>`;
+    d.pairs.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'dup-pair';
+      el.innerHTML = `<b>${escapeHtml(etName(p))}</b> — ${t('dupPairDistance', { d: p.distance_m, limit: p.threshold_m })}
+        <div class="dup-pair-cards">${dupRecordHtml(p.a)}${dupRecordHtml(p.b)}</div>
+        <button type="button" class="btn primary" data-decision="merged">${t('dupMerge')}</button>
+        <button type="button" class="btn ghost" data-decision="rejected">${t('dupReject')}</button>`;
+      el.querySelectorAll('[data-decision]').forEach(b => { b.onclick = () => reviewDuplicatePair(p, b.dataset.decision, el); });
+      box.appendChild(el);
+    });
+  } catch (e) {
+    box.textContent = t('operationError') + ': ' + e.message;
+  }
+}
+
+async function reviewDuplicatePair(pair, decision, el){
+  if (decision === 'merged' && !confirm(t('dupMergeConfirm', { keep: pair.a.event_id, drop: pair.b.event_id }))) return;
+  const btns = el.querySelectorAll('button');
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const r = await fetch('/api/admin/duplicates/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_id_a: pair.a.event_id, event_id_b: pair.b.event_id, decision })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || d.error || r.status);
+    toast(t(decision === 'merged' ? 'dupMerged' : 'dupRejected'), 'success');
+    await loadDuplicatePairs();
+    if (decision === 'merged') await Promise.all([loadExistingEvents(), refreshAdminEvents()]);
+  } catch (e) {
+    toast(t('operationError') + ': ' + e.message, 'error', 4000);
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
 async function submitOlay(){
   const errEl = qs('#error-message'); 
   clearError(errEl);
@@ -12076,7 +12174,10 @@ async function submitOlay(){
       if (!r.ok) throw new Error(d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
-      r = await fetch('/api/submit_olay', { 
+      const answer = await checkDuplicatesBeforeSubmit(payload);
+      if (answer === null) return;                       // vazgeçildi: form açık kalır
+      const isSame = answer !== 'different';
+      r = await fetch(isSame ? `/api/event/${answer}/measurement` : '/api/submit_olay', { 
         method:'POST', 
         headers:{'Content-Type':'application/json'}, 
         body:JSON.stringify(payload) 
@@ -12090,7 +12191,8 @@ async function submitOlay(){
         }
         throw new Error(d.message || d.error || r.status);
       }
-      toast(t('eventAdded', {id: d.event_id}), 'success');
+      toast(t(isSame ? 'dupMeasurementAdded' : 'eventAdded', {id: d.event_id}), 'success');
+      if (isSame) { payload.latitude = d.latitude; payload.longitude = d.longitude; }   // haritada mevcut kayda git
       __gpsAddDirection = null;   // yön bu gönderiye kaydedildi; sonrakinde yeniden alınır
       clearPhotoShots();
     }
@@ -17886,6 +17988,7 @@ function initProfileOverlay(){
       sortEventTypePickerOptions(qs('#event_type'));
     } catch {}
     try { if (map && markersLayer) rebuildEventTypeLayerPanel(map); } catch {}
+    if (qs('#duplicates-tab')?.classList.contains('active')) loadDuplicatePairs();
     try { if (typeof fillBufferTypeFilter === 'function' && qs('#buffer-type-filter')) fillBufferTypeFilter(); } catch {}
     try {
       const ov = pfEl('profile-overlay');

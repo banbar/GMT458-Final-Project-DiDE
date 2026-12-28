@@ -639,6 +639,7 @@
           <button class="tab-btn active" data-tab="types-tab" data-i18n="eventTypes">Event Types</button>
           <button class="tab-btn" data-tab="users-tab" data-i18n="users">Users</button>
           <button class="tab-btn" data-tab="events-tab" data-i18n="events">Events</button>
+          <button class="tab-btn" data-tab="duplicates-tab" data-i18n="dupTab">Possible Duplicates</button>
           <button class="tab-btn" data-tab="companies-tab" data-i18n="companies">Companies</button>
           <button class="tab-btn" data-tab="newsletter-tab" data-i18n="newsletterTab">Newsletter</button>
           <button class="tab-btn" data-tab="veri-tipi-tab" data-i18n="existingData">Existing Data</button>
@@ -717,6 +718,14 @@
               <div class="pagination-info" id="types-pagination-info"></div>
               <div class="pagination-controls" id="types-pagination-controls"></div>
             </div>
+          </div>
+        </div>
+
+        <!-- Şüpheli tekrar kayıt çiftleri: birleştir / farklı -->
+        <div id="duplicates-tab" class="tab-content">
+          <div class="panel">
+            <p data-i18n="dupListInfo">These record pairs may be the same object.</p>
+            <div id="dup-pairs"></div>
           </div>
         </div>
 
@@ -1121,6 +1130,20 @@
       <div style="display:flex; justify-content:flex-end; margin-top:16px;">
         <button id="td-duration-finish" type="button" class="btn primary" data-i18n="finish">Finish</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ============ TEKRAR KAYIT: "Bu aynı nesne mi?" ============ -->
+  <div id="dup-modal" class="modal" aria-hidden="true">
+    <div class="box" style="width:min(480px, 92vw);">
+      <div class="head">
+        <h4 style="margin:0;" data-i18n="dupTitle">This may be the same object</h4>
+        <button id="dup-cancel" class="btn ghost" type="button" data-i18n="cancel">Cancel</button>
+      </div>
+      <p style="margin:12px 4px;" data-i18n="dupQuestion">Is the object you are reporting one of these records?</p>
+      <div id="dup-candidates" class="dup-list"></div>
+      <p class="dup-note" data-i18n="dupSameNote">"Same" adds your measurement and photo to that record.</p>
+      <button id="dup-different" class="btn" type="button" data-i18n="dupDifferentNew">Different, add as a new record</button>
     </div>
   </div>
 

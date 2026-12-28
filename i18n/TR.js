@@ -752,5 +752,24 @@ window.i18nLangs.tr = {
     objectKindFixed: 'Sabit nesne',
     objectKindRepeatable: 'Tekrarlanabilir',
     objectKindFixedHint: 'Sabit nesne (ör. çöp kutusu, bank)',
-    objectKindRepeatableHint: 'Tekrarlanabilir (ör. izmarit)'
+    objectKindRepeatableHint: 'Tekrarlanabilir (ör. izmarit)',
+
+    // Tekrar kayıt tespiti
+    dupTab: 'Olası Tekrarlar',
+    dupListInfo: 'Bu kayıt çiftleri, konum doğruluklarına göre aynı nesne olabilir. Birleştirme yalnızca sizin kararınızla yapılır.',
+    dupTitle: 'Bu aynı nesne olabilir',
+    dupQuestion: 'Bildirdiğiniz nesne aşağıdaki kayıtlardan biri mi?',
+    dupSameNote: '“Aynı” derseniz yeni kayıt açılmaz: konum ölçümünüz ve fotoğrafınız o kayda eklenir, yazdığınız açıklama kaydedilmez.',
+    dupSame: 'Aynı',
+    dupDifferentNew: 'Farklı, yeni kayıt olarak ekle',
+    dupDistance: 'Mesafe: {{m}} m',
+    dupUncertain: 'Konum doğruluğu düşük olduğu için tekrar kontrolü sonuç vermedi (belirsiz). Kaydınız yeni olay olarak ekleniyor.',
+    dupMeasurementAdded: 'Ölçümünüz mevcut kayda eklendi (#{{id}})',
+    dupPairDistance: 'mesafe {{d}} m, eşik {{limit}} m',
+    dupMerge: 'Birleştir',
+    dupReject: 'Farklı',
+    dupMergeConfirm: '#{{drop}} numaralı kayıt #{{keep}} ile birleştirilsin mi? #{{drop}} silinmez, pasif yapılır.',
+    dupMerged: 'Kayıtlar birleştirildi',
+    dupRejected: 'Çift “farklı” olarak işaretlendi',
+    duplicate_not_candidate: 'Bu kayıt artık aynı nesne adayı değil. Lütfen yeniden gönderin.'
 };
