@@ -10,7 +10,8 @@ environmental reports change over time.
 We used AI to help us write JavaScript code, create the
 timeline, prepare the heatmap and compare different months.
 AI also helped us prepare Docker files, performance tests,
-documentation and this report. We followed the instructions
+documentation and this report. We also used ChatGPT to help
+with demo accounts, the Ankara WC map and the GitGuardian warning. We followed the instructions
 and tested the application on our computer.
 
 ## What We Learned
@@ -37,7 +38,7 @@ We solved this problem by setting up the fnm environment
 and using the command "fnm use 26". After this step, we
 could run our project successfully.
 
-We ran 10 automatic tests and all of them passed. We also
+We ran 11 automated tests and all of them passed. We also
 checked our Docker container and received successful
 responses from the health and sample-time endpoints.
 
@@ -57,3 +58,5 @@ Selected original prompts in Turkish
 > sen bana göre b1 seviye ingilizce we do dilinde şunlarla karşılaştım şunları öğrendim yapabileceğim şeyler için şunları yaptım filan de öğrenci dilinde yaz
 
 > sence reference yazması mı daha iyi önceki noktalar ın ingilizcesi yazması mı daha iyi olur bir de dide nin altında adım soyadımı biraz daha büyük yaz ve numaramı ekle 2220674058 son olarak mobil entegrasyonu da güzel olmalı
+
+> ödeve bir de gerçek veri olarak tüm public tuvaletleri de koyar mısın google maps, benzinlikler, parklar ve camilerden yola çıkarak

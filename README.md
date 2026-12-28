@@ -121,7 +121,7 @@ jmeter -n -t performance/timeline.jmx -Jusers=10 -l ../ten.jtl -e -o ../dash10
 
 ## 5. Docker and peer test
 
-The separate image runs the timeline module only. The full DiDE project serves the same files under public/timeline. Stop the local server before using port 8080 again.
+The Docker image runs the timeline, the Ankara WC map and demo accounts. For this version, use the [2220674058-time-machine branch](https://github.com/utkukeklik04/GMT458-Final-Project-DiDE/tree/2220674058-time-machine). The full DiDE project serves the same files under public/timeline. Stop the local server before using port 8080 again.
 
 ```sh
 docker build -f timeline/Dockerfile -t dide-time:2220674058 .
@@ -137,6 +137,8 @@ We use a Render web service with the repository root as the build context, timel
 Our [GitHub Actions workflow](.github/workflows/time-machine.yml) runs the tests, checks the link, builds the image and tests it. It saves the image for 14 days. For deployment, turn off automatic deploys in Render and add RENDER_DEPLOY_HOOK as a GitHub Actions secret. After a successful check on a push to 2220674058-time-machine, the workflow requests a deploy. Without the secret it only runs CI. Check the commit on Render and open /health over HTTPS to confirm the result.
 
 ## 7. AI use
+
+We used ChatGPT to help with the code, tests, setup and documentation. See our [AI use report and selected prompts](timeline/AI.md) for what we learned and how we fixed a setup problem.
 
 ## 8. Pull Request
 
@@ -156,16 +158,11 @@ The GitGuardian security check also passed.
 
 ## 9. Conclusion
 
-In this project, we developed a tool to explore
-environmental reports over time. We added an interactive
-map, a timeline and a period comparison feature.
+We used 521 sample reports to test the timeline. The count increased from 24 in November 2026 to 36 in December. This shows how the comparison works. We cannot use these sample numbers to measure pollution in Ankara.
 
-We tested our application with synthetic data and
-published it on Render. We learned how to use Docker,
-GitHub Actions and JMeter in a Web GIS project.
+We also mapped 99 toilet locations from OpenStreetMap. Only 22 had a clear public access tag. Access was unknown for the other 77. We listed four mosques with toilets separately. We kept these locations out of the monthly totals because we did not have observation dates for them.
 
-In the future, we can improve the application by using
-larger datasets and adding more spatial analysis tools.
+All 11 automated tests passed. We tested the Docker container and used JMeter to check the sample endpoint. We also published the demo on Render with HTTPS. A useful next step is to check access and opening hours in the field.
 
 ## Original DiDE documentation
 
