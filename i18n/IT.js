@@ -729,5 +729,11 @@ window.i18nLangs.it = {
     pfColTypeCount: 'Eventi del tipo',
     pfColEventCount: 'Eventi totali',
     pfColActiveCount: 'Attivi',
-    pfColClosedCount: 'Chiusi'
+    pfColClosedCount: 'Chiusi',
+
+    // Konum belirsizliği
+    accuracyLabel: 'Precisione',
+    accuracyGps: '±{{m}} m (GPS)',
+    accuracyManual: 'selezionata manualmente',
+    accuracyUnknown: 'sconosciuta'
 };

@@ -477,6 +477,17 @@ function normalizeDirection(raw) {
   return d;
 }
 
+/* Konum belirsizliği: istemciden gelen { location_source, location_accuracy } doğrulanır.
+     - 'gps'    → coords.accuracy (metre, %95 güven yarıçapı); geçersiz ya da <= 0 ise NULL
+     - 'manual' → haritadan seçilmiş / elle yazılmış konum; doğruluk her zaman NULL (0 yazılmaz)
+     - diğer    → ikisi de NULL ("bilinmiyor") */
+function normalizeLocationMeta(body) {
+  const source = ['gps', 'manual'].includes(body?.location_source) ? body.location_source : null;
+  const raw = body?.location_accuracy;
+  const n = (source === 'gps' && raw != null && raw !== '') ? Number(raw) : NaN;
+  return { source, accuracy: (Number.isFinite(n) && n > 0) ? Math.round(n * 100) / 100 || null : null };
+}
+
 // İsim veritabanına kullanıcının yazdığı haliyle (baş/son boşluklar silinerek) kaydedilir.
 // İsim ZORUNLU DEĞİLDİR: boş bırakılırsa null. (Soyisim artık alınmıyor.)
 function cleanName(raw) {
@@ -3052,6 +3063,7 @@ const EVENT_OWN_COLUMNS = new Set([
   'deactivated_by_name', 'deactivated_by_role_name', 'deactivated_by_id', 'deactivated_at',
   'created_at', 'updated_by_name', 'updated_by_role_name', 'updated_by_id', 'updated_at',
   'photo_urls', 'video_urls', 'num_agrees', 'last_agreed_date', 'direction',
+  'location_accuracy', 'location_source',
   // eski sürüm sütunları
   'photo', 'video', 'photo_url', 'video_url', 'num_likes', 'liked_ids', 'agreed_ids',
   'event_type_name', 'event_type_good', 'event_type_name_translations', 'public_', 'p_id'
@@ -3474,6 +3486,23 @@ async function ensureDbSqlHelpers() {
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_direction_range_chk') THEN
         ALTER TABLE public.event ADD CONSTRAINT event_direction_range_chk
           CHECK (direction IS NULL OR (direction >= 0 AND direction < 360));
+      END IF;
+    END $$;`);
+
+  // Konum belirsizliği:
+  //  - location_accuracy: GPS doğruluk yarıçapı (coords.accuracy, metre). NULL = bilinmiyor.
+  //  - location_source: 'gps' | 'manual' (haritadan seçildi). NULL = bilinmiyor (eski kayıtlar).
+  await run('event add location_accuracy', `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_accuracy double precision`);
+  await run('event add location_source',   `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_source text`);
+  await run('event location checks', `
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_source_chk') THEN
+        ALTER TABLE public.event ADD CONSTRAINT event_location_source_chk
+          CHECK (location_source IS NULL OR location_source IN ('gps', 'manual'));
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_accuracy_chk') THEN
+        ALTER TABLE public.event ADD CONSTRAINT event_location_accuracy_chk CHECK (
+          location_accuracy IS NULL OR (location_accuracy > 0 AND location_source IS NOT DISTINCT FROM 'gps'));
       END IF;
     END $$;`);
   await run('event backfill last_agreed_date',     `UPDATE public.event SET last_agreed_date = created_at WHERE last_agreed_date IS NULL AND created_at IS NOT NULL`);
@@ -4770,6 +4799,8 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         l.valid_time          AS event_type_valid_time,
         o.description,
         o.direction,
+        o.location_accuracy,
+        o.location_source,
         o.created_by_id              AS created_by_id,
         o.created_by_name            AS created_by_username,
         o.created_by_role_name       AS created_by_role_name,
@@ -5239,6 +5270,7 @@ app.get('/api/me/posts', requireAuth, async (req, res) => {
     const r = await pool.query(
       `SELECT
          o.event_id, o.latitude, o.longitude,
+         o.location_accuracy, o.location_source,
          o.event_type AS event_type_id,
          l.event_type_name AS event_type_name,
         l.event_type_name_translations AS event_type_name_translations,
@@ -5327,7 +5359,9 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
               o.video_urls,
               COALESCE(o.num_agrees, 0)      AS num_agrees,
               o.last_agreed_date             AS last_agreed_date,
-              o.direction                    AS direction${pkSelect}
+              o.direction                    AS direction,
+              o.location_accuracy,
+              o.location_source${pkSelect}
          FROM event o
          LEFT JOIN event_type l ON l.event_type_id = o.event_type
         WHERE o.created_by_id = $1
@@ -5384,6 +5418,8 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
           num_agrees: r.num_agrees,
           last_agreed_date: r.last_agreed_date ?? null,                     // son katılım tarihi
           direction: r.direction != null ? Number(r.direction) : null,   // derece, kuzeyden saat yönünde
+          location_accuracy: r.location_accuracy ?? null,   // metre (GPS, %95); null = bilinmiyor
+          location_source: r.location_source ?? null,       // 'gps' | 'manual'; null = bilinmiyor
           // Aggregation layer PK sütunları (gizlilik kapalıyken sonda; açıkken konum alanlarının yerinde)
           ...Object.fromEntries(pkCols.map((p, i) => [p.name, r[`__pk_${i}`] ?? null]))
         }
@@ -6168,6 +6204,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // İstemci: fotoğraf çekildiyse FOTOĞRAFIN ÇEKİLDİĞİ ANDAKİ yön (ve konum) gönderilir;
     // fotoğraf yoksa konum butonuna basıldığı andaki yön gönderilir.
     const direction = RESTRICT_GNSS ? normalizeDirection(req.body?.direction) : null;
+    const locMeta = normalizeLocationMeta(req.body);
     const lat = parseFloat(latitude), lng = parseFloat(longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng))
       return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
@@ -6210,7 +6247,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 11; // next placeholder index after $10 (direction)
+    let pkIdx = 13; // next placeholder index after $12 (location_source)
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6244,12 +6281,14 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction,
+                         location_accuracy, location_source${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11, $12${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction,
+       locMeta.accuracy, locMeta.source, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
 
@@ -6259,7 +6298,8 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // Yeni olay eklendi → ekleyen kullanıcının istatistiklerini güncelle
     try { await recomputeUserStats(req.user.id); } catch {}
 
-    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction });
+    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction,
+               location_accuracy: locMeta.accuracy, location_source: locMeta.source });
   } catch (e) {
     console.error('submit_olay error:', e);
     res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
@@ -6272,10 +6312,11 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
   // Olayda zaten kayıtlı medya (MULTIMEDIA=false kuralı için)
   let existingPhotos = [], existingVideos = [];
+  let existingLat = null, existingLng = null;
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls, latitude, longitude FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
@@ -6283,6 +6324,7 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
     const evt = ownerCheck.rows[0];
     existingPhotos = parseJsonText(evt.photo_urls);
     existingVideos = parseJsonText(evt.video_urls);
+    existingLat = evt.latitude; existingLng = evt.longitude;
     const isMine = (evt.created_by_id === req.user.id) || (evt.created_by_name === req.user.username);
     const evtRole = evt.created_by_role_name || '';
 
@@ -6312,6 +6354,15 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
   if (latitude != null) { fields.push(`latitude=$${idx++}`); vals.push(parseFloat(latitude)); }
   if (longitude != null) { fields.push(`longitude=$${idx++}`); vals.push(parseFloat(longitude)); }
+
+  // Konum DEĞİŞTİYSE eski ölçümün doğruluğu artık geçerli değildir: yeni konumun bilgisi yazılır
+  // (yoksa NULL). Konum aynı kaldıysa (ör. yalnızca açıklama güncellendi) doğruluğa dokunulmaz.
+  if ((latitude != null && parseFloat(latitude) !== existingLat) ||
+      (longitude != null && parseFloat(longitude) !== existingLng)) {
+    const locMeta = normalizeLocationMeta(req.body);
+    fields.push(`location_accuracy=$${idx++}`); vals.push(locMeta.accuracy);
+    fields.push(`location_source=$${idx++}`);   vals.push(locMeta.source);
+  }
 
   if (req.body?.photo_urls !== undefined || req.body?.photo !== undefined || req.body?.photo_attachments !== undefined) {
     const photoIncoming = req.body?.photo_urls ?? req.body?.photo ?? req.body?.photo_attachments ?? [];
@@ -7201,7 +7252,8 @@ app.delete('/api/admin/users/:id/hard', adminOnly, async (req, res) => {
    events.geojson sütunları (bu sırayla):
      event_id, latitude, longitude, event_type (tür ADI), description, created_by_name,
      created_by_id, created_at, photo_urls, video_urls, [aggregation layer PK sütunları],
-     updated_by_name, updated_by_id, updated_at, num_agrees, last_agreed_date, direction */
+     updated_by_name, updated_by_id, updated_at, num_agrees, last_agreed_date, direction,
+     location_accuracy, location_source */
 app.post('/api/admin/events/export', adminOnly, async (req, res) => {
   try {
     // İsteğe bağlı olay ID listesi (tablodaki filtre). Boş/verilmemişse TÜM aktif olaylar.
@@ -7235,7 +7287,9 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
               o.updated_at,
               COALESCE(o.num_agrees, 0)      AS num_agrees,
               o.last_agreed_date,
-              o.direction
+              o.direction,
+              o.location_accuracy,
+              o.location_source
          FROM public.event o
          LEFT JOIN public.event_type l ON l.event_type_id = o.event_type
         WHERE COALESCE(o.active, true) = true
@@ -7285,7 +7339,9 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
         updated_at: r.updated_at ?? null,
         num_agrees: r.num_agrees,
         last_agreed_date: r.last_agreed_date ?? null,
-        direction: r.direction != null ? Number(r.direction) : null   // derece, kuzeyden saat yönünde
+        direction: r.direction != null ? Number(r.direction) : null,  // derece, kuzeyden saat yönünde
+        location_accuracy: r.location_accuracy ?? null,     // metre (GPS, %95); null = bilinmiyor
+        location_source: r.location_source ?? null          // 'gps' | 'manual'; null = bilinmiyor
       });
       return {
         type: 'Feature',

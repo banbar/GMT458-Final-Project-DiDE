@@ -507,8 +507,44 @@ function maybeShowPostIntervalNotice(){
 let photoUrls = [];
 let videoUrls = [];
 // Fotoğrafın çekildiği andaki yön / konum (restrictGNSS=true, yeni gönderi) — bkz. beginPhotoShot()
-const __photoShots = new Map();      // fotoğraf url → { dir, lat, lng }
-let __gpsAddLatLng = null;           // konum butonuyla alınan konum { lat, lng }
+const __photoShots = new Map();      // fotoğraf url → { dir, lat, lng, accuracy }
+let __gpsAddLatLng = null;           // formu açan konum { lat, lng, source, accuracy }
+
+/* Konum belirsizliği: formdaki koordinatın NEREDEN geldiği, koordinatın kendisiyle birlikte
+   tutulur. Gönderirken koordinat bu kayıtla birebir aynı değilse (ör. kutuya elle yazıldıysa)
+   konum 'manual' sayılır; böylece bir ölçümün doğruluğu başka bir noktaya yazılamaz. */
+let __locMeta = null;                // { lat, lng, source: 'gps' | 'manual', accuracy (m) | null }
+function setLocationMeta(lat, lng, source, accuracy){
+  const ok = source === 'gps' && Number.isFinite(accuracy) && accuracy > 0;
+  __locMeta = { lat: Number(lat), lng: Number(lng), source, accuracy: ok ? accuracy : null };
+}
+function locationMetaFor(lat, lng){
+  return (__locMeta && __locMeta.lat === Number(lat) && __locMeta.lng === Number(lng))
+    ? { source: __locMeta.source, accuracy: __locMeta.accuracy }
+    : { source: 'manual', accuracy: null };
+}
+
+// Pop-up satırı: "Doğruluk: ±12 m (GPS)" / "elle seçildi" / "bilinmiyor" (eski kayıtlar)
+function locationAccuracyHtml(evt){
+  const acc = Number(evt.location_accuracy);
+  let txt = t('accuracyUnknown');
+  if (evt.location_source === 'manual') txt = t('accuracyManual');
+  else if (evt.location_source === 'gps' && acc > 0) txt = t('accuracyGps', { m: acc < 10 ? Math.round(acc * 10) / 10 : Math.round(acc) });
+  return `<div class="popup-meta"><b>${t('accuracyLabel')}:</b> ${escapeHtml(txt)}</div>`;
+}
+
+// Kayda tıklanınca (pop-up açıkken) belirsizlik dairesi; pop-up kapanınca kaldırılır
+function bindUncertaintyCircle(marker, evt){
+  let circle = null;
+  const clear = () => { if (circle) { try { circle.remove(); } catch {} circle = null; } };
+  marker.on('popupopen', (e) => {
+    clear();
+    const acc = Number(evt.location_accuracy);
+    const m = e.popup && e.popup._map;
+    if (m && evt.location_source === 'gps' && acc > 0) circle = L.circle(marker.getLatLng(), _accuracyCircleOpts(acc)).addTo(m);
+  });
+  marker.on('popupclose', clear);
+}
 let lastSelectedEventType = '';
 
 /* === Theme === */
@@ -2142,6 +2178,7 @@ function gridStartAdd(){
     if (mapEl && recordsOpen) mapEl.classList.remove('blur-background');
     return;
   }
+  setLocationMeta(ll.lat, ll.lng, 'manual');
   openEventFormDirectly(ll.lat, ll.lng);
 }
 (function wireGridPrompt(){
@@ -3820,7 +3857,7 @@ function openEventFormDirectly(lat, lng) {
   if (latEl) latEl.value = String(lat);
   if (lngEl) lngEl.value = String(lng);
   // Konum butonuyla alınan konum saklanır; formda çekilmiş fotoğraf varsa onun konumu geçerlidir
-  __gpsAddLatLng = { lat: Number(lat), lng: Number(lng) };
+  __gpsAddLatLng = { lat: Number(lat), lng: Number(lng), ...locationMetaFor(lat, lng) };
   try { refreshPhotoShotLocation(); } catch {}
 
   if (currentUser && currentUser.role === 'user') {
@@ -6991,6 +7028,7 @@ function addEventMarkerToLayer(e){
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+    ${locationAccuracyHtml(e)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7036,6 +7074,7 @@ function addEventMarkerToLayer(e){
   addRouteButtonsToPopup(content, e);
   m.bindPopup(content);
   m.on('popupopen', () => populateEventMedia(content, e));
+  bindUncertaintyCircle(m, e);
 }
 
 function syncMapWithFilteredEvents(){
@@ -7163,6 +7202,7 @@ function syncEventsMapWithFilteredEvents(){
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7206,6 +7246,7 @@ function syncEventsMapWithFilteredEvents(){
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
 
@@ -7542,6 +7583,7 @@ function syncRegionsEventMarkers() {
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7585,6 +7627,7 @@ function syncRegionsEventMarkers() {
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
     regionsMarkersLayer.addLayer(m);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
@@ -7745,6 +7788,7 @@ function syncEventsMapWithSelection() {
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7788,6 +7832,7 @@ function syncEventsMapWithSelection() {
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
     bounds.push([lat, lng]);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
@@ -11599,6 +11644,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
+    ${locationAccuracyHtml(evt)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && evt.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(evt.updated_by_name)}(${escapeHtml(evt.updated_by_role_name || '')})</div>` : ''}
@@ -11750,6 +11796,7 @@ async function loadExistingEvents(opts = {}) {
         </div>
         ${turHtml}
         <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
+        ${locationAccuracyHtml(e2)}
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
         ${!publicMode && e2.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e2.updated_by_name)}(${escapeHtml(e2.updated_by_role_name || '')})</div>` : ''}
@@ -11796,6 +11843,7 @@ async function loadExistingEvents(opts = {}) {
       m.on('popupopen', () => {
       recreatePopupContent(e2, m);
       });
+      bindUncertaintyCircle(m, e2);
     });
 
     try { 
@@ -11817,6 +11865,7 @@ async function loadExistingEvents(opts = {}) {
 
 function beginEdit(evt){
   editingEventId = evt.event_id;
+  __locMeta = null;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
   const lat = qs('#lat');
@@ -11893,6 +11942,7 @@ function beginEdit(evt){
 
 function resetEdit(){
   editingEventId = null;
+  __locMeta = null;
   hide(qs('#edit-hint')); 
   hide(qs('#cancel-edit-btn')); 
   const eid = qs('#edit-id'); 
@@ -11962,6 +12012,11 @@ async function submitOlay(){
     photo_urls: Array.isArray(photoUrls) ? photoUrls : (photoUrls ? [photoUrls] : []),
     video_urls: Array.isArray(videoUrls) ? videoUrls : (videoUrls ? [videoUrls] : []),
   };
+
+  // Konumun kaynağı ve doğruluğu (güncellemede konum değişmediyse sunucu bunları yok sayar)
+  const locMeta = locationMetaFor(payload.latitude, payload.longitude);
+  payload.location_source = locMeta.source;
+  payload.location_accuracy = locMeta.accuracy;
 
   // restrictGNSS=true ve YENİ gönderi:
   //   - fotoğraf çekildiyse FOTOĞRAFIN ÇEKİLDİĞİ ANDAKİ yön gönderilir (enlem/boylam da o
@@ -12126,7 +12181,8 @@ function geoFindMeStart() {
   requestOrientationFromGesture();
   navigator.geolocation.getCurrentPosition(
     (position) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);
       captureGpsAddDirection();   // konum butonuyla eklenen gönderinin yönü
       const latEl = qs('#lat');
       const lngEl = qs('#lng');
@@ -12170,7 +12226,8 @@ function geoFindMeWithPolygonFlow() {
   requestOrientationFromGesture();
   navigator.geolocation.getCurrentPosition(
     (position) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);
       // Konum alındığı andaki yön (koninin baktığı yön) bu gönderinin yönü olarak saklanır
       captureGpsAddDirection();
 
@@ -12870,6 +12927,7 @@ function startLiveLocation(){
   liveWatchId = navigator.geolocation.watchPosition(
     (position) => {
       const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);   // forma yazılan ölçümün doğruluğu
 
       const latEl = qs('#lat');
       const lngEl = qs('#lng');
@@ -13144,7 +13202,7 @@ function photoShotEnabled(){
 // Fotoğraf çekildiği AN çağrılır: yön hemen okunur, konum hemen istenir.
 function beginPhotoShot(){
   if (!photoShotEnabled()) return null;
-  const shot = { dir: currentHeadingDeg(), lat: null, lng: null };
+  const shot = { dir: currentHeadingDeg(), lat: null, lng: null, accuracy: null };
   shot.ready = new Promise((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(shot); } };
@@ -13153,8 +13211,9 @@ function beginPhotoShot(){
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (done) return;
-          const { latitude, longitude } = pos.coords;
-          if (Number.isFinite(latitude) && Number.isFinite(longitude)) { shot.lat = latitude; shot.lng = longitude; }
+          const { latitude, longitude, accuracy } = pos.coords;
+          // Doğruluk, konumla AYNI ölçümden alınır
+          if (Number.isFinite(latitude) && Number.isFinite(longitude)) { shot.lat = latitude; shot.lng = longitude; shot.accuracy = accuracy; }
           finish();
         },
         () => finish(),
@@ -13171,7 +13230,7 @@ async function applyPhotoShot(url, shot){
   if (!shot || !url) return;
   try { await shot.ready; } catch {}
   if (!photoShotEnabled() || !(photoUrls || []).includes(url)) return;
-  __photoShots.set(url, { dir: shot.dir, lat: shot.lat, lng: shot.lng });
+  __photoShots.set(url, { dir: shot.dir, lat: shot.lat, lng: shot.lng, accuracy: shot.accuracy });
   if (refreshPhotoShotLocation()) toast(t('photoShotApplied'), 'success', 2500);
 }
 
@@ -13211,13 +13270,18 @@ function refreshPhotoShotLocation(){
   if (sh && Number.isFinite(sh.lat) && Number.isFinite(sh.lng)) {
     if (!__gpsAddLatLng) {
       const la = parseFloat(qs('#lat')?.value), ln = parseFloat(qs('#lng')?.value);
-      if (Number.isFinite(la) && Number.isFinite(ln)) __gpsAddLatLng = { lat: la, lng: ln };
+      if (Number.isFinite(la) && Number.isFinite(ln)) __gpsAddLatLng = { lat: la, lng: ln, ...locationMetaFor(la, ln) };
     }
     _setFormLatLng(sh.lat, sh.lng);
+    setLocationMeta(sh.lat, sh.lng, 'gps', sh.accuracy);
     return true;
   }
   // Fotoğraf yok ya da çekim anında konum alınamadı → konum butonuyla alınan konum geçerli
-  if (__gpsAddLatLng) _setFormLatLng(__gpsAddLatLng.lat, __gpsAddLatLng.lng);
+  if (__gpsAddLatLng) {
+    const g = __gpsAddLatLng;
+    _setFormLatLng(g.lat, g.lng);
+    setLocationMeta(g.lat, g.lng, g.source, g.accuracy);
+  }
   return false;
 }
 
@@ -14673,6 +14737,7 @@ function attachMapClickForLoggedIn(){
    Haritaya tıklama ve (aggregation layer + restrictGNSS=false iken) grid sorusundaki
    "Yeni kayıt eklemek ister misiniz? ✓" aynı akışı kullanır. */
 function startAddAtPoint(lat, lng){
+    setLocationMeta(lat, lng, 'manual');
     if (liveMarker) { try { map.removeLayer(liveMarker); } catch {} ; liveMarker = null; }
     if (liveAccuracyCircle) { try { map.removeLayer(liveAccuracyCircle); } catch {} ; liveAccuracyCircle = null; }
     const latlng = L.latLng(lat, lng);
@@ -16738,6 +16803,7 @@ function pfOpenMap(focusEventId){
     const mk = markerFor(p);
     mk.bindPopup('<div></div>');
     mk.on('popupopen', () => pfPopupOnOpen(p, mk));
+    bindUncertaintyCircle(mk, p);
     if (__pf.markersLayer) __pf.markersLayer.addLayer(mk); else mk.addTo(m);
     __pf.markers[p.event_id] = mk;
     pts.push([lat, lng]);

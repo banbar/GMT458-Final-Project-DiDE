@@ -738,5 +738,11 @@ window.i18nLangs.tr = {
     pfColTypeCount: 'Türdeki olay',
     pfColEventCount: 'Toplam olay',
     pfColActiveCount: 'Aktif',
-    pfColClosedCount: 'Kapatılan'
+    pfColClosedCount: 'Kapatılan',
+
+    // Konum belirsizliği
+    accuracyLabel: 'Doğruluk',
+    accuracyGps: '±{{m}} m (GPS)',
+    accuracyManual: 'elle seçildi',
+    accuracyUnknown: 'bilinmiyor'
 };

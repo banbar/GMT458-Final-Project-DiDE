@@ -91,7 +91,13 @@ CREATE TABLE IF NOT EXISTS public.event (
   last_agreed_date         timestamptz,
   direction                double precision        -- azimuth in degrees, clockwise from north (0=N, 90=E, 180=S, 270=W);
                                                    -- 0 <= direction < 360; NULL = unknown (only filled when restrictGNSS=true)
-    CONSTRAINT event_direction_range_chk CHECK (direction IS NULL OR (direction >= 0 AND direction < 360))
+    CONSTRAINT event_direction_range_chk CHECK (direction IS NULL OR (direction >= 0 AND direction < 360)),
+  location_accuracy        double precision        -- GPS accuracy radius in metres (coords.accuracy, 95% confidence);
+                                                   -- NULL = unknown (old records, or location picked on the map)
+    CONSTRAINT event_location_accuracy_chk CHECK (
+      location_accuracy IS NULL OR (location_accuracy > 0 AND location_source IS NOT DISTINCT FROM 'gps')),
+  location_source          text                    -- 'gps' | 'manual' (picked on the map / typed); NULL = unknown
+    CONSTRAINT event_location_source_chk CHECK (location_source IS NULL OR location_source IN ('gps', 'manual'))
 );
 
 -- 1.4) agrees (one row per agreement; replaces the old event.agreed_ids JSONB list)
@@ -150,6 +156,18 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_direction_range_chk') THEN
     ALTER TABLE public.event ADD CONSTRAINT event_direction_range_chk
       CHECK (direction IS NULL OR (direction >= 0 AND direction < 360));
+  END IF;
+END $$;
+ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_accuracy double precision;
+ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_source   text;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_source_chk') THEN
+    ALTER TABLE public.event ADD CONSTRAINT event_location_source_chk
+      CHECK (location_source IS NULL OR location_source IN ('gps', 'manual'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_accuracy_chk') THEN
+    ALTER TABLE public.event ADD CONSTRAINT event_location_accuracy_chk CHECK (
+      location_accuracy IS NULL OR (location_accuracy > 0 AND location_source IS NOT DISTINCT FROM 'gps'));
   END IF;
 END $$;
 
