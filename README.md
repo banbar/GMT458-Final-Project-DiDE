@@ -115,7 +115,7 @@ The application runs at `http://localhost:3000`. The [Dockerfile](Dockerfile) bu
 2. **docker**: builds the image, starts it with PostGIS, checks that it answers, and publishes it to GitHub Container Registry (push only).
 3. **deploy**: triggers Render through the secret `RENDER_DEPLOY_HOOK_URL` (push to `main` or the student branch only).
 
-<!-- TODO: screenshot of a successful run: images/ss/05-github-actions.jpg -->
+![Successful GitHub Actions run](images/ss/05-github-actions.jpg)
 
 ## 7. Deployment and HTTPS
 
