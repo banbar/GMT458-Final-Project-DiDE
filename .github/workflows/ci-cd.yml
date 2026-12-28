@@ -50,8 +50,13 @@ jobs:
       - name: Build and push
         run: |
           IMAGE=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          docker build -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
-          docker push --all-tags "$IMAGE"
+          # The source label links the package to this repository. Tags are pushed one by one,
+          # as a single plain image: the registry denied the first multi-part upload.
+          docker build --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
 
   deploy:
     # Asks Render to deploy. Add the hook URL as the repository secret RENDER_DEPLOY_HOOK_URL.
