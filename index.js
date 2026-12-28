@@ -3465,6 +3465,9 @@ async function ensureDbSqlHelpers() {
   //                    (NULL when the event type is not time-dependent).
   await run('event_type add time_dependent',       `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS time_dependent boolean DEFAULT false`);
   await run('event_type add valid_time',           `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS valid_time double precision`);
+  // duplicate_check: TRUE  = sabit nesne (çöp kutusu, bank) → aynı nesnenin tekrar bildirimi kontrol edilir,
+  //                  FALSE = tekrarlanabilir (izmarit) → hiçbir kontrol yapılmaz (varsayılan, mevcut akış).
+  await run('event_type add duplicate_check',      `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS duplicate_check boolean NOT NULL DEFAULT false`);
 
   // last_agreed_date: zamana bağlı olayların ömrü BU tarihten itibaren sayılır.
   //  - Olay eklendiğinde created_at ile aynı değeri alır.
@@ -4752,7 +4755,7 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
     const r = await pool.query(`
       SELECT event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_id, created_by_name,
              is_point, is_line, is_polygon,
-             COALESCE(time_dependent, false) AS time_dependent, valid_time
+             COALESCE(time_dependent, false) AS time_dependent, valid_time, duplicate_check
       FROM event_type 
       WHERE COALESCE(active,true)=true 
       ORDER BY event_type_id
@@ -6609,6 +6612,9 @@ app.post('/api/admin/event_types', adminOnly, async (req, res) => {
   const translation = norm(req.body?.event_type_name_translations);
   const isPublic = req.body?.["public"] === true || req.body?.["public"] === 'true';
 
+  // Sabit nesne (true) / tekrarlanabilir (false, varsayılan)
+  const duplicateCheck = req.body?.duplicate_check === true || req.body?.duplicate_check === 'true';
+
   // time-dependency inputs
   const timeDependent = req.body?.time_dependent === true || req.body?.time_dependent === 'true';
   let validTime = null;
@@ -6629,10 +6635,10 @@ app.post('/api/admin/event_types', adminOnly, async (req, res) => {
     }
 
     const r = await pool.query(
-      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations)
-       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time`,
-      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation]
+      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations, duplicate_check)
+       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time, duplicate_check`,
+      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation, duplicateCheck]
     );
     res.json({ ok: true, created: r.rows[0] });
   } catch (e) {
@@ -6645,11 +6651,12 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
   const id = +req.params.id;
   const event_type_name = norm(req.body?.event_type_name);
   const isPublic = req.body?.["public"];
+  const duplicateCheck = req.body?.duplicate_check;   // gönderilmediyse değiştirilmez
   // Çeviri gönderildiyse (ya da ad değiştiriliyorsa) boş OLAMAZ
   const hasTranslation = req.body && Object.prototype.hasOwnProperty.call(req.body, 'event_type_name_translations');
   const translation = hasTranslation ? norm(req.body.event_type_name_translations) : null;
   
-  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && !hasTranslation)) {
+  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && duplicateCheck === undefined && !hasTranslation)) {
     return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
   }
   if ((event_type_name || hasTranslation) && !translation) {
@@ -6702,6 +6709,11 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
       values.push(isPublic === true || isPublic === 'true');
     }
     
+    if (duplicateCheck !== undefined) {
+      updates.push(`duplicate_check = $${paramIndex++}`);
+      values.push(duplicateCheck === true || duplicateCheck === 'true');
+    }
+    
     if (updates.length === 0) {
       return res.status(400).json({ error: 'alan_yok', message: getErrorMessage(req, 'alan_yok') });
     }
@@ -6709,7 +6721,7 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
     updates.push(`created_at = NOW()`);
     values.push(id);
     
-    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at`;
+    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at, duplicate_check`;
     const r = await pool.query(sql, values);
     
     res.json({ ok: true, message: 'Olay türü güncellendi', updated: r.rows[0] });

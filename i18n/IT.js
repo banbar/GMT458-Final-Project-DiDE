@@ -735,5 +735,13 @@ window.i18nLangs.it = {
     accuracyLabel: 'Precisione',
     accuracyGps: '±{{m}} m (GPS)',
     accuracyManual: 'selezionata manualmente',
-    accuracyUnknown: 'sconosciuta'
+    accuracyUnknown: 'sconosciuta',
+
+    // Olay türü: sabit nesne / tekrarlanabilir (duplicate_check)
+    objectKindColumn: 'Tipo di oggetto',
+    objectKindQuestion: 'Che tipo di oggetto segnala questo tipo di evento?',
+    objectKindFixed: 'Oggetto fisso',
+    objectKindRepeatable: 'Ripetibile',
+    objectKindFixedHint: 'Oggetto fisso (es. cestino, panchina)',
+    objectKindRepeatableHint: 'Ripetibile (es. mozziconi)'
 };

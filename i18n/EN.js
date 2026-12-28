@@ -744,5 +744,13 @@ window.i18nLangs.en = {
     accuracyLabel: 'Accuracy',
     accuracyGps: '±{{m}} m (GPS)',
     accuracyManual: 'selected manually',
-    accuracyUnknown: 'unknown'
+    accuracyUnknown: 'unknown',
+
+    // Olay türü: sabit nesne / tekrarlanabilir (duplicate_check)
+    objectKindColumn: 'Object Kind',
+    objectKindQuestion: 'What kind of object does this event type report?',
+    objectKindFixed: 'Fixed object',
+    objectKindRepeatable: 'Repeatable',
+    objectKindFixedHint: 'Fixed object (e.g. bin, bench)',
+    objectKindRepeatableHint: 'Repeatable (e.g. cigarette butts)'
 };

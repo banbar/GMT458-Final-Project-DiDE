@@ -744,5 +744,13 @@ window.i18nLangs.tr = {
     accuracyLabel: 'Doğruluk',
     accuracyGps: '±{{m}} m (GPS)',
     accuracyManual: 'elle seçildi',
-    accuracyUnknown: 'bilinmiyor'
+    accuracyUnknown: 'bilinmiyor',
+
+    // Olay türü: sabit nesne / tekrarlanabilir (duplicate_check)
+    objectKindColumn: 'Nesne Türü',
+    objectKindQuestion: 'Bu olay türü ne tür bir nesneyi bildiriyor?',
+    objectKindFixed: 'Sabit nesne',
+    objectKindRepeatable: 'Tekrarlanabilir',
+    objectKindFixedHint: 'Sabit nesne (ör. çöp kutusu, bank)',
+    objectKindRepeatableHint: 'Tekrarlanabilir (ör. izmarit)'
 };

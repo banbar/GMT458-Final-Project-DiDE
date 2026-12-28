@@ -7852,7 +7852,7 @@ function renderTypeTableRows(data) {
   tb.innerHTML = '';
   
   if (data.length === 0) {
-    tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">${t('noRecordsFound')}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);">${t('noRecordsFound')}</td></tr>`;
     return;
   }
   
@@ -7874,7 +7874,7 @@ function renderTypeTableRows(data) {
     const goodText = (t.public === true || t.public === 'true' || t.public === 1) ? window.t('beneficial') : window.t('notBeneficial');
     
     const updateBtn = canUpdate 
-      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" style="margin-right:4px;">${window.t('update')}</button>`
+      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" data-type-dup="${t.duplicate_check === true}" style="margin-right:4px;">${window.t('update')}</button>`
       : `<button class="btn ghost" disabled title="${window.t('noPermission')}" style="margin-right:4px;">${window.t('update')}</button>`;
     
     const deleteBtn = canDelete 
@@ -7896,6 +7896,7 @@ function renderTypeTableRows(data) {
       <td>${goodText}</td>
       <td>${escapeHtml(t.created_by_name || '-')}</td>
       <td>${escapeHtml(tdText)}</td>
+      <td>${window.t(t.duplicate_check === true ? 'objectKindFixed' : 'objectKindRepeatable')}</td>
       <td>${updateBtn}${deleteBtn}</td>
     `;
     tb.appendChild(tr);
@@ -7927,13 +7928,14 @@ function renderTypeTableRows(data) {
       const currentName = b.getAttribute('data-type-name');
       const currentPublic = b.getAttribute('data-type-public') === 'true';
       const currentTranslation = b.getAttribute('data-type-translation') || '';
-      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation);
+      const currentDup = b.getAttribute('data-type-dup') === 'true';
+      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup);
     };
   });
 }
 
 /* ==================== EVENT TYPE UPDATE MODAL ==================== */
-function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation) {
+function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup) {
   const modal = qs('#update-type-modal');
   const input = qs('#update-type-input');
   // Tür adının İngilizce çevirisi: güncellemede de BOŞ bırakılamaz
@@ -7960,6 +7962,10 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
   const isGood = (currentPublic === true || currentPublic === 'true' || currentPublic === 1);
   if (goodRadioYes) goodRadioYes.checked = isGood;
   if (goodRadioNo) goodRadioNo.checked = !isGood;
+  // Sabit nesne / tekrarlanabilir (event_type.duplicate_check)
+  const dupYes = qs('#update-type-dup-yes'), dupNo = qs('#update-type-dup-no');
+  if (dupYes) dupYes.checked = !!currentDup;
+  if (dupNo) dupNo.checked = !currentDup;
   showModal(modal);
 
   const newSaveBtn = saveBtn.cloneNode(true);
@@ -7971,6 +7977,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     const newName = input.value.trim();
     const newTranslation = trInput ? trInput.value.trim() : currentTranslation;
     const newGood = goodRadioYes ? goodRadioYes.checked : false;
+    const newDup = dupYes ? dupYes.checked : !!currentDup;
     
     if (!newName) {
       input.classList.add('input-error');
@@ -7985,7 +7992,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     
     const goodChanged = (newGood !== (currentPublic === true || currentPublic === 'true' || currentPublic === 1));
     
-    if (newName === currentName && newTranslation === currentTranslation && !goodChanged) {
+    if (newName === currentName && newTranslation === currentTranslation && !goodChanged && newDup === !!currentDup) {
       toast(t('noChanges'), 'error');
       closeModal(modal);
       return;
@@ -7996,7 +8003,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
       const resp = await fetch('/api/admin/event_type/' + typeId, {
         method: 'PATCH',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood})
+        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood, duplicate_check: newDup})
       });
       const data = await resp.json().catch(() => ({}));
       
@@ -9938,7 +9945,7 @@ qs('#btn-add-type')?.addEventListener('click', async () => {
     }
 
     // No errors → first ask for the English translation, then the time-dependent wizard.
-    __tdFlow = { name, translation: '', isPublic: good, timeDependent: false, returnModal: null };
+    __tdFlow = { name, translation: '', isPublic: good, duplicateCheck: !!qs('#new-type-dup-yes')?.checked, timeDependent: false, returnModal: null };
     openTrStepModal();
   } catch (e) {
     console.error('Type validate error:', e);
@@ -10155,6 +10162,7 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     event_type_name: __tdFlow.name,
     event_type_name_translations: __tdFlow.translation,
     "public": __tdFlow.isPublic,
+    duplicate_check: !!__tdFlow.duplicateCheck,
     time_dependent: !!timeDependent,
     valid_time: timeDependent ? validTimeDays : null
   };
@@ -10179,6 +10187,8 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     const goodNo = qs('#new-type-good-no');
     if (goodYes) goodYes.checked = true;
     if (goodNo) goodNo.checked = false;
+    const dupNo = qs('#new-type-dup-no');
+    if (dupNo) dupNo.checked = true;   // varsayılan: tekrarlanabilir
 
     closeAllTdModals();
     // Show the success popup immediately (blue) so it is not lost behind reloads.
@@ -15817,13 +15827,14 @@ function updateTableHeaders() {
   if (typeHeaders) {
     const headers = typeHeaders.querySelectorAll('th');
     
-    // Sütunlar: Tür adı | Tür adı çevirisi (EN) | Public/Private | Ekleyen | Zamana bağlı | İşlemler
+    // Sütunlar: Tür adı | Tür adı çevirisi (EN) | Public/Private | Ekleyen | Zamana bağlı | Nesne türü | İşlemler
     rebuildHeader(headers[0], t('typeName'), true);
     rebuildHeader(headers[1], t('typeNameTranslation'), true);
     rebuildHeader(headers[2], t('publicPrivate'), true);
     rebuildHeader(headers[3], t('addedBy'), true);
     rebuildHeader(headers[4], t('timeDependentColumn'), true);
-    rebuildHeader(headers[5], t('actions'), false);
+    rebuildHeader(headers[5], t('objectKindColumn'), false);
+    rebuildHeader(headers[6], t('actions'), false);
   }
   
   // Users Table

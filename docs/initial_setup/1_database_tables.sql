@@ -60,7 +60,9 @@ CREATE TABLE IF NOT EXISTS public.event_type (
   is_line                  boolean DEFAULT false,
   is_polygon               boolean DEFAULT false,
   time_dependent           boolean DEFAULT false,
-  valid_time               double precision
+  valid_time               double precision,
+  duplicate_check          boolean NOT NULL DEFAULT false  -- true  = fixed object (bin, bench): possible duplicate reports are checked
+                                                           -- false = repeatable (cigarette butts): no check at all
 );
 
 -- 1.3) events (field records)
@@ -147,6 +149,7 @@ ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS is_line        boolean DE
 ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS is_polygon     boolean DEFAULT false;
 ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS time_dependent boolean DEFAULT false;
 ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS valid_time     double precision;
+ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS duplicate_check boolean NOT NULL DEFAULT false;
 
 -- 4.3) event
 ALTER TABLE public.event ADD COLUMN IF NOT EXISTS num_agrees       integer DEFAULT 0;

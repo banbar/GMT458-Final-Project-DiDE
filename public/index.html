@@ -662,6 +662,17 @@
                   <span>Private</span>
                 </label>
               </div>
+              <div style="margin-bottom:8px;">
+                <label style="display:block; margin-bottom:6px; font-weight:500;" data-i18n="objectKindQuestion">What kind of object does this event type report?</label>
+                <label style="display:inline-flex; align-items:center; gap:4px; margin-right:16px;">
+                  <input type="radio" name="new-type-dup" id="new-type-dup-no" value="false" checked style="margin:0;" />
+                  <span data-i18n="objectKindRepeatableHint">Repeatable (e.g. cigarette butts)</span>
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">
+                  <input type="radio" name="new-type-dup" id="new-type-dup-yes" value="true" style="margin:0;" />
+                  <span data-i18n="objectKindFixedHint">Fixed object (e.g. bin, bench)</span>
+                </label>
+              </div>
               <div>
                 <button id="btn-add-type" class="btn" style="padding:0.35rem 0.7rem; font-size:0.9rem;" data-i18n="add">Add</button>
               </div>
@@ -695,6 +706,7 @@
                       <span class="filter-icon" data-column="timedependent" data-i18n-title="search">▼</span>
                       <div class="filter-dropdown" data-column="timedependent"></div>
                     </th>
+                    <th data-i18n="objectKindColumn">Object kind</th>
                     <th data-i18n="actions">Actions</th>
                   </tr>
                 </thead>
@@ -1009,6 +1021,17 @@
         <label style="display:inline-flex; align-items:center; gap:4px;">
           <input type="radio" name="update-type-good" id="update-type-good-no" value="false" style="margin:0;" />
           <span>Private</span>
+        </label>
+      </div>
+      <div style="margin:12px 0;">
+        <label style="display:block; margin-bottom:6px; font-weight:500;" data-i18n="objectKindQuestion">What kind of object does this event type report?</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; margin-right:16px;">
+          <input type="radio" name="update-type-dup" id="update-type-dup-no" value="false" style="margin:0;" />
+          <span data-i18n="objectKindRepeatableHint">Repeatable (e.g. cigarette butts)</span>
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:4px;">
+          <input type="radio" name="update-type-dup" id="update-type-dup-yes" value="true" style="margin:0;" />
+          <span data-i18n="objectKindFixedHint">Fixed object (e.g. bin, bench)</span>
         </label>
       </div>
       <div class="row gap6" style="margin-top:8px;">
