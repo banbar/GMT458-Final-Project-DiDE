@@ -1,0 +1,25 @@
+.git
+.github
+.claude
+.env
+.env.*
+node_modules
+npm-debug.log
+.DS_Store
+.dide_cache
+osrm-data
+public/uploads
+images
+test
+evaluation
+jmeter
+Artillery-Analysis
+qfield-DiDe
+docs
+# large study-area files; only the boundary is needed by the application
+case_study/**/*.pbf
+case_study/**/*.sql
+case_study/**/*.gpkg
+case_study/**/*.tif
+case_study/Milano/raw_data
+case_study/Milano/aggregation_layer
