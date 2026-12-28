@@ -1,7 +1,7 @@
 FROM node:22-alpine
 WORKDIR /opt/dide
 COPY public/timeline/ public/timeline/
-COPY timeline/start.mjs timeline/server.mjs timeline/
+COPY timeline/start.mjs timeline/server.mjs timeline/accounts.mjs timeline/
 USER node
 ENV PORT=8080 HOST=0.0.0.0
 EXPOSE 8080

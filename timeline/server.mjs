@@ -1,8 +1,9 @@
+import {account} from './accounts.mjs';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {read,series,compare} from '../public/timeline/time.mjs';
 const files=new Map();
-for(const file of ['index.html','app.mjs','time.mjs','style.css','leaflet.js','leaflet.css','leaflet-heat.js','demo.geojson','Leaflet-LICENSE.txt','Heat-LICENSE.txt']){
+for(const file of ['index.html','app.mjs','time.mjs','style.css','leaflet.js','leaflet.css','leaflet-heat.js','demo.geojson','wc.geojson','Leaflet-LICENSE.txt','Heat-LICENSE.txt']){
  const type={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',geojson:'application/geo+json',txt:'text/plain'}[file.split('.').at(-1)];
  files.set('/timeline/'+file,[type,readFileSync(new URL('../public/timeline/'+file,import.meta.url))]);
 }
@@ -11,6 +12,7 @@ export const server=createServer((req,res)=>{
  const path=req.url.split('?')[0];
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+ if(path.startsWith('/timeline/account/'))return account(req,res,path.slice('/timeline/account/'.length));
  if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end();
  if(path==='/'||path==='/timeline')return res.writeHead(302,{Location:'/timeline/'}).end();
  if(path==='/health')return res.writeHead(200,{'Content-Type':'application/json'}).end('{"ok":true}');

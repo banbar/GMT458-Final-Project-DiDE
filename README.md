@@ -8,7 +8,7 @@ Utku Keklik · 2220674058 · Hacettepe University · Geomatics Engineering · GM
 
 ## 1. What changed in December?
 
-We want to know when and where people send more reports. DiDE already has date filters. To compare two months, we also want to see the first month while we look at the second one. We add a **Time Machine** link next to the download button in the profile. We use the existing export, so we do not need a new database table or a new login.
+We want to know when and where people send more reports. DiDE already has date filters. To compare two months, we also want to see the first month while we look at the second one. We add a **Time Machine** link next to the download button in the profile. We use the existing export and keep the original DiDE accounts unchanged.
 
 ![December compared with November](images/ss/timeline.png)
 
@@ -18,7 +18,7 @@ We use 521 artificial reports around Ankara to test the tool. We made up the fiv
 <!-- tm-v3 -->
 ### Compare two maps
 
-We click **Split** and move the handle. The left side shows the comparison period. The right side shows the selected period. Both maps move together. We show the dates next to the colours so we can also compare months that are far apart. On a phone, we move the slider just below the map. We can see where the points change and check the numbers in the table. In the sample, the count goes from 24 to 36. We show +50% because 12 divided by 24 is 0.5. We leave the percentage blank when the reference is zero or missing.
+We click **Split** and move the handle. The left side shows the comparison period. The right side shows the selected period. Both maps move together. We show the dates next to the colours so we can also compare months that are far apart. On a phone, we drag the blue handle on the map. We can see where the points change and check the numbers in the table. In the sample, the count goes from 24 to 36. We show +50% because 12 divided by 24 is 0.5. We leave the percentage blank when the reference is zero or missing.
 
 ![November and December in split view](images/ss/split.png)
 
@@ -46,7 +46,25 @@ Kveladze and colleagues [2] study how people use different views to understand m
 
 ## 3. Try the feature
 
-From the repository root with Node.js 22 or 24, run
+<!-- tm-v4 -->
+### Map controls and demo accounts
+
+We start with the Ankara sample and OpenStreetMap (OSM). Heat starts on. We use **Heat** in the top left corner and open the menu next to it to turn OSM off. If the map tiles do not load, we can still use the points and the timeline. The screenshot tool can work with or without OSM. We used a simulated location for the GPS test.
+
+We press **EN** for English. We use the menu on the left to choose a month or a year, filter events, change OSM or open a GeoJSON file. When we open a local file, the app switches off OSM to keep the map area private. We use **Analysis** to see the numbers, **Split** to compare two maps and **Open data** to download the sample or trend CSV.
+
+In the separate demo, we can use the person icon to register, sign in and save our language, theme and map settings. We use a test name and a unique test password. We can sign out from the same menu. These accounts only work in this demo. They do not give us a DiDE role. In the full DiDE app we use the original login and registration page.
+
+The demo uses SQLite in the server user's home folder. We can set TIMELINE_DB to a writable path on a persistent volume. With free Render storage, accounts and settings may disappear after a restart or a new deployment. We can use the map without an account.
+
+[Registration screen](images/ss/account.png) · [Simulated location](images/ss/simulated-location.png)
+
+[Map settings](images/ss/settings.png) · Heat and OpenStreetMap are on by default for new visitors.
+
+### Run the demo
+
+
+From the repository root with Node.js 22.13+ (22.x), 24 or 26, run
 
 ```sh
 node --test timeline/time.test.mjs
@@ -58,7 +76,7 @@ Open http://localhost:8080/timeline/ manually. Press Ctrl+C to stop the server.
 1. Press **Play**. We can pause, change speed or drag the slider. The heat layer shows where the selected points are close together. Orange rings show the reference points. Use the table for exact counts.
 2. Choose **Year**. We get 249 reports in 2025 and 272 in 2026. Choose a fixed reference to compare other periods with the same year.
 3. Choose **Month**, then **Noise**. Use **Save trend CSV** to save counts for the filter. We include the [full monthly example](timeline/trend.csv).
-4. In a full DiDE installation, download your own ZIP from your profile. Extract events.geojson and use **Open GeoJSON**. We read it in the browser. Keep **OSM streets** off for private data. Turning it on requests tiles for the visible area from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+4. In a full DiDE installation, download your own ZIP from your profile. Extract events.geojson and use **Open GeoJSON**. We read it in the browser. Keep **OSM** off for private data. Turning it on requests tiles for the visible area from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ![Annual view](images/ss/years.png)
 ![Noise filter](images/ss/noise.png)
@@ -66,6 +84,19 @@ Open http://localhost:8080/timeline/ manually. Press Ctrl+C to stop the server.
 [Phone view](images/ss/mobile.png) · [Sample data](public/timeline/demo.geojson) · [Sample generator](timeline/generate.mjs)
 
 We read Point features in longitude, latitude order. We group created_at in UTC and filter by event_type. We accept dates or timestamps with a time zone. We skip invalid dates and points outside the map. We reject grid summaries. Missing district or zone labels appear as Unknown. We do not guess district names. A zero means we found no matching reports in the file. We limit files to 5 MiB and 20,000 features. We use Leaflet and Leaflet.heat. The source and licenses are in [public/timeline](public/timeline/).
+
+### Ankara toilet map · real data
+
+We press **WC** next to the timeline. We use a separate map because these places have no report dates. They do not change the 521 sample reports. We can filter the points, read the original record or open Google Maps for directions. We use OpenStreetMap for the data.
+
+[WC screenshot](images/ss/wc.png) · [Download the GeoJSON](public/timeline/wc.geojson)
+
+We used the Ankara province boundary (TR-06) on 28 December 2026 at 10:24 UTC. We found 102 toilet features. We left out one locked toilet, one with no access and one for customers only. Of the 99 remaining records, 22 have an explicit public access tag and 77 have no access tag. We also show four mosques with a toilet in a separate filter. A mosque point may show the building centre. We do not know if visitors can use these toilets. The data can be incomplete, and we did not visit these places.
+
+We compared the toilet points with nearby map features. We found 56 near parks, 15 near mosques and 1 near a fuel station. We used about 120 metres in a straight line, including points inside mapped areas. The groups can overlap. A nearby place may not own the toilet. We do not assume that a toilet is free or open.
+
+Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [derived database](public/timeline/wc.geojson) is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). We used Overpass at maps.mail.ru/osm/tools/overpass/api/interpreter. To repeat the work, run the [facility query](timeline/wc/ankara.ql) and the [nearby query](timeline/wc/nearby.ql). Save the two JSON responses and run `python timeline/wc/prepare.py facilities.json nearby.json public/timeline/wc.geojson`. New results can change. Update dates and counts before sharing a new version.
+
 
 ## 4. Performance
 

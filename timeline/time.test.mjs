@@ -35,3 +35,27 @@ test('HTTP demo and private paths',async()=>{
   assert.equal((await fetch(url+'/.env')).status,404);
  }finally{server.close()}
 });
+test('Demo signup, sign-in, preferences and logout',async()=>{
+ process.env.TIMELINE_DB=':memory:';
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ let cookie='';
+ const call=(path,body,site=origin)=>fetch(origin+'/timeline/account/'+path,{method:body?'POST':'GET',headers:{origin:site,cookie,'content-type':'application/json','x-timeline':'1'},body:JSON.stringify(body)});
+ const data={name:'student',password:crypto.randomUUID()};
+ try{
+  assert.equal((await call('signup',data,'https://example.org')).status,403);
+  assert.equal((await call('prefs',{})).status,401);
+  const registration=await call('signup',data);
+  assert.equal(registration.status,200);
+  cookie=registration.headers.get('set-cookie').split(';')[0];
+  assert.equal((await call('signup',data)).status,409);
+  const prefs={tr:true,dark:true,osm:false};
+  assert.equal((await call('prefs',prefs)).status,200);
+  await call('logout',{});
+  assert.equal((await (await call('me')).json()).name,null);
+  assert.equal((await call('login',{...data,password:crypto.randomUUID()})).status,401);
+  const login=await call('login',data);
+  cookie=login.headers.get('set-cookie').split(';')[0];
+  assert.deepEqual(await (await call('me')).json(),{name:data.name,prefs});
+ }finally{server.close()}
+});
