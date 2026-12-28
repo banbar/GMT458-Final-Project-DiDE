@@ -1,0 +1,63 @@
+# DiDE + PostGIS for local testing:
+#   docker compose -f docker-compose.app.yml up --build
+# (docker-compose.yml is the original file and only contains the OSRM routing services.)
+name: dide-app
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: dide_db
+      POSTGRES_USER: dide
+      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:-dide_local_only}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # These run once, when the database volume is empty.
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20_tables.sql:ro
+      - ./docker/demo_data.sql:/docker-entrypoint-initdb.d/30_demo_data.sql:ro
+    healthcheck:
+      # -h forces TCP: the temporary server used by the init scripts only has a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dide -d dide_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: ${DIDE_IMAGE:-dide:local}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:${APP_PORT:-3000}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: dide
+      PGPASSWORD: ${DOCKER_DB_PASSWORD:-dide_local_only}
+      PGDATABASE: dide_db
+      JWT_SECRET: ${JWT_SECRET:?copy .env.docker.example to .env and set JWT_SECRET}
+      EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:?copy .env.docker.example to .env and set EMAIL_ENCRYPTION_KEY}
+      NODE_ENV: development   # plain http on localhost; production cookies need https
+      restrictGNSS: "false"
+      OPEN_DATA: "true"
+      EVENT_TYPE_VALIDITY_UNITS: days;months;seconds
+      EVENTS_CACHE_SECONDS: ${EVENTS_CACHE_SECONDS:-10}
+      SITE_TITLE: DiDE
+      DEFAULT_LANG: TR
+      MAP_INITIAL_LAT: "39.8656"
+      MAP_INITIAL_LNG: "32.7339"
+      MAP_INITIAL_ZOOM: "15"
+      LICENSE_CITIZEN: citizen_license.txt
+      LICENSE_EXPERT: expert_license.txt
+      LICENSE_SUPERVISOR: supervisor_license.txt
+      OSRM_AUTOSTART: "false"
+    ports:
+      # Only reachable from this computer.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/public/uploads
+
+volumes:
+  db-data:
+  uploads:
