@@ -91,6 +91,14 @@ We read Point features in longitude, latitude order. We group created_at in UTC 
 
 ### Ankara toilet map · real data
 
+> [!NOTE]
+> The Ankara Toilet Map is an optional feature that we added
+> out of personal interest. It is not part of the main assignment
+> requirements. We wanted to explore real geographic data and
+> show another practical use of Web GIS.
+>
+> Our main contribution is the Environmental Time Machine.
+
 We press **WC** next to the timeline. We use a separate map because these places have no report dates. They do not change the 521 sample reports. We can filter the points, read the original record or open Google Maps for directions. We use OpenStreetMap for the data.
 
 [WC screenshot](images/ss/wc.png) · [Download the GeoJSON](public/timeline/wc.geojson)
