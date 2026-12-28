@@ -61,8 +61,9 @@ CREATE TABLE IF NOT EXISTS public.event_type (
   is_polygon               boolean DEFAULT false,
   time_dependent           boolean DEFAULT false,
   valid_time               double precision,
-  duplicate_check          boolean NOT NULL DEFAULT false  -- true  = fixed object (bin, bench): possible duplicate reports are checked
+  duplicate_check          boolean NOT NULL DEFAULT false, -- true  = fixed object (bin, bench): possible duplicate reports are checked
                                                            -- false = repeatable (cigarette butts): no check at all
+  icon_key                 text                            -- map icon: public/icons/events/<icon_key>.svg (NULL = standard marker)
 );
 
 -- 1.3) events (field records)

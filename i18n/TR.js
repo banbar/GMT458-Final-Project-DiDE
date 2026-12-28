@@ -754,6 +754,14 @@ window.i18nLangs.tr = {
     objectKindFixedHint: 'Sabit nesne (ör. çöp kutusu, bank)',
     objectKindRepeatableHint: 'Tekrarlanabilir (ör. izmarit)',
 
+    // Olay türünün haritadaki simgesi (icon_key)
+    iconQuestion: 'Haritadaki simge',
+    iconNone: 'Simge yok',
+    iconTrashBin: 'Çöp kutusu',
+    iconRecyclingBin: 'Geri dönüşüm kutusu',
+    iconBench: 'Bank',
+    iconSmokingArea: 'Sigara içme alanı',
+
     // Tekrar kayıt tespiti
     dupTab: 'Olası Tekrarlar',
     dupListInfo: 'Bu kayıt çiftleri, konum doğruluklarına göre aynı nesne olabilir. Birleştirme yalnızca sizin kararınızla yapılır.',

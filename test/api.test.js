@@ -204,6 +204,36 @@ test('supervisor list, reject and merge (deactivated, not deleted)', async () =>
   assert.equal((await review(a, b, 'merged')).status, 404);
 });
 
+test('icon of an event type: saved, returned with the events, validated and removable', async () => {
+  const name = `ikon${Date.now()}`;
+  const add = (icon_key, i) => api('POST', '/api/admin/event_types', { event_type_name: name + i,
+    event_type_name_translations: name + i, public: true, icon_key }, SUP);
+  const made = await add('bench', 1);
+  assert.equal(made.body.created.icon_key, 'bench');
+  assert.equal((await add(undefined, 2)).body.created.icon_key, null);
+  for (const bad of ['tree', '../bench', 5, ['bench']]) assert.equal((await add(bad, 3)).status, 400);
+
+  const ty = made.body.created.event_type_id;
+  const id = await submit(gps(ty, 0, 5));
+  const patch = (body) => api('PATCH', `/api/admin/event_type/${ty}`, body, SUP);
+  const shown = async () => {
+    const all = (await api('GET', '/api/events_all', null, USER2)).body.find(e => e.event_id === id);
+    const mine = (await api('GET', '/api/me/posts', null, USER)).body.posts.find(e => e.event_id === id);
+    const type = (await api('GET', '/api/event_types', null, SUP)).body.find(t => t.event_type_id === ty);
+    assert.equal(mine.icon_key, all.icon_key);
+    assert.equal(type.icon_key, all.icon_key);
+    return all.icon_key;
+  };
+  assert.equal(await shown(), 'bench');
+  assert.equal((await patch({ icon_key: 'trash-bin' })).status, 200);
+  assert.equal(await shown(), 'trash-bin');
+  assert.equal((await patch({ public: true })).status, 200);         // not sent = not changed
+  assert.equal((await patch({ icon_key: 'tree' })).status, 400);
+  assert.equal(await shown(), 'trash-bin');
+  assert.equal((await patch({ icon_key: null })).status, 200);
+  assert.equal(await shown(), null);
+});
+
 test('SQL rule of the supervisor list equals classifyPair', async () => {
   const { classifyPair } = require('../duplicate_detection');
   const ty = await newType(true);

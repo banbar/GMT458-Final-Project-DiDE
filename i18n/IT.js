@@ -745,6 +745,14 @@ window.i18nLangs.it = {
     objectKindFixedHint: 'Oggetto fisso (es. cestino, panchina)',
     objectKindRepeatableHint: 'Ripetibile (es. mozziconi)',
 
+    // Icona del tipo di evento sulla mappa (icon_key)
+    iconQuestion: 'Icona sulla mappa',
+    iconNone: 'Nessuna icona',
+    iconTrashBin: 'Cestino',
+    iconRecyclingBin: 'Raccolta differenziata',
+    iconBench: 'Panchina',
+    iconSmokingArea: 'Area fumatori',
+
     // Tekrar kayıt tespiti
     dupTab: 'Possibili duplicati',
     dupListInfo: 'In base alla precisione della posizione, queste coppie di segnalazioni possono riguardare lo stesso oggetto. L\'unione avviene solo su tua decisione.',

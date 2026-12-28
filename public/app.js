@@ -4837,11 +4837,34 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
+// Olay türü simgeleri: public/icons/events/<anahtar>.svg → ad çevirisi (index.js → EVENT_ICON_KEYS ile aynı)
+const EVENT_ICON_KEYS = {
+  'trash-bin': 'iconTrashBin',
+  'recycling-bin': 'iconRecyclingBin',
+  'bench': 'iconBench',
+  'smoking-area': 'iconSmokingArea'
+};
+const hasEventIcon = (key) => typeof key === 'string' && Object.hasOwn(EVENT_ICON_KEYS, key);
+
+// 40x48 iğne, ucu (20,47). mine: kullanıcının kendi kaydı → iğne başının çevresinde yeşil halka
+function eventTypeIcon(key, mine){
+  const ring = mine
+    ? `<svg class="event-pin-ring" width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="19" r="19.5" fill="none" stroke="${COLOR_MINE}" stroke-width="4"/></svg>`
+    : '';
+  return L.divIcon({
+    className: '',
+    html: `<div class="event-pin">${ring}<img src="/icons/events/${key}.svg" width="40" height="48" alt="" draggable="false"></div>`,
+    iconSize: [40, 48], iconAnchor: [20, 47], popupAnchor: [0, -44]
+  });
+}
+
 function iconForEvent(evt){
   const forceBlue = (window.FORCE_BLUE_MARKERS === true);
 
   const mine = forceBlue ? false : !!evt.is_mine;
   const color = mine ? COLOR_MINE : COLOR_OTHER;
+
+  if (hasEventIcon(evt.icon_key)) return eventTypeIcon(evt.icon_key, mine);
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
   const hasVideos = Array.isArray(evt.video_urls) && evt.video_urls.length > 0;
@@ -7874,7 +7897,7 @@ function renderTypeTableRows(data) {
     const goodText = (t.public === true || t.public === 'true' || t.public === 1) ? window.t('beneficial') : window.t('notBeneficial');
     
     const updateBtn = canUpdate 
-      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" data-type-dup="${t.duplicate_check === true}" style="margin-right:4px;">${window.t('update')}</button>`
+      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" data-type-dup="${t.duplicate_check === true}" data-type-icon="${escapeHtml(t.icon_key || '')}" style="margin-right:4px;">${window.t('update')}</button>`
       : `<button class="btn ghost" disabled title="${window.t('noPermission')}" style="margin-right:4px;">${window.t('update')}</button>`;
     
     const deleteBtn = canDelete 
@@ -7929,13 +7952,34 @@ function renderTypeTableRows(data) {
       const currentPublic = b.getAttribute('data-type-public') === 'true';
       const currentTranslation = b.getAttribute('data-type-translation') || '';
       const currentDup = b.getAttribute('data-type-dup') === 'true';
-      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup);
+      const currentIcon = b.getAttribute('data-type-icon') || '';
+      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup, currentIcon);
     };
   });
 }
 
 /* ==================== EVENT TYPE UPDATE MODAL ==================== */
-function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup) {
+// Simge seçimi (event_type.icon_key): "Simge yok" + EVENT_ICON_KEYS; '' = simge yok
+function buildIconPicker(id){
+  const box = qs('#' + id);
+  if (!box) return;
+  const option = (key, i18nKey, img) => `
+    <label class="icon-option">
+      <input type="radio" name="${id}" value="${key}"${key ? '' : ' checked'} />
+      ${img}<span data-i18n="${i18nKey}">${escapeHtml(t(i18nKey))}</span>
+    </label>`;
+  box.innerHTML = option('', 'iconNone', '') + Object.entries(EVENT_ICON_KEYS).map(([key, i18nKey]) =>
+    option(key, i18nKey, `<img src="/icons/events/${key}.svg" width="30" height="36" alt="">`)).join('');
+}
+const getPickedIcon = (id) => qs(`#${id} input:checked`)?.value || '';
+function setPickedIcon(id, key){
+  const el = qs(`#${id} input[value="${hasEventIcon(key) ? key : ''}"]`);
+  if (el) el.checked = true;
+}
+buildIconPicker('new-type-icon');
+buildIconPicker('update-type-icon');
+
+function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup, currentIcon) {
   const modal = qs('#update-type-modal');
   const input = qs('#update-type-input');
   // Tür adının İngilizce çevirisi: güncellemede de BOŞ bırakılamaz
@@ -7966,6 +8010,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
   const dupYes = qs('#update-type-dup-yes'), dupNo = qs('#update-type-dup-no');
   if (dupYes) dupYes.checked = !!currentDup;
   if (dupNo) dupNo.checked = !currentDup;
+  setPickedIcon('update-type-icon', currentIcon);
   showModal(modal);
 
   const newSaveBtn = saveBtn.cloneNode(true);
@@ -7978,6 +8023,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     const newTranslation = trInput ? trInput.value.trim() : currentTranslation;
     const newGood = goodRadioYes ? goodRadioYes.checked : false;
     const newDup = dupYes ? dupYes.checked : !!currentDup;
+    const newIcon = getPickedIcon('update-type-icon');
     
     if (!newName) {
       input.classList.add('input-error');
@@ -7992,7 +8038,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     
     const goodChanged = (newGood !== (currentPublic === true || currentPublic === 'true' || currentPublic === 1));
     
-    if (newName === currentName && newTranslation === currentTranslation && !goodChanged && newDup === !!currentDup) {
+    if (newName === currentName && newTranslation === currentTranslation && !goodChanged && newDup === !!currentDup && newIcon === (currentIcon || '')) {
       toast(t('noChanges'), 'error');
       closeModal(modal);
       return;
@@ -8003,7 +8049,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
       const resp = await fetch('/api/admin/event_type/' + typeId, {
         method: 'PATCH',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood, duplicate_check: newDup})
+        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood, duplicate_check: newDup, icon_key: newIcon || null})
       });
       const data = await resp.json().catch(() => ({}));
       
@@ -9947,7 +9993,7 @@ qs('#btn-add-type')?.addEventListener('click', async () => {
     }
 
     // No errors → first ask for the English translation, then the time-dependent wizard.
-    __tdFlow = { name, translation: '', isPublic: good, duplicateCheck: !!qs('#new-type-dup-yes')?.checked, timeDependent: false, returnModal: null };
+    __tdFlow = { name, translation: '', isPublic: good, duplicateCheck: !!qs('#new-type-dup-yes')?.checked, iconKey: getPickedIcon('new-type-icon'), timeDependent: false, returnModal: null };
     openTrStepModal();
   } catch (e) {
     console.error('Type validate error:', e);
@@ -10165,6 +10211,7 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     event_type_name_translations: __tdFlow.translation,
     "public": __tdFlow.isPublic,
     duplicate_check: !!__tdFlow.duplicateCheck,
+    icon_key: __tdFlow.iconKey || null,
     time_dependent: !!timeDependent,
     valid_time: timeDependent ? validTimeDays : null
   };
@@ -10191,6 +10238,7 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     if (goodNo) goodNo.checked = false;
     const dupNo = qs('#new-type-dup-no');
     if (dupNo) dupNo.checked = true;   // varsayılan: tekrarlanabilir
+    setPickedIcon('new-type-icon', '');
 
     closeAllTdModals();
     // Show the success popup immediately (blue) so it is not lost behind reloads.

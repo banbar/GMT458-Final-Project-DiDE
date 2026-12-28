@@ -754,6 +754,14 @@ window.i18nLangs.en = {
     objectKindFixedHint: 'Fixed object (e.g. bin, bench)',
     objectKindRepeatableHint: 'Repeatable (e.g. cigarette butts)',
 
+    // Map icon of the event type (icon_key)
+    iconQuestion: 'Map icon',
+    iconNone: 'No icon',
+    iconTrashBin: 'Trash bin',
+    iconRecyclingBin: 'Recycling bin',
+    iconBench: 'Bench',
+    iconSmokingArea: 'Smoking area',
+
     // Tekrar kayıt tespiti
     dupTab: 'Possible Duplicates',
     dupListInfo: 'Based on their location accuracy, these record pairs may be the same object. Records are merged only when you decide so.',

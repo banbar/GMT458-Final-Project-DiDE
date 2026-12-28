@@ -3490,6 +3490,8 @@ async function ensureDbSqlHelpers() {
   // duplicate_check: TRUE  = sabit nesne (çöp kutusu, bank) → aynı nesnenin tekrar bildirimi kontrol edilir,
   //                  FALSE = tekrarlanabilir (izmarit) → hiçbir kontrol yapılmaz (varsayılan, mevcut akış).
   await run('event_type add duplicate_check',      `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS duplicate_check boolean NOT NULL DEFAULT false`);
+  // icon_key: haritadaki simge → public/icons/events/<icon_key>.svg (NULL = mevcut standart simge)
+  await run('event_type add icon_key',             `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS icon_key text`);
 
   // last_agreed_date: zamana bağlı olayların ömrü BU tarihten itibaren sayılır.
   //  - Olay eklendiğinde created_at ile aynı değeri alır.
@@ -4806,7 +4808,7 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
     const r = await pool.query(`
       SELECT event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_id, created_by_name,
              is_point, is_line, is_polygon,
-             COALESCE(time_dependent, false) AS time_dependent, valid_time, duplicate_check
+             COALESCE(time_dependent, false) AS time_dependent, valid_time, duplicate_check, icon_key
       FROM event_type 
       WHERE COALESCE(active,true)=true 
       ORDER BY event_type_id
@@ -4851,6 +4853,7 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         l."public_"      AS event_type_public,
         COALESCE(l.time_dependent, false) AS event_type_time_dependent,
         l.valid_time          AS event_type_valid_time,
+        l.icon_key,
         o.description,
         o.direction,
         o.location_accuracy,
@@ -5329,6 +5332,7 @@ app.get('/api/me/posts', requireAuth, async (req, res) => {
          l.event_type_name AS event_type_name,
         l.event_type_name_translations AS event_type_name_translations,
          COALESCE(l.time_dependent,false) AS event_type_time_dependent,
+         l.icon_key,
          o.description,
          o.created_at,
          o.deactivated_at,
@@ -6955,6 +6959,11 @@ app.post('/api/admin/event_types/validate', adminOnly, async (req, res) => {
   }
 });
 
+// Olay türü simgeleri: public/icons/events/<anahtar>.svg (public/app.js → EVENT_ICON_KEYS ile aynı)
+const EVENT_ICON_KEYS = ['trash-bin', 'recycling-bin', 'bench', 'smoking-area'];
+// '' / null → NULL (standart simge); listede olmayan değer → undefined (geçersiz)
+const parseIconKey = (v) => (v == null || v === '') ? null : (EVENT_ICON_KEYS.includes(v) ? v : undefined);
+
 app.post('/api/admin/event_types', adminOnly, async (req, res) => {
   const event_type_name = norm(req.body?.event_type_name);
   // İngilizce çeviri ZORUNLU (otomatik çeviri yok)
@@ -6963,6 +6972,10 @@ app.post('/api/admin/event_types', adminOnly, async (req, res) => {
 
   // Sabit nesne (true) / tekrarlanabilir (false, varsayılan)
   const duplicateCheck = req.body?.duplicate_check === true || req.body?.duplicate_check === 'true';
+  const iconKey = parseIconKey(req.body?.icon_key);
+  if (iconKey === undefined) {
+    return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
+  }
 
   // time-dependency inputs
   const timeDependent = req.body?.time_dependent === true || req.body?.time_dependent === 'true';
@@ -6984,10 +6997,10 @@ app.post('/api/admin/event_types', adminOnly, async (req, res) => {
     }
 
     const r = await pool.query(
-      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations, duplicate_check)
-       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time, duplicate_check`,
-      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation, duplicateCheck]
+      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations, duplicate_check, icon_key)
+       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time, duplicate_check, icon_key`,
+      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation, duplicateCheck, iconKey]
     );
     res.json({ ok: true, created: r.rows[0] });
   } catch (e) {
@@ -7001,11 +7014,13 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
   const event_type_name = norm(req.body?.event_type_name);
   const isPublic = req.body?.["public"];
   const duplicateCheck = req.body?.duplicate_check;   // gönderilmediyse değiştirilmez
+  const hasIcon = req.body?.icon_key !== undefined;   // gönderilmediyse değiştirilmez; null / '' → simge kaldırılır
+  const iconKey = parseIconKey(req.body?.icon_key);
   // Çeviri gönderildiyse (ya da ad değiştiriliyorsa) boş OLAMAZ
   const hasTranslation = req.body && Object.prototype.hasOwnProperty.call(req.body, 'event_type_name_translations');
   const translation = hasTranslation ? norm(req.body.event_type_name_translations) : null;
   
-  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && duplicateCheck === undefined && !hasTranslation)) {
+  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && duplicateCheck === undefined && !hasIcon && !hasTranslation) || iconKey === undefined) {
     return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
   }
   if ((event_type_name || hasTranslation) && !translation) {
@@ -7063,6 +7078,11 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
       values.push(duplicateCheck === true || duplicateCheck === 'true');
     }
     
+    if (hasIcon) {
+      updates.push(`icon_key = $${paramIndex++}`);
+      values.push(iconKey);
+    }
+    
     if (updates.length === 0) {
       return res.status(400).json({ error: 'alan_yok', message: getErrorMessage(req, 'alan_yok') });
     }
@@ -7070,7 +7090,7 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
     updates.push(`created_at = NOW()`);
     values.push(id);
     
-    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at, duplicate_check`;
+    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at, duplicate_check, icon_key`;
     const r = await pool.query(sql, values);
     
     res.json({ ok: true, message: 'Olay türü güncellendi', updated: r.rows[0] });
