@@ -5,7 +5,7 @@
  */
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
-const REQUEST_TIMEOUT_MS = 4000;     // 4 seconds timeout per external API
+const REQUEST_TIMEOUT_MS = 8000;     // 8 seconds timeout per external API
 const MAX_CACHE_ENTRIES = 1000;
 
 // In-memory spatial grid cache: key -> { data, expiresAt }
@@ -41,7 +41,10 @@ async function fetchJsonWithTimeout(url, timeoutMs = REQUEST_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'DiDe-WebGIS/1.0' }
+    });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -93,6 +96,16 @@ async function fetchEnvironmentalContext(lat, lng, options = {}) {
     fetchJsonWithTimeout(airUrl),
     fetchJsonWithTimeout(elevationUrl)
   ]);
+
+  if (weatherRes.status === 'rejected') {
+    console.warn(`[env-context] weather fetch failed (${gridKey}):`, weatherRes.reason?.message || weatherRes.reason);
+  }
+  if (airRes.status === 'rejected') {
+    console.warn(`[env-context] air quality fetch failed (${gridKey}):`, airRes.reason?.message || airRes.reason);
+  }
+  if (elevRes.status === 'rejected') {
+    console.warn(`[env-context] elevation fetch failed (${gridKey}):`, elevRes.reason?.message || elevRes.reason);
+  }
 
   const weatherCurrent =
     weatherRes.status === 'fulfilled' ? weatherRes.value?.current || null : null;
