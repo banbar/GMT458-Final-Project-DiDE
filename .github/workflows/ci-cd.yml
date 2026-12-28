@@ -45,6 +45,8 @@ jobs:
         run: |
           sed -e "s/^EMAIL_ENCRYPTION_KEY=.*/EMAIL_ENCRYPTION_KEY=$(openssl rand -hex 32)/" .env.example > .env
       - name: Build the image and start it with PostGIS
+        env:
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
         run: docker compose -f docker-compose.app.yml up -d --build --wait --wait-timeout 180
       - name: Check that the application answers and the tables exist
         run: |

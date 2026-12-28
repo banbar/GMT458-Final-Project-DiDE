@@ -22,7 +22,11 @@ services:
     restart: unless-stopped
 
   app:
-    build: .
+    build:
+      context: .
+      labels:
+        # Set by CI/CD: GitHub Container Registry uses it to link the image to the repository
+        org.opencontainers.image.source: ${IMAGE_SOURCE:-}
     image: dide-app
     env_file: .env
     environment:
