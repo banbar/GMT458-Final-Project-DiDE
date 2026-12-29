@@ -665,3 +665,10 @@ I tested DiDE on my computer while it was running in Docker. I used JMeter to ch
 All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
 
 ![JMeter statistics for the local DiDE test](images/ss/fff.PNG)
+
+
+## Run my Docker demo
+
+I ran the Beytepe GeoJSON test using Docker, and it passed. To try it on Windows, download and extract this branch, open Docker Desktop, and double-click `docker-demo/Baslat.cmd`. The script starts DiDE and PostGIS, adds the Beytepe test point, and runs the test. A successful run ends with `Ran 1 test` and `OK`.
+
+[Docker demo instructions for Windows, macOS and Linux](docker-demo/README.md)
