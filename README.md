@@ -141,6 +141,14 @@ docker compose -f docker-compose.app.yml up -d --build
 
 The application runs at `http://localhost:3000`. The [Dockerfile](Dockerfile) builds the application image. The compose file adds PostGIS and creates the tables on the first start. Routing (OSRM) stays in the original `docker-compose.yml`.
 
+The image is also published on GitHub Container Registry. To use it without building, prepare `.env` in the same way and replace the second command with these:
+
+```bash
+docker pull --platform linux/amd64 ghcr.io/candagdeviren/gmt458-final-project-dide:latest
+docker tag ghcr.io/candagdeviren/gmt458-final-project-dide:latest dide-app
+docker compose -f docker-compose.app.yml up -d --no-build
+```
+
 ## 6. CI/CD
 
 [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on every push and pull request:
