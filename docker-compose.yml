@@ -1,218 +1,57 @@
 services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: dide-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - dide_pgdata:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/01_tables.sql:ro
+      - ./docker-init/02_supervisors.sql:/docker-entrypoint-initdb.d/02_supervisors.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-dide_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: dorukocal13/dide-web:latest
+    container_name: dide-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./public/uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
   osrm-prepare:
     image: ghcr.io/project-osrm/osrm-backend:latest
     container_name: dide-osrm-prepare
-
+    profiles: ["routing"]
     restart: unless-stopped
     volumes:
-      # Kaynak: case_study/<CASE_STUDY>/existing_data  (salt okunur)
-      #   map.osm.pbf (ya da map.osm)       → yol verisi
-      #   .routing_boundary.geojson          → sınır (uygulama dide_boundary'den yazar)
-      - ./case_study/${CASE_STUDY:?CASE_STUDY is not set in .env. Routing needs case_study/<CASE_STUDY>/existing_data/map.osm}/existing_data:/input:ro
-      # Hedef: işlenmiş rotalama verisi
+      - ./case_study/${CASE_STUDY:-Hacettepe}/existing_data:/input:ro
       - ./osrm-data:/data
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        # Sınır kaynağı: önce existing_data/boundary.geojson (kullanıcının kendi dosyası),
-        # yoksa uygulamanın aggregation layer'dan ürettiği .routing_boundary.geojson.
-        pick_boundary () {
-          for f in /input/boundary.geojson /input/boundary.json /input/.routing_boundary.geojson; do
-            [ -s "$$f" ] && { echo "$$f"; return 0; }
-          done
-          echo ""
-        }
-
-        # Sınırla kesmek için osmium gerekir; yoksa bir kez kurulur.
-        ensure_osmium () {
-          command -v osmium >/dev/null 2>&1 && return 0
-          echo "[osrm-prepare] installing osmium-tool (one time) ..."
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends osmium-tool >/dev/null 2>&1
-          elif command -v apk >/dev/null 2>&1; then
-            apk add --no-cache osmium-tool >/dev/null 2>&1
-          fi
-          command -v osmium >/dev/null 2>&1
-        }
-
-        prepare () {
-          profile="$$1"; dir="$$2"; input="$$3"
-          echo "[osrm-prepare] preparing $$dir ..."
-          rm -rf "/data/$$dir.tmp"
-          mkdir -p "/data/$$dir.tmp"
-          NAME="map.osm"
-          case "$$input" in *.pbf) NAME="map.osm.pbf";; esac
-          cp "$$input" "/data/$$dir.tmp/$$NAME" || return 1
-          osrm-extract -p "/opt/$$profile.lua" "/data/$$dir.tmp/$$NAME" || return 1
-          rm -f "/data/$$dir.tmp/$$NAME"
-          osrm-partition "/data/$$dir.tmp/map.osrm" || return 1
-          osrm-customize "/data/$$dir.tmp/map.osrm" || return 1
-          echo "$$STAMP" > "/data/$$dir.tmp/.source-stamp"
-          # Hazır veriyi tek hamlede yerine koy (router eski veriyle çalışmaya devam eder,
-          # yeni damgayı görünce kendini yeni veriyle yeniden başlatır)
-          rm -rf "/data/$$dir.old"
-          [ -d "/data/$$dir" ] && mv "/data/$$dir" "/data/$$dir.old"
-          mv "/data/$$dir.tmp" "/data/$$dir"
-          rm -rf "/data/$$dir.old"
-          echo "[osrm-prepare] $$dir ready."
-        }
-
         while true; do
-          SRC=""
-          if   [ -s /input/map.osm.pbf ]; then SRC=/input/map.osm.pbf
-          elif [ -s /input/map.osm ];     then SRC=/input/map.osm
-          fi
-          if [ -z "$$SRC" ]; then
-            echo "[osrm-prepare] ERROR: no map file. Put it at case_study/<CASE_STUDY>/existing_data/map.osm.pbf"
-            sleep 60; continue
-          fi
-
-          SRC_STAMP="$$(stat -c '%s-%Y' "$$SRC")"
-          BND="$$(pick_boundary)"
-          if [ -n "$$BND" ]; then BND_STAMP="$$(cksum < "$$BND" | cut -d' ' -f1)"; else BND_STAMP="none"; fi
-          STAMP="$$SRC_STAMP-$$BND_STAMP"
-
-          UP_TO_DATE=1
-          for d in car bike foot; do
-            [ "$$(cat /data/$$d/.source-stamp 2>/dev/null)" = "$$STAMP" ] || UP_TO_DATE=0
-          done
-          if [ "$$UP_TO_DATE" = "1" ] || [ "$$(cat /data/.failed-stamp 2>/dev/null)" = "$$STAMP" ]; then
-            sleep 30; continue
-          fi
-
-          echo "[osrm-prepare] source: $$SRC   boundary: $$( [ -n "$$BND" ] && echo "$$BND" || echo 'none (full network)')   stamp: $$STAMP"
-          INPUT="$$SRC"
-          if [ -n "$$BND" ]; then
-            if ensure_osmium; then
-              echo "[osrm-prepare] clipping the road network to the boundary ..."
-              if osmium extract -p "$$BND" "$$SRC" -o /data/clipped.osm.pbf --overwrite; then
-                INPUT=/data/clipped.osm.pbf
-              else
-                echo "[osrm-prepare] WARNING: clipping failed, using the full network."
-              fi
-            else
-              echo "[osrm-prepare] WARNING: osmium could not be installed, using the full network."
-            fi
-          fi
-
-          if prepare car car "$$INPUT" && prepare bicycle bike "$$INPUT" && prepare foot foot "$$INPUT"; then
-            rm -f /data/.failed-stamp
-            echo "[osrm-prepare] all profiles ready."
-          else
-            echo "$$STAMP" > /data/.failed-stamp
-            echo "[osrm-prepare] ERROR: preparation failed (see messages above). Will retry when the map or boundary changes."
-          fi
-          rm -f /data/clipped.osm.pbf
-          sleep 30
+          if [ -s /input/map.osm.pbf ]; then SRC=/input/map.osm.pbf; elif [ -s /input/map.osm ]; then SRC=/input/map.osm; else sleep 60; continue; fi
+          osrm-extract -p /opt/car.lua "$$SRC" && sleep 3600
         done
 
-  osrm-car:
-    image: ghcr.io/project-osrm/osrm-backend:latest
-    container_name: dide-osrm-car
-    restart: unless-stopped
-    volumes:
-      - ./osrm-data:/data
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        # Veri hazır olana kadar bekler; hazır olunca servise girer.
-        # Harita dosyasını değiştirip yeniden hazırlarsan (.source-stamp değişir)
-        # bu döngü router'ı KENDİLİĞİNDEN yeniden başlatır — yoksa eski veriyle
-        # çalışmaya devam eder ve hiçbir rota bulunamaz.
-        while true; do
-          while [ ! -f /data/car/.source-stamp ]; do
-            echo "[osrm-car] waiting for map data (check: docker compose logs osrm-prepare)"
-            sleep 10
-          done
-          STAMP="$$(cat /data/car/.source-stamp)"
-          echo "[osrm-car] data ready (stamp $$STAMP), starting router."
-          osrm-routed --algorithm mld /data/car/map.osrm &
-          PID=$$!
-          while kill -0 $$PID 2>/dev/null; do
-            sleep 10
-            NEW="$$(cat /data/car/.source-stamp 2>/dev/null || echo '')"
-            if [ "$$NEW" != "$$STAMP" ]; then
-              echo "[osrm-car] map data changed → restarting router with the new data."
-              kill $$PID 2>/dev/null || true
-              wait $$PID 2>/dev/null || true
-              break
-            fi
-          done
-          sleep 2
-        done
-    ports:
-      - "127.0.0.1:5001:5000"
-
-  osrm-bike:
-    image: ghcr.io/project-osrm/osrm-backend:latest
-    container_name: dide-osrm-bike
-    restart: unless-stopped
-    volumes:
-      - ./osrm-data:/data
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        # Veri hazır olana kadar bekler; hazır olunca servise girer.
-        # Harita dosyasını değiştirip yeniden hazırlarsan (.source-stamp değişir)
-        # bu döngü router'ı KENDİLİĞİNDEN yeniden başlatır — yoksa eski veriyle
-        # çalışmaya devam eder ve hiçbir rota bulunamaz.
-        while true; do
-          while [ ! -f /data/bike/.source-stamp ]; do
-            echo "[osrm-bike] waiting for map data (check: docker compose logs osrm-prepare)"
-            sleep 10
-          done
-          STAMP="$$(cat /data/bike/.source-stamp)"
-          echo "[osrm-bike] data ready (stamp $$STAMP), starting router."
-          osrm-routed --algorithm mld /data/bike/map.osrm &
-          PID=$$!
-          while kill -0 $$PID 2>/dev/null; do
-            sleep 10
-            NEW="$$(cat /data/bike/.source-stamp 2>/dev/null || echo '')"
-            if [ "$$NEW" != "$$STAMP" ]; then
-              echo "[osrm-bike] map data changed → restarting router with the new data."
-              kill $$PID 2>/dev/null || true
-              wait $$PID 2>/dev/null || true
-              break
-            fi
-          done
-          sleep 2
-        done
-    ports:
-      - "127.0.0.1:5002:5000"
-
-  osrm-foot:
-    image: ghcr.io/project-osrm/osrm-backend:latest
-    container_name: dide-osrm-foot
-    restart: unless-stopped
-    volumes:
-      - ./osrm-data:/data
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        # Veri hazır olana kadar bekler; hazır olunca servise girer.
-        # Harita dosyasını değiştirip yeniden hazırlarsan (.source-stamp değişir)
-        # bu döngü router'ı KENDİLİĞİNDEN yeniden başlatır — yoksa eski veriyle
-        # çalışmaya devam eder ve hiçbir rota bulunamaz.
-        while true; do
-          while [ ! -f /data/foot/.source-stamp ]; do
-            echo "[osrm-foot] waiting for map data (check: docker compose logs osrm-prepare)"
-            sleep 10
-          done
-          STAMP="$$(cat /data/foot/.source-stamp)"
-          echo "[osrm-foot] data ready (stamp $$STAMP), starting router."
-          osrm-routed --algorithm mld /data/foot/map.osrm &
-          PID=$$!
-          while kill -0 $$PID 2>/dev/null; do
-            sleep 10
-            NEW="$$(cat /data/foot/.source-stamp 2>/dev/null || echo '')"
-            if [ "$$NEW" != "$$STAMP" ]; then
-              echo "[osrm-foot] map data changed → restarting router with the new data."
-              kill $$PID 2>/dev/null || true
-              wait $$PID 2>/dev/null || true
-              break
-            fi
-          done
-          sleep 2
-        done
-    ports:
-      - "127.0.0.1:5003:5000"
+volumes:
+  dide_pgdata:

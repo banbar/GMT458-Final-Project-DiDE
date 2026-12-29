@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -27,6 +26,17 @@
 
 ## Table of Contents
 
+- [GMT458 Final Project Extension](#gmt458-final-project-extension)
+  - [Live Deployment & Links](#live-deployment--links)
+  - [Contribution & Motivation](#contribution--motivation)
+  - [Environmental Context Enrichment & Caching](#environmental-context-enrichment--caching)
+  - [Docker Containerization](#docker-containerization)
+  - [Cloud Deployment & HTTPS (Render)](#cloud-deployment--https-render)
+  - [Security Hardening & 2FA Verification](#security-hardening--2fa-verification)
+  - [CI/CD Pipeline (GitHub Actions)](#cicd-pipeline-github-actions)
+  - [Performance Benchmarks (Apache JMeter)](#performance-benchmarks-apache-jmeter)
+  - [AI Usage Report](#ai-usage-report)
+
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [System Requirements](#system-requirements)
@@ -38,6 +48,133 @@
 - [WFS Service Setup](#wfs-service-setup)
 - [Security](#security)
 - [Project Structure](#project-structure)
+
+---
+
+## GMT458 Final Project Extension
+
+Extended deployment and feature work for **GMT458 — Web GIS** (Hacettepe University, `2220674036`, branch `2220674036-feature-extension`), keeping all original DiDe functionality intact.
+
+### Live Deployment & Links
+
+| Component | Link / Value |
+| :--- | :--- |
+| **Live Web App (HTTPS)** | [https://dide-web-gis.onrender.com](https://dide-web-gis.onrender.com) |
+| **Docker Hub Image (Public)** | [`dorukocal13/dide-web:latest`](https://hub.docker.com/r/dorukocal13/dide-web) |
+| **CI/CD Workflow** | [GitHub Actions — `CI/CD Pipeline`](https://github.com/dorukocal13/GMT458-Final-Project-DiDE/actions/workflows/ci-cd.yml) |
+| **Cloud Infrastructure** | Render Web Service (`Docker`, `Frankfurt / EU Central`) + Render PostgreSQL `16` / PostGIS `3.6` |
+| **JMeter HTML Dashboard** | [`performance/html_report/index.html`](performance/html_report/index.html) |
+| **AI Usage Report** | [`AI_USAGE_REPORT.md`](AI_USAGE_REPORT.md) |
+
+---
+
+### Contribution & Motivation
+
+DiDe already supports participatory point-based environmental reporting across three roles (`citizen`, `expert`, and `supervisor`), photo attachments, PostGIS line/polygon layers, batch imports, and data export. However, submitted field reports record coordinates, descriptions, and media **without surrounding environmental context** (weather, air quality, and elevation), and adding external third-party API calls to a Web GIS platform introduces latency, availability, and rate-limit risks.
+
+This extension addresses both gaps for two evidence-backed reasons:
+
+1. **Contextual Data Quality & Reliability in Participatory GIS:** Senaratne et al. (2017) highlight that volunteered geographic information (VGI) suffers from variable quality due to heterogeneous sources and lack of standardization, making source metadata and origin/context documentation essential for credible analysis. Similarly, Loglisci et al. (2024) show that coupling citizen-collected environmental observations with official reference meteorological networks strengthens dataset reliability and supports environmental decision-making. Enriching each DiDe report with timestamped Open-Meteo metadata (`weather`, `air_quality`, `elevation_m`, `fetched_at`, `provider`) stored in `public.event.env_context (jsonb)` gives supervisors objective environmental context at the exact time and location of each event.
+2. **Distributed GIService Quality (QoGIS) & Scalability:** Hu et al. (2019) frame runtime quality in distributed Web GIS services around performance, response time, availability, and throughput, noting that service-chain latency depends on the critical path of external components. Calling three Open-Meteo endpoints in parallel via `Promise.allSettled` (with an `8000 ms` timeout and graceful degradation on `HTTP 429`), caching results in a `~1.1 km` spatial-grid TTL cache (`900 s`, max `1,000` entries), and verifying behavior with Apache JMeter protect DiDe's responsiveness under concurrent load.
+
+**Scopus-Indexed References**
+
+1. Senaratne, H., Mobasheri, A., Ali, A. L., Capineri, C., & Haklay, M. (2017). A review of volunteered geographic information quality assessment methods. *International Journal of Geographical Information Science*, 31(1), 139–167. https://doi.org/10.1080/13658816.2016.1189556 *(Scopus Q1)*
+2. Loglisci, N., Milelli, M., Iurato, J., Galia, T., Galizia, A., & Parodi, A. (2024). Validation of Citizen Science Meteorological Data: Can They Be Considered a Valid Help in Weather Understanding and Community Engagement? *Sensors*, 24(14), 4598. https://doi.org/10.3390/s24144598 *(Scopus Q1)*
+3. Hu, K., Gui, Z., Cheng, X., Wu, H., & McClure, S. C. (2019). The Concept and Technologies of Quality of Geographic Information Service: Improving User Experience of GIServices in a Distributed Computing Environment. *ISPRS International Journal of Geo-Information*, 8(3), 118. https://doi.org/10.3390/ijgi8030118 *(Scopus)*
+
+---
+### Environmental Context Enrichment & Caching
+
+Added `services/environmentalEnrichment.js` and integrated real-time environmental context lookup into DiDe event popups and API endpoints:
+
+- **Endpoints:**
+  - `GET /api/environment/context?lat=<lat>&lng=<lng>` — fetches weather (`api.open-meteo.com/v1/forecast`), air quality (`air-quality-api.open-meteo.com/v1/air-quality`), and DEM elevation (`api.open-meteo.com/v1/elevation`).
+  - `GET /api/environment/cache-stats` — returns current cache `entries`, `ttl_seconds` (`900`), and `max_entries` (`1000`).
+- **Spatial-Grid TTL Cache:** Coordinates are bucketed to 2 decimal places (`~1.1 km` grid cell, e.g. `39.87:32.74`) with a **15-minute TTL (`900 s`)** and a cap of **1,000 entries**, exposing `cache_status` (`MISS` / `HIT`) and `grid_key`.
+- **Resilience & Observability:** External calls run in parallel via `Promise.allSettled` with an `8000 ms` timeout and `User-Agent: DiDe-WebGIS/1.0`. Individual failures are logged with `[env-context]` warnings and never block event creation.
+- **Database Schema:** Event records persist enrichment payloads in `public.event.env_context` (`jsonb`), added automatically by the server migration on startup.
+
+![Environmental Context Popup](images/ss/environmental_context_popup.png)
+
+> **Live Cloud Observation (`HTTP 429` Graceful Degradation):** In local tests, `api.open-meteo.com` returned `200 OK` (`285 ms` forecast, `71 ms` elevation). On Render's shared Frankfurt egress IP, live checks (`39.94:32.85`) returned valid air quality data (`european_aqi: 49`, `pm2_5: 31.5`, `pm10: 47.6`) while `weather` and `elevation_m` resolved to `null`. Checking Render logs confirmed `[env-context] weather fetch failed (39.94:32.85): HTTP 429` and `[env-context] elevation fetch failed (39.94:32.85): HTTP 429`. Because of `Promise.allSettled`, the API stayed healthy and served partial context cleanly, caching repeat requests (Kızılay `39.92:32.85`: `14905 ms` initial `MISS` including Render free-tier cold start vs. `101 ms` cached `HIT`).
+
+---
+
+### Docker Containerization
+
+The application is packaged with `Dockerfile` (`node:20-alpine`), `.dockerignore`, and `docker-compose.yml` alongside PostgreSQL/PostGIS.
+
+```bash
+# Pull the public image from Docker Hub
+docker pull dorukocal13/dide-web:latest
+
+# Or run locally with Docker Compose (requires local env and supervisor SQL)
+cp .env.example .env
+cp docker-init/02_supervisors.sql.example docker-init/02_supervisors.sql
+# Replace CHANGE_ME placeholders in .env and 02_supervisors.sql
+docker compose up -d --build
+```
+
+---
+
+### Cloud Deployment & HTTPS (Render)
+
+- **Database:** Render Managed PostgreSQL `16` (`dide-postgis-db`, `Frankfurt / EU Central`) initialized via `docs/initial_setup/1_database_tables.sql` with **PostGIS `3.6`** enabled. Automatic startup migrations added `companies`, `dide_boundary`, and `event.env_context (jsonb)`.
+- **Web Service:** Render Web Service (`dide-web-gis`, `Docker` runtime, `Frankfurt / EU Central`) connected to `dide-postgis-db` over Render's private network (`Internal Database URL`), with `NODE_ENV=production`, `OSRM_AUTOSTART=false`, `PGPOOL_MAX=10`, and `CORS_ORIGIN=https://dide-web-gis.onrender.com`.
+- **TLS / HTTPS:** Managed SSL certificate served by Render at [`https://dide-web-gis.onrender.com`](https://dide-web-gis.onrender.com) (`200 OK`).
+- **Auto-Deploy:** Disabled in Render so every cloud release flows strictly through GitHub Actions after checks pass.
+
+![Live Render HTTPS Deployment](images/ss/render_live_https.png)
+
+---
+
+### Security Hardening & 2FA Verification
+
+- **Secret Hygiene:** `.env`, `docker-init/02_supervisors.sql`, and `jmeter.log` are excluded in `.gitignore` and verified untracked in CI. Only sanitized templates (`.env.example` and `docker-init/02_supervisors.sql.example`) are committed.
+- **Environment Rotation:** Fresh 64-character hex values for `JWT_SECRET` and `EMAIL_ENCRYPTION_KEY` were generated specifically for Render.
+- **Role-Based Access Control & TOTP 2FA:** A dedicated live supervisor account (`doruk_supervisor`) was provisioned directly against Render PostgreSQL using the database's password-policy trigger (`app.password_plain` + `crypt(..., gen_salt('bf', 10))`) and enrolled with **Microsoft Authenticator (TOTP)**.
+
+![Live Supervisor Management Panel](images/ss/supervisor_panel.png)
+
+---
+
+### CI/CD Pipeline (GitHub Actions)
+
+Defined in [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) and triggered on pushes to `main` and `2220674036-feature-extension`, pull requests to `main`, and manual dispatch:
+
+1. **`Syntax, Hygiene & Smoke Checks`:** Node.js `20` setup, `npm ci`, checks required deployment files and `CHANGE_ME` placeholders, ensures `.env` and `docker-init/02_supervisors.sql` are untracked, runs `node --check` on `index.js` and `services/environmentalEnrichment.js`, and executes a smoke test against cache defaults and invalid-coordinate handling.
+2. **`Build, Push Docker Image & Deploy to Render`:** *(runs on non-PR events after CI passes)* Builds and pushes `dorukocal13/dide-web:latest` and `dorukocal13/dide-web:<commit-sha>` via Docker Buildx, triggers `RENDER_DEPLOY_HOOK_URL`, and polls `[https://dide-web-gis.onrender.com/api/environment/cache-stats](https://dide-web-gis.onrender.com/api/environment/cache-stats)` for health verification.
+- **Repository Secrets:** `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `RENDER_DEPLOY_HOOK_URL`.
+- **Verified Run:** `CI/CD Pipeline #1` (`e65baf7`) passed in **`1m 46s`**.
+
+![GitHub Actions Passing Pipeline](images/ss/github_actions_pass.png)
+
+---
+
+### Performance Benchmarks (Apache JMeter)
+
+Load testing was performed locally against `http://localhost:3000/api/environment/context` using [`performance/dide_env_context_test.jmx`](performance/dide_env_context_test.jmx) (`150` total requests, `0%` errors). Raw results are stored in `performance/results.jtl` and the interactive report in [`performance/html_report/index.html`](performance/html_report/index.html).
+
+| Test Scenario | Config (Threads / Ramp / Loops) | Samples | Error % | Mean (ms) | Median (ms) | Min (ms) | Max (ms) | P90 (ms) | P95 (ms) | P99 (ms) | Throughput (req/s) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `1_OpenMeteo_Uncached` | `5` / `5 s` / `5` | 25 | 0.0% | 75.08 | 73.0 | 65.0 | 107.0 | 94.40 | 106.10 | 107.00 | 5.91 |
+| `2_OpenMeteo_Cached` | `5` / `5 s` / `5` | 25 | 0.0% | 4.16 | 3.0 | 1.0 | 15.0 | 10.80 | 14.10 | 15.00 | 6.23 |
+| `3_OpenMeteo_Cached_20u` | `20` / `5 s` / `5` | 100 | 0.0% | 4.07 | 3.0 | 1.0 | 20.0 | 10.00 | 11.00 | 19.95 | 20.99 |
+| **Total** | — | **150** | **0.0%** | **15.92** | **3.0** | **1.0** | **107.0** | **71.90** | **74.45** | **105.47** | **11.51** |
+
+- **Caching Impact:** Under 5 concurrent users, mean latency dropped from **`75.08 ms`** to **`4.16 ms`** (~**18.0× faster**, **94.5%** reduction) and median dropped from **`73.0 ms`** to **`3.0 ms`** (~**24.3× faster**).
+- **Concurrency:** Scaling cached load 4× to 20 concurrent threads (`100` samples) maintained **`4.07 ms`** mean latency, **`20.99 req/s`** throughput, and **`0.0%`** errors.
+
+| Summary Report | Aggregate Report |
+| :---: | :---: |
+| ![JMeter Summary Report](images/ss/jmeter_summary_report.png) | ![JMeter Aggregate Report](images/ss/jmeter_aggregate_report.png) |
+
+---
+
+### AI Usage Report
+
+See [`AI_USAGE_REPORT.md`](AI_USAGE_REPORT.md) for a 1-page summary of how Gemini (the only AI tool used) was utilized, key debugging issues resolved, human verification steps, and academic integrity notes.
 
 ---
 
@@ -625,6 +762,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4

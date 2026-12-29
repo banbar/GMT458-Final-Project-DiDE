@@ -11576,6 +11576,23 @@ async function populateEventMedia(container, evt){
     console.error('populateEventMedia error:', err);
   }
 }
+function buildEnvContextHtml(ctx) {
+  if (!ctx || typeof ctx !== 'object') return '';
+  const w = ctx.weather || {};
+  const aq = ctx.air_quality || {};
+  const parts = [];
+  if (w.temperature_c != null) parts.push(`Temp: <b>${escapeHtml(String(w.temperature_c))}°C</b>`);
+  if (w.wind_speed_kmh != null) parts.push(`Wind: <b>${escapeHtml(String(w.wind_speed_kmh))} km/h</b>`);
+  if (aq.european_aqi != null) parts.push(`EU AQI: <b>${escapeHtml(String(aq.european_aqi))}</b>`);
+  if (aq.pm2_5 != null) parts.push(`PM2.5: <b>${escapeHtml(String(aq.pm2_5))} µg/m³</b>`);
+  if (ctx.elevation_m != null) parts.push(`Elev: <b>${escapeHtml(String(ctx.elevation_m))} m</b>`);
+  if (!parts.length) return '';
+  return `<div class="popup-env-context" style="margin:6px 0;padding:6px 8px;border-radius:6px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.35);font-size:12px;line-height:1.45;">
+    <div style="font-weight:600;margin-bottom:2px;">Environmental Context (Open-Meteo)</div>
+    <div>${parts.join(' &bull; ')}</div>
+  </div>`;
+}
+
 function recreatePopupContent(evt, marker, opts = {}) {
   const readOnly = !!opts.readOnly; // profil haritası: yalnızca görüntüleme (buton yok)
   const turHtml = evt.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(evt))}<br>` : '';
@@ -11599,6 +11616,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
+    ${buildEnvContextHtml(evt.env_context)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && evt.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(evt.updated_by_name)}(${escapeHtml(evt.updated_by_role_name || '')})</div>` : ''}

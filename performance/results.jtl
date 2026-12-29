@@ -1,0 +1,151 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1798465460897,107,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-1,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,101,0,25
+1798465461006,68,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-1,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,68,0,0
+1798465461075,67,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-1,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,67,0,0
+1798465461143,74,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-1,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,74,0,0
+1798465461218,72,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-1,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,72,0,0
+1798465461758,74,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-2,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,74,0,3
+1798465461833,67,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-2,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,67,0,0
+1798465461901,74,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-2,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,74,0,0
+1798465461976,65,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-2,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,65,0,0
+1798465462042,74,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-2,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,74,0,0
+1798465462748,104,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-3,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,104,0,32
+1798465462853,71,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-3,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,71,0,0
+1798465462925,68,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-3,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,68,0,0
+1798465462994,70,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-3,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,70,0,0
+1798465463065,68,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-3,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,68,0,0
+1798465463749,80,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-4,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,80,0,3
+1798465463829,69,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-4,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,69,0,0
+1798465463898,75,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-4,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,75,0,0
+1798465463974,74,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-4,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,73,0,0
+1798465464049,77,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-4,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,77,0,0
+1798465464747,88,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-5,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,88,0,5
+1798465464836,70,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-5,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,69,0,0
+1798465464906,75,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-5,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,75,0,0
+1798465464982,73,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-5,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,73,0,0
+1798465465056,73,1_OpenMeteo_Uncached,200,OK,1 - Uncached (Live Open-Meteo) 1-5,text,true,,634,176,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317&nocache=1,73,0,0
+1798465465139,6,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,2
+1798465465145,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465465148,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465465150,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465465154,6,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,0
+1798465466140,15,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,15,0,6
+1798465466156,4,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465466160,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465466163,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465466165,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465467140,12,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,12,0,3
+1798465467152,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465467156,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465467158,4,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465467163,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465468139,10,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,10,0,2
+1798465468149,4,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465468153,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465468157,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465468159,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469138,6,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,2
+1798465469144,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469147,3,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469150,2,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469153,1,2_OpenMeteo_Cached,200,OK,2 - Cached (Spatial Grid HIT) 2-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465469169,5,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,5,0,2
+1798465469174,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469177,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469180,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469183,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-1,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469419,10,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,10,0,2
+1798465469430,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469434,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469438,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469440,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-2,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469670,10,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,9,0,3
+1798465469680,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465469685,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465469688,5,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,5,0,0
+1798465469696,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-3,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465469920,7,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,7,0,2
+1798465469928,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465469930,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465469931,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465469933,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-4,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470171,11,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,11,0,4
+1798465470198,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465470201,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470204,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470206,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-5,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465470426,9,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-6,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,9,0,2
+1798465470435,6,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-6,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,0
+1798465470442,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-6,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470444,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-6,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470446,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-6,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470672,8,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-7,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,8,0,2
+1798465470680,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-7,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465470683,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-7,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470686,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-7,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470689,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-7,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470916,15,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-8,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,13,0,5
+1798465470931,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-8,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465470934,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-8,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465470939,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-8,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465470945,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-8,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465471170,12,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-9,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,12,0,3
+1798465471182,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-9,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465471185,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-9,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471187,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-9,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471189,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-9,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471417,7,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-10,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,7,0,1
+1798465471425,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-10,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465471429,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-10,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471432,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-10,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465471436,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-10,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465471668,8,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-11,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,8,0,2
+1798465471676,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-11,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465471680,5,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-11,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,5,0,0
+1798465471686,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-11,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471688,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-11,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471925,10,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-12,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,10,0,2
+1798465471936,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-12,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465471941,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-12,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471944,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-12,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465471946,6,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-12,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,0
+1798465472169,9,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-13,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,9,0,2
+1798465472178,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-13,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465472182,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-13,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472185,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-13,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465472190,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-13,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472420,11,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-14,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,11,0,4
+1798465472432,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-14,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472434,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-14,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472436,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-14,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472438,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-14,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465472668,6,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-15,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,1
+1798465472674,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-15,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472676,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-15,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465472678,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-15,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472680,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-15,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465472921,10,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-16,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,10,0,3
+1798465472931,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-16,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465472940,20,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-16,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,17,0,0
+1798465472962,5,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-16,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,5,0,0
+1798465472967,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-16,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473169,10,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-17,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,10,0,2
+1798465473179,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-17,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465473183,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-17,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473187,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-17,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465473190,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-17,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473418,6,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-18,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,1
+1798465473424,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-18,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473426,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-18,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473428,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-18,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473430,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-18,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473671,13,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-19,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,13,0,5
+1798465473684,4,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-19,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,4,0,0
+1798465473688,3,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-19,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,3,0,0
+1798465473692,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-19,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473694,1,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-19,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,1,0,0
+1798465473919,6,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-20,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,6,0,2
+1798465473925,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-20,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473927,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-20,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473929,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-20,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
+1798465473931,2,3_OpenMeteo_Cached_20u,200,OK,3 - Cached High Load (20 Threads) 3-20,text,true,,633,166,1,1,http://localhost:3000/api/environment/context?lat=39.8680&lng=32.7317,2,0,0
