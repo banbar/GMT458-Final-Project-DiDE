@@ -7,7 +7,6 @@ npm-debug.log*
 jmeter.log
 .DS_Store
 
-public/uploads
 osrm-data
 
 tests/jmeter/results
