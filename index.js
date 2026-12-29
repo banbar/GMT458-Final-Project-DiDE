@@ -16,6 +16,7 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const { parseBbox, createResponseCache } = require('./lib/eventsCache');
 
 
 const app = express();
@@ -821,6 +822,30 @@ app.use((req, res, next) => {
     res.append('Vary', 'Accept-Encoding');
     res.set('Content-Length', String(gz.length));
     return res.end(gz);
+  };
+  next();
+});
+
+/* ===================== Public event list cache =====================
+   EVENTS_CACHE_SECONDS (.env, optional): lifetime of the cached public event list.
+   Default 10. 0 disables the cache (used for the before/after load tests).
+   Any write request (POST, PATCH, PUT, DELETE) clears it, so new events are visible immediately;
+   the lifetime only matters for changes made outside of the API (SQL, QField). */
+const EVENTS_CACHE_SECONDS = (() => {
+  const raw = String(process.env.EVENTS_CACHE_SECONDS ?? '').trim();
+  const v = raw === '' ? 10 : Number(raw);
+  if (Number.isFinite(v) && v >= 0) return v;
+  console.warn(`[WARN] EVENTS_CACHE_SECONDS="${raw}" is invalid → using 10.`);
+  return 10;
+})();
+const publicEventsCache = createResponseCache({ ttlMs: EVENTS_CACHE_SECONDS * 1000 });
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  // Clear before the response leaves, so the client's next read is already fresh.
+  const end = res.end;
+  res.end = function (...args) {
+    publicEventsCache.clear();
+    return end.apply(this, args);
   };
   next();
 });
@@ -4735,6 +4760,96 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
   }
 });
 
+// Reads the active events. user: the logged-in user or undefined (anonymous visitor).
+// bbox: optional map window. ST_Intersects is exact and still uses the GIST index on event(geom);
+// "&&" alone compares rounded boxes and returned a point just outside of the window.
+async function loadEvents(user, bbox) {
+  // Deactivate any time-dependent events whose lifetime has elapsed so they
+  // dynamically disappear from the map and the query below (active=true only).
+  await deactivateExpiredEvents();
+
+  const isAnon = !user;
+  const myId = user?.id || 0;
+  const myUser = user?.username || '';
+  
+  const r = await pool.query(
+    `
+    SELECT
+      o.event_id,
+      o.latitude,
+      o.longitude,
+      o.event_type AS event_type_id,
+      l.event_type_name     AS event_type_name,
+      l.event_type_name_translations AS event_type_name_translations,
+      l."public_"      AS event_type_public,
+      COALESCE(l.time_dependent, false) AS event_type_time_dependent,
+      l.valid_time          AS event_type_valid_time,
+      o.description,
+      o.direction,
+      o.created_by_id              AS created_by_id,
+      o.created_by_name            AS created_by_username,
+      o.created_by_role_name       AS created_by_role_name,
+      o.created_at,
+      o.updated_by_name,
+      o.updated_by_role_name,
+      o.photo_urls,
+      o.video_urls,
+      COALESCE(o.num_agrees, 0) AS num_agrees,
+      EXISTS (SELECT 1 FROM public.agrees a
+               WHERE a.event_id = o.event_id
+                 AND a.agreed_user_id = $3::int
+                 AND a.agree_removed_date IS NULL) AS i_agreed,
+      ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
+      ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
+    FROM event o
+    LEFT JOIN event_type l ON l.event_type_id = o.event_type
+    WHERE COALESCE(o.active, true) = true
+      ${bbox ? 'AND ST_Intersects(o.geom, ST_MakeEnvelope($4, $5, $6, $7, 4326))' : ''}
+    ORDER BY o.event_id DESC
+    `,
+    bbox ? [myId, myUser, myId, bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat] : [myId, myUser, myId]
+  );
+
+  let rows = r.rows.map((row) => {
+    const mapped = {
+      ...row,
+      photo_urls: parseJsonText(row.photo_urls),
+      video_urls: parseJsonText(row.video_urls),
+    };
+    // Add dynamic PK values
+    for (const p of POLYGON_PKS) {
+      mapped[p.name] = row[p.safeName] ?? null;
+    }
+    return mapped;
+  });
+
+  if (isAnon) {
+    const showGood = SHOW_GOOD_EVENTS_ON_LOGIN;
+    const showBad = SHOW_BAD_EVENTS_ON_LOGIN;
+    
+    rows = rows.filter(row => {
+      const isGood = row.event_type_public === true || row.event_type_public === 'true' || row.event_type_public === 1;
+      
+      if (showGood && showBad) return true; 
+      if (showGood && isGood) return true;  
+      if (showBad && !isGood) return true;  
+      return false;
+    });
+    
+    rows = rows.map((row) => ({
+      ...row,
+      created_by_id: null,
+      created_by_username: null,
+      updated_by_name: null,
+      updated_by_role_name: null,
+      is_mine: false,
+    }));
+    
+  }
+
+  return rows;
+}
+
 app.get('/api/events_all', tryAuth, async (req, res) => {
   const isAnon = !req.user;
 
@@ -4748,89 +4863,27 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
     }
   }
 
+  let bbox;
   try {
-    // Deactivate any time-dependent events whose lifetime has elapsed so they
-    // dynamically disappear from the map and the query below (active=true only).
-    await deactivateExpiredEvents();
+    bbox = parseBbox(req.query.bbox);
+  } catch (e) {
+    return res.status(400).json({ error: 'invalid_bbox', message: e.message });
+  }
 
-    const myId = req.user?.id || 0;
-    const myUser = req.user?.username || '';
-    
-    const r = await pool.query(
-      `
-      SELECT
-        o.event_id,
-        o.latitude,
-        o.longitude,
-        o.event_type AS event_type_id,
-        l.event_type_name     AS event_type_name,
-        l.event_type_name_translations AS event_type_name_translations,
-        l."public_"      AS event_type_public,
-        COALESCE(l.time_dependent, false) AS event_type_time_dependent,
-        l.valid_time          AS event_type_valid_time,
-        o.description,
-        o.direction,
-        o.created_by_id              AS created_by_id,
-        o.created_by_name            AS created_by_username,
-        o.created_by_role_name       AS created_by_role_name,
-        o.created_at,
-        o.updated_by_name,
-        o.updated_by_role_name,
-        o.photo_urls,
-        o.video_urls,
-        COALESCE(o.num_agrees, 0) AS num_agrees,
-        EXISTS (SELECT 1 FROM public.agrees a
-                 WHERE a.event_id = o.event_id
-                   AND a.agreed_user_id = $3::int
-                   AND a.agree_removed_date IS NULL) AS i_agreed,
-        ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
-        ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
-      FROM event o
-      LEFT JOIN event_type l ON l.event_type_id = o.event_type
-      WHERE COALESCE(o.active, true) = true
-      ORDER BY o.event_id DESC
-      `,
-      [myId, myUser, myId]
-    );
-
-    let rows = r.rows.map((row) => {
-      const mapped = {
-        ...row,
-        photo_urls: parseJsonText(row.photo_urls),
-        video_urls: parseJsonText(row.video_urls),
-      };
-      // Add dynamic PK values
-      for (const p of POLYGON_PKS) {
-        mapped[p.name] = row[p.safeName] ?? null;
-      }
-      return mapped;
-    });
-
-    if (isAnon) {
-      const showGood = SHOW_GOOD_EVENTS_ON_LOGIN;
-      const showBad = SHOW_BAD_EVENTS_ON_LOGIN;
-      
-      rows = rows.filter(row => {
-        const isGood = row.event_type_public === true || row.event_type_public === 'true' || row.event_type_public === 1;
-        
-        if (showGood && showBad) return true; 
-        if (showGood && isGood) return true;  
-        if (showBad && !isGood) return true;  
-        return false;
-      });
-      
-      rows = rows.map((row) => ({
-        ...row,
-        created_by_id: null,
-        created_by_username: null,
-        updated_by_name: null,
-        updated_by_role_name: null,
-        is_mine: false,
-      }));
-      
+  try {
+    // Only the complete public list is cached: it is identical for every visitor.
+    if (isAnon && !bbox && EVENTS_CACHE_SECONDS > 0) {
+      const cached = await publicEventsCache.get(() => loadEvents(undefined, null));
+      res.set('ETag', cached.etag);
+      res.set('Cache-Control', 'private, no-cache');
+      res.set('Vary', 'Accept-Encoding, Cookie');
+      if (req.headers['if-none-match'] === cached.etag) return res.status(304).end();
+      res.set('Content-Type', 'application/json; charset=utf-8');
+      if (!_acceptsGzip(req)) return res.end(cached.json);
+      res.set('Content-Encoding', 'gzip');
+      return res.end(cached.gz);
     }
-
-    res.json(rows);
+    res.json(await loadEvents(req.user, bbox));
   } catch (e) {
     console.error('GET /api/events_all error:', e);
     res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') });

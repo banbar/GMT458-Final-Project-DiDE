@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+node_modules
+osrm-data
+.dide_cache
+Artillery-Analysis
+docs/*
+!docs/initial_setup
+images
+performance
+qfield-DiDe
+test
+case_study/Milano
+case_study/Hacettepe/existing_data/map.osm.pbf

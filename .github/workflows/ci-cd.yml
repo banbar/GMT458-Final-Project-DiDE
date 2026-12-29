@@ -1,0 +1,75 @@
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --check index.js
+      - run: npm test
+
+  docker:
+    # Starts the real application and PostGIS, then checks the API.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create throw-away secrets
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+          echo "EMAIL_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+      - run: docker compose -f docker-compose.app.yml up --build --wait --wait-timeout 180
+      - run: node test/smoke.mjs http://localhost:3000
+      - if: failure()
+        run: docker compose -f docker-compose.app.yml logs
+
+  publish:
+    # Publishes the tested commit as ghcr.io/<owner>/<repo> (main branch only).
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          IMAGE=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          # The source label links the package to this repository. Tags are pushed one by one,
+          # as a single plain image: the registry denied the first multi-part upload.
+          docker build --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    # Asks Render to deploy. Add the hook URL as the repository secret RENDER_DEPLOY_HOOK_URL.
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Trigger deployment
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set, deployment skipped"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
