@@ -1245,7 +1245,7 @@ function renderLayerList(mapInstance, layers, listId){
   });
 }
 
-// Bir olay türüne ait noktaları haritada göster/gizle (küme katmanı üzerinde)
+// Bir olay türüne ait noktaları haritada göster/gizle (işaret katmanı üzerinde)
 function toggleEventTypeMarkers(typeId, visible){
   const grp = __eventTypeGroups.get(String(typeId));
   if (!grp || !markersLayer) return;
@@ -2463,7 +2463,7 @@ function ensureBufferNearbyTitle(){
   return el;
 }
 
-/* Kaydın marker'ını bulur, gerekirse kümeyi açıp yakınlaştırır ve pop-up'ını (+ butonuyla) açar */
+/* Kaydın marker'ını bulur, yakınlaştırır ve pop-up'ını (+ butonuyla) açar */
 function openEventMarkerById(eventId){
   if (!map || !markersLayer) return false;
   // Tematik harita: yalnızca tampon içindeki noktalar haritada; marker oradan açılır
@@ -2485,8 +2485,7 @@ function openEventMarkerById(eventId){
     setTimeout(() => focusLikeButtonInPopup(mk), 260);
   };
   try {
-    if (typeof markersLayer.zoomToShowLayer === 'function') markersLayer.zoomToShowLayer(mk, open);
-    else { map.setView(mk.getLatLng(), Math.max(map.getZoom(), 18)); setTimeout(open, 250); }
+    map.setView(mk.getLatLng(), Math.max(map.getZoom(), 18)); setTimeout(open, 250);
   } catch { open(); }
   return true;
 }
@@ -4564,27 +4563,34 @@ function wireVeriTipiUI(){
 /* ----------------- Map ----------------- */
 const WORLD_BOUNDS = L.latLngBounds([-85, -180], [85, 180]);
 
-const CLUSTER_LIST_ZOOM = 16;   // bu zoom ve üstünde kümeye tıklanınca kayıt listesi açılır
+const OVERLAP_LIST_ZOOM = 16;   // bu zoom ve üstünde üst üste binen simgelere tıklanınca kayıt listesi açılır
+const OVERLAP_PX = 20;          // noktaları bundan yakın olan simgeler (genişlik 40 px) üst üste binmiş sayılır
 
+// Kümeleme yok: her kayıt kendi noktasında, kendi simgesiyle çizilir
 function makeMarkersLayer() {
-  if (L.markerClusterGroup) {
-    const group = L.markerClusterGroup({
-      maxClusterRadius: 40,
-      spiderfyOnEveryZoom: false,
-      spiderfyOnMaxZoom: false,
-      zoomToBoundsOnClick: false,
-      chunkedLoading: true
-    });
-    group.on('clusterclick clusterkeypress', (e) => {
-      if (e.type === 'clusterkeypress' && e.originalEvent?.key !== 'Enter') return;
-      const m = e.layer._map;
-      if (!m || m._animatingZoom || group._inZoomAnimation) return;   // çift tık: kaybolmakta olan eski küme
-      if (m.getZoom() < CLUSTER_LIST_ZOOM) e.layer.zoomToBounds();
-      else openClusterList(e.layer.getAllChildMarkers(), m);
-    });
-    return group;
-  }
   return L.layerGroup();
+}
+
+// Haritada görünen ve noktası bu marker'a OVERLAP_PX'ten yakın olan kayıtlar (kendisi dahil)
+function overlappingMarkers(marker, m) {
+  const p = m.latLngToLayerPoint(marker.getLatLng()), out = [];
+  m.eachLayer(l => {
+    if (l._dideEvent && l.getLatLng && m.latLngToLayerPoint(l.getLatLng()).distanceTo(p) <= OVERLAP_PX) out.push(l);
+  });
+  return out;
+}
+
+// Tıklama / Enter: tek kayıtsa pop-up'ı; üst üste binenlerde uzaktan yakınlaşır, yakından listeyi açar
+function onEventMarkerOpen(e) {
+  const m = this._map;
+  if (!m) return;
+  const near = overlappingMarkers(this, m);
+  if (near.length < 2) { L.Marker.prototype._openPopup.call(this, e); return; }
+  L.DomEvent.stop(e);
+  if (m._animatingZoom) return;   // çift tık: yakınlaşma sürerken ikinci tık
+  if (m.getZoom() >= OVERLAP_LIST_ZOOM) { openClusterList(near, m); return; }
+  const b = L.latLngBounds(near.map(l => l.getLatLng()));
+  m.setView(b.getCenter(), Math.min(Math.max(m.getBoundsZoom(b), m.getZoom() + 1), 18));
 }
 
 /* Üst üste binen kayıtların listesi ("Burada N kayıt var"). Satır seçilince o kaydın normal pop-up'ı açılır. */
@@ -4644,7 +4650,7 @@ function openClusterList(markers, m) {
   list.querySelector('.cluster-row')?.focus();
 }
 
-// Küme içindeki marker haritada olmadığı için marker.openPopup() çalışmaz; pop-up doğrudan haritada açılır.
+// Marker o sırada haritadan kaldırılmışsa pop-up doğrudan haritada açılır.
 function openMarkerPopup(marker, m) {
   if (m.hasLayer(marker)) marker.openPopup();
   else marker.getPopup()?.setLatLng(marker.getLatLng()).openOn(m);
@@ -4953,7 +4959,8 @@ function iconForEvent(evt){
 
 function markerFor(e){
   const m = L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
-  m._dideEvent = e;   // küme listesindeki satır için
+  m._dideEvent = e;                    // üst üste binen kayıtların listesi için
+  m._openPopup = onEventMarkerOpen;    // bindPopup() tıklamayı buna bağlar
   return m;
 }
 
@@ -15655,7 +15662,7 @@ async function changeLanguage(lang) {
     // Safety net: after all async ops AND the 80ms resetAllTableFilters timeout,
     // do a final re-sync of events map markers + layer panel language.
     // This catches any race conditions between wrappedSetLanguage timeout,
-    // async API calls, and markerCluster chunked rendering.
+    // and async API calls.
     setTimeout(() => {
       try {
         // Re-sync events map markers
@@ -16713,13 +16720,6 @@ function pfEnsureMap(){
   // Harita üzerinde kendi +/- zoom kontrolü OLMAYACAK (zoomControl: false)
   __pf.map = L.map(el, { zoomControl: false, worldCopyJump: false });
   // ÖNEMLİ SIRALAMA: görünüm (center/zoom) HER ZAMAN katmanlardan ÖNCE kurulmalı.
-  // MarkerClusterGroup.onAdd(), eklendiği anda `map._zoom` ve `map.getBounds()`
-  // değerlerini okuyup kendi iç durumunu (`_zoom`, `_currentShownBounds`) kurar.
-  // setView() henüz çağrılmamışsa `map._zoom` UNDEFINED olur; cluster `_zoom = NaN`
-  // ve geçersiz bir görünüm sınırı ile başlar. Bu durumda sonradan eklenen her
-  // marker "görünür alanın dışında" sayılıp HİÇ çizilmez — profil haritasının ilk
-  // açılışta BOŞ gelmesinin, geri dönüp tekrar açınca (harita artık kurulu olduğu
-  // için) dolu gelmesinin kök nedeni tam olarak budur.
   __pf.map.setView([39.0, 35.0], 5);
   __pf.tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors', noWrap: true
@@ -16730,7 +16730,7 @@ function pfEnsureMap(){
     __pf.tileLayer._isValidTile = function(){ return false; };
   }
   __pf.tileLayer.addTo(__pf.map);
-  // Kullanıcı girişindeki gibi clustering katmanı
+  // Kullanıcı girişindeki gibi işaret katmanı
   __pf.markersLayer = makeMarkersLayer().addTo(__pf.map);
   try { pfApplyBoundary(__pf.map); } catch (e) { console.warn('pfApplyBoundary', e); }
   return __pf.map;
@@ -17016,17 +17016,14 @@ function pfOpenMap(focusEventId){
   const m = pfEnsureMap();
   if (!m) return;
 
-  // Konteyner AZ ÖNCE görünür oldu. Leaflet'in boyutu ölçmesi ŞART: MarkerClusterGroup
-  // eklenen her marker için "şu anki görünür alanın içinde mi?" kontrolü yapar ve
-  // dışarıda sandıklarını hiç çizmez. Boyut 0 / eski iken eklenen markerlar bu yüzden
-  // ilk açılışta görünmüyordu.
+  // Konteyner AZ ÖNCE görünür oldu; Leaflet güncel boyutu ölçmeli.
   try { m.invalidateSize(); } catch {}
 
   // Haritaya geçildiğinde tablodaki kırmızı vurgu temizlenir; vurgu YALNIZCA marker
   // pop-up'ındaki harita logosundan tabloya geçişte (pfGotoTableForEvent) yeniden kurulur.
   __pf.highlightId = null;
 
-  // Markerları (yeniden) çiz — kullanıcı girişindeki cluster katmanına ekle
+  // Markerları (yeniden) çiz — kullanıcı girişindeki gibi işaret katmanına ekle
   try { if (__pf.markersLayer) __pf.markersLayer.clearLayers(); } catch {}
   __pf.markers = {};
 
@@ -17049,41 +17046,23 @@ function pfOpenMap(focusEventId){
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
 
-  // Cluster katmanını, görünüm kesinleştikten SONRA baştan kurar. onAdd() sırasında
-  // cluster kendi `_zoom` ve `_currentShownBounds` değerlerini GÜNCEL haritadan
-  // yeniden hesaplar ve tüm markerları yeniden yerleştirir. Bu, "markerlar ilk
-  // açılışta görünmüyor" durumuna karşı kesin güvencedir (yeniden indirme/istek yok).
-  const resyncClusters = () => {
-    try {
-      const cl = __pf.markersLayer;
-      if (!cl || !m.hasLayer(cl)) return;
-      m.removeLayer(cl);
-      m.addLayer(cl);
-    } catch (e) { console.warn('pf cluster resync', e); }
-  };
-
   const applyView = () => {
     if (focusEventId != null && __pf.markers[focusEventId]){
       const mk = __pf.markers[focusEventId];
       const openIt = () => { try { mk.openPopup(); } catch {} };
-      if (__pf.markersLayer && typeof __pf.markersLayer.zoomToShowLayer === 'function'){
-        __pf.markersLayer.zoomToShowLayer(mk, openIt);
-      } else {
-        m.setView(mk.getLatLng(), 15, { animate: false });
-        openIt();
-      }
+      m.setView(mk.getLatLng(), 15, { animate: false });
+      openIt();
     } else if (pts.length){
       try { m.fitBounds(L.latLngBounds(pts).pad(0.2)); } catch { m.setView(pts[0], 12); }
     }
   };
 
-  // Boyutu düzelt, görünümü kur, cluster'ı tazele
+  // Boyutu düzelt, görünümü kur
   setTimeout(() => {
     try { m.invalidateSize(); } catch {}
     // Boyut kesinleşti → zoom/pan sınırlarını GÜNCEL boyuta göre yeniden hesapla.
     try { pfRefreshZoomLimits(m); } catch (e) {}
     applyView();
-    resyncClusters();
     // Profil haritası GİZLİ bir konteynerde oluşturuluyor; görünür olduğunda gerçek
     // boyutuna kavuşur. Ana haritadakiyle AYNI eksik-hücre tamamlama turlarını burada
     // da çalıştırıyoruz ki sınır içindeki hiçbir bölge beyaz kalmasın.
@@ -17095,7 +17074,6 @@ function pfOpenMap(focusEventId){
     setTimeout(() => {
       try { m.invalidateSize(); } catch {}
       try { pfRefreshZoomLimits(m); } catch (e) {}
-      resyncClusters();
     }, 400);
   }, 60);
 }

@@ -81,15 +81,15 @@ The *Possible Duplicates* tab lists the remaining pairs. When a supervisor merge
 
 ### Map icons
 
-A supervisor can choose an icon for an event type: bin, recycling bin, bench or smoking area. The choice is saved with the type, so the code never has to look at type names. Types without an icon still have the original marker. The user's own records have a green ring.
+A supervisor can choose an icon for an event type: bin, recycling bin, bench or smoking area. The choice is saved with the type, so the code never has to look at type names. Types without an icon still have the original marker. The user's own records have a green ring. Every record is drawn at its own position at every zoom level, and records are not grouped into numbered circles.
 
-![Event types with their own icons](images/ss/09-event-type-icons.jpg)
+![Event types with their own icons (test data)](images/ss/09-event-type-icons.jpg)
 
 ### Overlapping records
 
-Reports of one object are so close to each other that their markers overlap and are drawn as a cluster. At zoom level 16 or higher, clicking the cluster opens a list of its records with the newest first. Each row has the type, the date and a photo if there is one. Clicking a row opens that record.
+Reports of one object are so close to each other that their icons overlap and the lower ones cannot be clicked. When an icon has others within 20 pixels, clicking it opens a list of these records with the newest first. Below zoom level 16, the map first zooms in to them. Each row has the type, the date and a photo if there is one. Clicking a row opens that record.
 
-![List of overlapping records](images/ss/10-record-list.jpg)
+![List of overlapping records (test data)](images/ss/10-record-list.jpg)
 
 ## 3. Evaluation
 
@@ -225,7 +225,7 @@ I proceeded by checking each step one by one with Claude Code, fixing possible p
 - I signed up on the live site but could not log in. The site saves the new account first and then sends a confirmation e-mail. No mail server was configured, so the e-mail was never sent and the account stayed unconfirmed. I left the sign-up form as it was. My account was confirmed in the database.
 - Claude Code first told me that a supervisor could add users on the management page. There was no such form, so I learned to check its answers on the site.
 - **GitHub Actions:** The first run failed while publishing the Docker image. I opened the log on GitHub and found the message "denied". The image had no label that links it to the repository. After the label was added, the next run was successful.
-- **Map clusters:** The version of the markercluster library was not fixed, so the page loaded version 2.0.0 and clustering stopped working. It was fixed by using version 1.5.3.
+- **Map clusters:** The version of the markercluster library was not fixed, so the page loaded version 2.0.0 and clustering stopped working. It was fixed by using version 1.5.3. Later the clusters were replaced with a separate icon for every record.
 - **Database index:** The existing index was on `geometry`, but the query used `geography`, so PostgreSQL did not use it. With a new index the query went from about 100 ms to 0.04 ms.
 - Other than these it worked well in every step.
 
@@ -412,7 +412,7 @@ Claude Code wrote most of the code
 
 ## Features
 
-**Map-Based Event Management** — Interactive map using Leaflet.js, report submission by clicking on the map or using live location, marker clustering.
+**Map-Based Event Management** — Interactive map using Leaflet.js, report submission by clicking on the map or using live location, a separate icon for every record.
 
 **Multimedia Support** — Photo/video upload, direct camera capture, video recording, lightbox preview.
 
