@@ -1,6 +1,23 @@
-# GMT458 Final Project: Duplicate Report Detection Based on Location Uncertainty
+# GMT458 final project: duplicate report detection based on location uncertainty
 
-This repository is a fork of **DiDe**, a location-based reporting platform. The original documentation starts at [DiDe](#dide).
+This is a fork of DiDe, a location-based reporting platform. The report comes first and the original documentation follows it, starting at [DiDe](#dide).
+
+## Try the application
+
+The site is at <https://dide-gmt458.onrender.com>. The records on the map can be seen without logging in. To add a record, press *Login* and use the demo account:
+
+| Username | Password |
+|---|---|
+| `Can` | `misafiR123!` |
+
+1. Choose *EN* or *TR* at the top of the page.
+2. Allow location access if you want to report from where you are. Otherwise, click a point on the map.
+3. Choose an event type, write a short description, add a photo if you want, and press *Submit*.
+4. If there is already a record of the same type nearby, the site asks whether it is the same object.
+
+The demo account is shared, so please do not upload personal photos. New accounts cannot be opened from the *Sign Up* form because the site does not send e-mail.
+
+## Contents
 
 - [1. Contribution](#1-contribution)
 - [2. How it works](#2-how-it-works)
@@ -16,27 +33,27 @@ This repository is a fork of **DiDe**, a location-based reporting platform. The 
 
 ## 1. Contribution
 
-**Problem.** In a reporting platform, several people report the same broken bench or full bin. DiDe stored each report as a separate event. Duplicate submissions are a known problem of participatory infrastructure reporting [1]. They also carry information: duplicate reports of the same incident have been used to estimate how often residents report problems [2]. This project therefore keeps the measurements of a duplicate instead of discarding them.
+In a reporting platform, several people can report the same broken bench or full bin. DiDe saved every report as a new event, so one bench could appear on the map many times. Duplicate reports are a known problem in participatory infrastructure monitoring [1]. They are also useful data: one study used duplicate reports of the same incident to estimate how often residents report problems [2]. For this reason the project keeps the measurements that come with a duplicate.
 
-**Why a fixed distance is not enough.** Positions come from phones. In an urban study, the average horizontal error of an iPhone 6 was about 7–13 m [3]. With newer phones, 2–6 m can be expected in some forests [4]. Two reports of one object can therefore lie many metres apart, and the distance depends on the quality of both positions. Quality assurance is a general weakness of volunteered geographic information [5], and its positional quality has been studied by comparison with reference data [6].
+The simplest solution would be a fixed distance, for example 10 m. The difficulty is that the positions come from phones and their quality changes. In an urban study, the average horizontal error of an iPhone 6 was about 7–13 m [3]. With newer phones, 2–6 m can be expected in some forests [4]. Two reports of one object can be many metres apart when both positions are poor. Quality assurance is a general weakness of volunteered geographic information [5], and its positional quality has been studied by comparing it with reference data [6].
 
-**What was added.** The browser already returns an accuracy value with every GPS position, but DiDe discarded it. This project stores that value and uses it to
-
-1. decide whether two reports may be the same object,
-2. ask the user, and let a supervisor review the remaining pairs,
-3. combine the measurements of one object into a more accurate position.
-
-The system never merges or blocks a report on its own.
+The browser already gives an accuracy value with every GPS position, but DiDe did not save it. In this project the value is saved and used to find reports that may be the same object. The user is then asked about it, and a supervisor can review the pairs that are left. When two reports turn out to be the same object, their measurements are combined into a more accurate position. All merges are made by a person.
 
 ## 2. How it works
 
-**Location uncertainty.** Each event stores `location_accuracy` (metres) and `location_source` (`gps` or `manual`). The map shows the accuracy in the popup and as a circle.
+### Location uncertainty
 
-**Rule per event type.** A supervisor marks each type as a *fixed object* (bin, bench) or *repeatable* (cigarette butts). Repeatable types are never checked.
+Each event has a `location_accuracy` (metres) and a `location_source` (`gps` or `manual`). The map shows the accuracy as a line in the popup and as a circle around the point.
+
+### Rule per event type
+
+A supervisor marks each event type as a fixed object (bin, bench) or as repeatable (cigarette butts). Repeatable types are never checked.
 
 ![Object kind of an event type](images/ss/04-object-kind.jpg)
 
-**Detection.** For active records of the same type with distance *d* and accuracies *a₁*, *a₂*:
+### Detection
+
+The check compares active records of the same type. In the table, *d* is the distance between two records and *a₁*, *a₂* are their accuracies.
 
 | Condition | Result |
 |---|---|
@@ -46,25 +63,41 @@ The system never merges or blocks a report on its own.
 
 Both limits can be changed in `.env` (`DUPLICATE_FALLBACK_M`, `DUPLICATE_MAX_ACCURACY_M`).
 
+The rule and the formulas are in [duplicate_detection.js](duplicate_detection.js). The server uses this file, and so do the tests and the evaluation.
+
 ![The user is asked: same or different](images/ss/01-same-or-different.jpg)
 
-**Combining measurements.** "Same" adds the measurement and photo to the existing event (table `event_measurement`) and creates no new event. The position becomes the weighted mean with *w* = 1/*a*², and the new accuracy is 1/√Σ*w*. Only GPS measurements with a known accuracy are used. In the example, ±6 m and ±9 m give ±5 m:
+### Combining measurements
+
+If the user answers "Same", the measurement and the photo are added to the existing event (table `event_measurement`) and no new event is created. The new position is the weighted mean with *w* = 1/*a*², and the new accuracy is 1/√Σ*w*. Only GPS measurements with a known accuracy are used. In the example below, ±6 m and ±9 m give ±5 m.
 
 ![Combined accuracy](images/ss/02-combined-accuracy.jpg)
 
-**Supervisor review.** The *Possible Duplicates* tab lists the remaining pairs. Merging adds the measurements to the older record and deactivates the other one; nothing is deleted. A rejected pair is not listed again.
+### Supervisor review
+
+The *Possible Duplicates* tab lists the remaining pairs. When a supervisor merges a pair, the measurements are added to the older record and the other record is deactivated. No record is deleted. A rejected pair is not listed again.
 
 ![Supervisor list](images/ss/03-supervisor-pairs.jpg)
 
-The rule and the formulas are in [duplicate_detection.js](duplicate_detection.js); the server, the tests and the evaluation all use this file.
+### Map icons
+
+A supervisor can choose an icon for an event type: bin, recycling bin, bench or smoking area. The choice is saved with the type, so the code never has to look at type names. Types without an icon still have the original marker. The user's own records have a green ring.
+
+![Event types with their own icons](images/ss/09-event-type-icons.jpg)
+
+### Overlapping records
+
+Reports of one object are so close to each other that their markers overlap and are drawn as a cluster. At zoom level 16 or higher, clicking the cluster opens a list of its records with the newest first. Each row has the type, the date and a photo if there is one. Clicking a row opens that record.
+
+![List of overlapping records](images/ss/10-record-list.jpg)
 
 ## 3. Evaluation
 
 ### Detection quality
 
-`node evaluation/detection.js` places 300 objects at random and simulates 1–4 reports of each, so the true answer is known. It uses a fixed seed and 20 repetitions. *Object spacing* is the square root of the area per object.
+`node evaluation/detection.js` places 300 objects at random and simulates 1–4 reports of each one. Because the data is simulated, the true answer is known. The script uses a fixed seed and 20 repetitions. *Object spacing* is the square root of the area per object.
 
-The meaning of the browser's accuracy value has changed: the W3C text of 2016 describes a 95% confidence level [7], the current draft a 68% level [8]. The rule was designed for 95%, so both cases were tested. F1 scores (full tables with precision and recall: [evaluation/results/detection.md](evaluation/results/detection.md)):
+The meaning of the browser's accuracy value has changed: the W3C text of 2016 describes a 95% confidence level [7], the current draft a 68% level [8]. The rule was designed for 95%, but both cases were tested. The table shows the F1 scores. Precision and recall are in [evaluation/results/detection.md](evaluation/results/detection.md).
 
 | Object spacing | Rule (95%) | 10 m (95%) | 100 m (95%) | Rule (68%) | 10 m (68%) | 100 m (68%) |
 |---|---|---|---|---|---|---|
@@ -73,10 +106,11 @@ The meaning of the browser's accuracy value has changed: the W3C text of 2016 de
 | 25 m | 0.527 | **0.633** | 0.038 | 0.422 | **0.493** | 0.038 |
 | 10 m | 0.168 | **0.275** | 0.009 | 0.133 | **0.208** | 0.009 |
 
-- The rule is better than the fixed 10 m threshold when objects are far apart. At 50 m the difference is small (0.789 ± 0.024 and 0.784 ± 0.021).
-- **The rule is worse than 10 m when objects are 25 m apart or closer.** It finds more true duplicates (recall 0.91 and 0.74) but also flags more neighbouring objects. No distance rule works well at 10 m spacing. This is why a person makes the final decision.
-- If the accuracy value is a 68% radius, the recall of the rule drops from 0.91 to 0.67.
-- The 100 m threshold finds nearly all duplicates, but most of the pairs it flags are different objects.
+The rule is better than the fixed 10 m threshold when the objects are far apart. At 50 m the difference is small (0.789 ± 0.024 and 0.784 ± 0.021).
+
+When the objects are 25 m apart or closer, the rule is worse than 10 m. It still finds more of the true duplicates (recall 0.91 and 0.74), but it also flags more neighbouring objects. At 10 m spacing no distance rule works well, and this is the main reason why the final decision is left to a person.
+
+If the accuracy value is a 68% radius, the recall of the rule drops from 0.91 to 0.67. The 100 m threshold finds nearly all of the duplicates, but most of the pairs it flags are different objects.
 
 ### Query speed
 
@@ -88,7 +122,7 @@ The meaning of the browser's accuracy value has changed: the W3C text of 2016 de
 | GIST on `geom` (already in DiDe) | sequential scan, index not used | 99.65 ms |
 | GIST on `(geom::geography)` (added) | index scan | 0.04 ms |
 
-The query measures metres on `geography`, so PostgreSQL cannot use an index on `geometry`. The new index is created by the SQL script and at start-up.
+The query measures distance in metres on `geography`, and PostgreSQL cannot use an index on `geometry` for that. The new index is created by the SQL script and also when the server starts.
 
 ## 4. Tests
 
@@ -96,7 +130,7 @@ The query measures metres on `geography`, so PostgreSQL cannot use an index on `
 npm test
 ```
 
-The unit tests cover the rule and the weighted mean. The integration tests start the real server and need PostgreSQL with PostGIS (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`). They drop and recreate a database named `dide_test` and use no other database.
+The unit tests cover the rule and the weighted mean. The integration tests start the real server and need PostgreSQL with PostGIS (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`). They drop and recreate a database named `dide_test`. No other database is used.
 
 ## 5. Docker
 
@@ -105,34 +139,40 @@ cp .env.example .env      # set PGPASSWORD, JWT_SECRET and EMAIL_ENCRYPTION_KEY
 docker compose -f docker-compose.app.yml up -d --build
 ```
 
-The application runs at `http://localhost:3000`. The [Dockerfile](Dockerfile) builds the application image; the compose file adds PostGIS and creates the tables on the first start. Routing (OSRM) stays in the original `docker-compose.yml`.
+The application runs at `http://localhost:3000`. The [Dockerfile](Dockerfile) builds the application image. The compose file adds PostGIS and creates the tables on the first start. Routing (OSRM) stays in the original `docker-compose.yml`.
 
 ## 6. CI/CD
 
 [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on every push and pull request:
 
-1. **test**: runs `npm test` against a PostGIS service.
-2. **docker**: builds the image, starts it with PostGIS, checks that it answers, and publishes it to GitHub Container Registry (push only).
-3. **deploy**: triggers Render through the secret `RENDER_DEPLOY_HOOK_URL` (push to `main` or the student branch only).
+1. `test` runs `npm test` against a PostGIS service.
+2. `docker` builds the image, starts it with PostGIS and checks that it answers. On a push it also publishes the image to GitHub Container Registry.
+3. `deploy` triggers Render through the secret `RENDER_DEPLOY_HOOK_URL` (push to `main` or the student branch only).
 
 ![Successful GitHub Actions run](images/ss/05-github-actions.jpg)
 
 ## 7. Deployment and HTTPS
 
-[render.yaml](render.yaml) describes the Render service (Docker) and its PostgreSQL database. Render provides the HTTPS certificate, which browsers also require for GPS access.
+The application is online at <https://dide-gmt458.onrender.com>. On the free plan it sleeps after 15 minutes without visitors, so the first request can take about a minute.
 
-1. In Render: **New → Blueprint**, select this repository and branch.
+[render.yaml](render.yaml) describes the Render service (Docker) and its PostgreSQL database. Render provides the HTTPS certificate and redirects HTTP to HTTPS. Browsers also require HTTPS for GPS access.
+
+![The site opened over HTTPS](images/ss/06-https.jpg)
+
+1. In Render, open *New → Blueprint* and select this repository and branch.
 2. Enter `EMAIL_ENCRYPTION_KEY` (`openssl rand -hex 32`) and `CORS_ORIGIN` (`https://<service>.onrender.com`).
-3. Create the tables once with the external database URL: `psql "<external URL>" -f docs/initial_setup/1_database_tables.sql`
-4. Copy the service's deploy hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
+3. Create the tables once, using the external database URL: `psql "<external URL>" -f docs/initial_setup/1_database_tables.sql`
+4. Restart the service so that it finds the new tables.
+5. Add a supervisor and a user with your own passwords ([manual SQL](#adding-supervisors-and-users)). The registration form needs an SMTP server, which is not configured here.
+6. Copy the service's deploy hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
 
 On the free plan, uploaded photos are lost when the service restarts because it has no persistent disk.
 
-<!-- TODO: live address and screenshot: images/ss/06-https.jpg -->
+The records on the site whose description starts with "Örnek kayıt" are examples, not real reports.
 
 ## 8. Load test (JMeter)
 
-[jmeter/dide-load-test.jmx](jmeter/dide-load-test.jmx) logs in once per user, then requests the home page, the event list and the duplicate check. It creates no events.
+[jmeter/dide-load-test.jmx](jmeter/dide-load-test.jmx) logs in once per user and then requests the home page, the event list and the duplicate check. It does not create any events.
 
 ```bash
 jmeter -n -t jmeter/dide-load-test.jmx -Juser=USER -Jpassword=PASSWORD -Jtype=EVENT_TYPE_ID -Jusers=50 -l results.jtl -e -o report
@@ -147,9 +187,9 @@ Measured on 28 December 2026 with JMeter 5.6.3. JMeter, the application and Post
 | 200 | 6,200 | 0 | 270 | 13 | 42 | 9.0 |
 | 500 | 15,500 | 0 | 400 | 534 | 1,192 | 439 |
 
-- Up to 200 users, throughput grows with the number of users and responses stay fast.
-- At 500 users nothing fails, but the server is saturated at about 400 requests per second and responses slow down. The event list is the slowest request (832 ms on average): it returns all 2,000 events, about 1.2 MB without compression. JMeter did not ask for compression; browsers do.
-- The numbers describe this computer without a network. A small cloud server will be slower.
+Up to 200 users, the throughput grows with the number of users and the responses stay fast. At 500 users there are still no errors, but the server cannot do more than about 400 requests per second and the responses become slow. The event list is the slowest request (832 ms on average) because it returns all 2,000 events, about 1.2 MB without compression. JMeter did not ask for compression, but browsers do.
+
+These numbers are for this computer, without a network in between. A small cloud server will be slower.
 
 200 users:
 
@@ -161,16 +201,142 @@ Measured on 28 December 2026 with JMeter 5.6.3. JMeter, the application and Post
 
 ## 9. AI usage
 
-<!-- TODO: to be written by the student (max. one page, with the prompts used) -->
+I proceeded by checking each step one by one with Claude Code, fixing possible problems before things got mixed up.
+
+### What I learned
+
+- I learned the main GIS parameters in this project, such as coordinates, GPS accuracy and distance in metres.
+- I learned how to improve positional accuracy by combining several measurements, and how to express this with a formula.
+- I learned how to put a website online and make it public.
+- I learned how the files of a GIS project are organised.
+- Docker runs the application in the same environment on every computer.
+- A spatial index only helps if it matches the query. The new index reduced the query from about 100 ms to 0.04 ms.
+
+### Errors and how I fixed them
+
+- I signed up on the live site but could not log in. The site saves the new account first and then sends a confirmation e-mail. No mail server was configured, so the e-mail was never sent and the account stayed unconfirmed. I left the sign-up form as it was. My account was confirmed in the database.
+- Claude Code first told me that a supervisor could add users on the management page. There was no such form, so I learned to check its answers on the site.
+- **GitHub Actions:** The first run failed while publishing the Docker image. I opened the log on GitHub and found the message "denied". The image had no label that links it to the repository. After the label was added, the next run was successful.
+- **Map clusters:** The version of the markercluster library was not fixed, so the page loaded version 2.0.0 and clustering stopped working. It was fixed by using version 1.5.3.
+- **Database index:** The existing index was on `geometry`, but the query used `geography`, so PostgreSQL did not use it. With a new index the query went from about 100 ms to 0.04 ms.
+- Other than these it worked well in every step.
+
+### The prompts I wrote
+
+
+Drop the AI tagging and impact card plan. First check git status and tell me what is already
+implemented. Do not remove existing work. Two changes only:
+
+STEP 1 - Icons by event type
+- Four SVG files are in public/icons/events/: trash-bin, recycling-bin, bench,
+  smoking-area (40x48, the pin tip is at the bottom centre: anchor 20,47).
+- Add icon_key (text, nullable) to event_type. The supervisor picks an icon when adding
+  or updating a type. Do not match by type name or ID in the code.
+- Return icon_key with the events and use it in iconForEvent() in public/app.js. Every map
+  that uses this function should get the new icons.
+- Types without an icon_key keep the current icons.
+- The user's own records must still be distinguishable (e.g. a coloured ring).
+
+STEP 2 - Selecting overlapping records
+- Pin leaflet.markercluster to 1.5.3 in public/index.html. The unpinned URL now loads
+  2.0.0, which fails to load as a normal script, so clustering is currently broken.
+- In makeMarkersLayer(), use a smaller cluster radius (about 40 px) and turn off the
+  default zoom/spiderfy on click. Handle cluster clicks as follows:
+  - below zoom 16: zoom to the cluster bounds
+  - at zoom 16 and above: open a list "N records here"
+- Each row: type icon, type name, date and a small photo if there is one. Selecting a row
+  opens that record's normal popup, even if its marker is inside a cluster.
+- Long lists scroll. The list must work by touch and keyboard and close with Escape.
+- Escape all user-written text in the list.
+
+NOTES
+- Add the column to docs/initial_setup/1_database_tables.sql and to the startup migrations.
+- Add UI texts to the TR, EN and IT files.
+- Test with at least 6 records within 5 metres, on desktop and phone width.
+- Explain in Turkish, test each step and wait for my approval. Do not add anything else.
+- Do not commit .env or test photos. Do not commit, push or open a PR without asking me.
+
+Start with STEP 1 only.
+
+STEP 1 - Location uncertainty
+- Add location_accuracy (metres, nullable) and location_source ('gps' | 'manual',
+  nullable) to the event table.
+- For locations obtained by GPS, store coords.accuracy. For points clicked on the map,
+  set source='manual' and leave accuracy empty (do not write 0). Old records should
+  be shown as "unknown".
+- When restrictGNSS=true, the location is taken at the moment the photo is captured
+  (beginPhotoShot); the accuracy must come from that same measurement.
+- If a record's location is changed later, clear its old accuracy.
+- When a record is clicked, show its uncertainty circle and a line such as
+  "Accuracy: ±12 m (GPS)".
+- Add both fields to the expert and supervisor GeoJSON exports.
+
+STEP 2 - Rule per event type
+- Add duplicate_check (boolean, default false) to the event_type table.
+- The supervisor chooses it when adding or updating a type:
+  true = fixed object (bin, bench), false = repeatable (cigarette butts).
+- For types set to false, run no check at all; the flow must stay as it is today.
+
+STEP 3 - Detection
+- Among active records of the same type, if d <= sqrt(a1^2 + a2^2), flag
+  "may be the same object".
+  (a = 95% accuracy radius, d = distance in metres)
+- If a record has no accuracy, use a fixed 10 m. If accuracy is worse than 50 m, make no
+  decision and report "uncertain". Both values should be configurable in .env, with
+  these defaults when missing.
+- Ask the user: "Same" / "Different". The system must never merge or block
+  automatically.
+
+STEP 4 - Combining measurements
+- New table event_measurement: event_id, location, accuracy, source, photo, added by, date.
+  The first measurement is stored here too.
+- If the user answers "Same", do not create a new event; add the measurement and photo
+  to the existing event.
+- Location: weighted mean with w = 1/a^2. New accuracy: 1/sqrt(sum of w).
+  Use only GPS measurements with known accuracy.
+- The supervisor sees suspected pairs in a list and merges or rejects them.
+  Merging must not delete a record, only deactivate it.
+
+STEP 5 - Evaluation
+- Generate synthetic data with known true locations (fixed random seed). Compare the
+  method with fixed 10 m and 100 m thresholds: precision, recall, F1. Report the results
+  as they are, even if they are poor.
+- Measure the nearby-records query with and without an index. The existing GIST index is
+  on geometry; geography queries may need a separate index. Check with EXPLAIN.
+
+Small extra fix: pin leaflet.markercluster to 1.5.3 in index.html.
+Then, in order: tests, Docker, GitHub Actions, deployment + HTTPS, JMeter, README,
+pull request.
+
+CODE NOTES
+- Also add the new event columns to the EVENT_OWN_COLUMNS list in index.js.
+- Add schema changes both to docs/initial_setup/1_database_tables.sql and to the startup
+  migrations in index.js; the existing database must not break.
+- Add new UI texts to the TR, EN and IT files under i18n.
+- Do not break the existing BUFFER_RADIUS flow or the points system.
+
+ENVIRONMENT: Mac, Node 26, Postgres.app 18, database dide_db, .env ready, npm start works.
+psql: /Applications/Postgres.app/Contents/Versions/18/bin
+
+RULES
+- Explain things to me in Turkish. Go step by step; before each step briefly say what you
+  will change, then test it when done and wait for my approval.
+- Do not add anything that the assignment does not ask for or that is not written here.
+- Do not commit .env or test photos that end up in public/uploads.
+- Do not commit, push or open a pull request without asking me.
+
+Start with STEP 1 only.
+
+Claude Code wrote most of the code
 
 ## 10. Limitations
 
-- The evaluation uses synthetic data with independent, normally distributed errors. Real urban GPS errors are partly systematic: two phones at the same wall can be wrong in the same direction. Real performance may be lower, and the combined accuracy may be too optimistic.
+- The evaluation uses synthetic data with independent, normally distributed errors. Real GPS errors in a city are partly systematic. For example, two phones next to the same wall can be wrong in the same direction. The real performance may be lower, and the combined accuracy may be too optimistic.
 - The method depends on the accuracy value reported by the device. In a forest study with a dedicated GNSS receiver, the real error was on average 2.3 to 7.4 times larger than the reported value [9]. Phones were not tested there, but if they behave similarly, the rule misses more duplicates than in section 3.
 - The rule assumes a 95% accuracy radius, but current browsers may report 68% (see section 3).
 - If a user reports the same object several times from the same place, these measurements count as independent.
 - The description typed by the user is not kept after choosing "Same". The user is told so in the dialog.
-- "Same" gives no points; the points system was not changed. Merging deactivates a record, so its reporter loses points as with any deletion by a supervisor.
+- The points system was not changed, so answering "Same" gives no points. Merging deactivates a record, and its reporter loses points in the same way as when a supervisor deletes a record.
 
 ## References
 
