@@ -1,32 +1,33 @@
-# AI Usage Report — GMT458 Final Project (DiDe Web GIS Extension)
+# AI Usage Report — GMT458 Final Project (DiDe)
 
-- **Student:** Doruk Öcal (`2220674036`)
-- **Course:** GMT458 — Web GIS, Hacettepe University
-- **Repository / Branch:** `dorukocal13/GMT458-Final-Project-DiDE` (`2220674036-feature-extension`)
-- **Live Deployment:** `https://dide-web-gis.onrender.com`
-- **Date:** December 2026
+**Student:** Doruk Öcal (`2220674036`) | **Course:** GMT458 Web GIS | **Live:** https://dide-web-gis.onrender.com | **Branch:** `2220674036-feature-extension` | **Date:** December 2026
 
-## 1. AI Tools Used
+## 1. AI Tool Used
+I used **only Gemini** throughout this project (no other AI coding or writing tools were used). Gemini served as a technical collaborator for reviewing `index.js` and `services/environmentalEnrichment.js`, organizing deployment checklists, drafting `.github/workflows/ci-cd.yml`, troubleshooting Docker/PostgreSQL/Render errors, identifying Scopus-indexed references, and structuring documentation. All commands, secrets, SQL queries, JMeter tests, and live verifications were executed and confirmed directly in my local terminal, Docker, GitHub Actions, and Render dashboard. No real passwords, tokens, or private keys were shared with Gemini or committed to Git.
 
-- **Gemini (conversational AI assistant):** Used for troubleshooting, architecture guidance, configuration reviews, CI/CD workflow drafting, shell command generation, and documentation structuring.
+## 2. What I Learned
+- **Cloud vs. local networking:** Separating Render's Internal and External PostgreSQL URLs, setting `PGSSLMODE=require`, and configuring `CORS_ORIGIN` without a trailing slash prevent silent connection and browser errors.
+- **Database-enforced security rules:** PostgreSQL triggers (`app_api.users_totp_before` and the password-policy trigger) enforce TOTP encryption (`enc:v1:`) and password validation directly at the database layer, so administrative inserts must follow the trigger contract.
+- **Observability in distributed GIS:** Adding explicit `[env-context]` failure logging immediately uncovered `HTTP 429` rate limits from `api.open-meteo.com` against Render's shared IP, confirming why `Promise.allSettled` graceful degradation and caching are essential.
+- **CI/CD discipline:** Running syntax, secret-hygiene, and smoke checks before pushing Docker images—and disabling Render auto-deploy—prevents duplicate releases and keeps secrets out of version control.
 
-## 2. How AI Was Used Across Project Tasks
-
-| Area | AI Assistance | Human Action & Verification |
+## 3. Errors Encountered & How They Were Fixed
+| Error / Issue | Root Cause | Fix Applied |
 | :--- | :--- | :--- |
-| **Feature Extension (Open-Meteo + Cache)** | Reviewed `services/environmentalEnrichment.js`, suggested increasing per-request timeout from `4000 ms` to `8000 ms`, adding a `User-Agent` header, and logging per-API failures with `[env-context]`. | Tested locally and on Render (`MISS` / `HIT` responses verified via PowerShell and popup UI screenshots). |
-| **Containerization & Cloud Deployment** | Checked `index.js` for `DATABASE_URL`, SSL, `CORS_ORIGIN`, `trust proxy`, and `OSRM_AUTOSTART` handling; prepared Render environment variable checklist and `psql` schema-loading commands. | Created Render PostgreSQL 16 + PostGIS 3.6 database and Web Service, loaded `1_database_tables.sql`, configured secrets manually, and verified HTTPS (`200 OK`) in browser. |
-| **Security Hardening & 2FA** | Identified committed-risk files (`docker-init/02_supervisors.sql`, `.env`, `jmeter.log`), drafted sanitized `.example` templates, and wrote a Node/PostgreSQL script to create a fresh supervisor account with TOTP. | Kept real credentials out of Git, rotated secrets in Render, and enrolled Microsoft Authenticator 2FA on the live supervisor account. |
-| **CI/CD Pipeline** | Drafted `.github/workflows/ci-cd.yml` (Node 20 syntax/hygiene checks, smoke test, Docker Buildx push, Render deploy hook, and live health check). | Configured GitHub repository secrets, disabled Render auto-deploy to avoid double deploys, pushed commit `e65baf7`, and verified run `#1` passed (`1m 46s`). |
-| **Documentation & Reporting** | Helped structure this report and organize real metrics from `performance/html_report/statistics.json` for `README.md`. | Ran JMeter benchmarks, captured all verification screenshots, and reviewed every technical claim against logs and test outputs. |
+| `invalid connection option ""` in `psql` | PowerShell parsed `"$dbUrl?sslmode=require"` incorrectly | Passed `-e "PGSSLMODE=require"` to Docker instead of altering the URL string. |
+| `Cannot find module 'pg'` on Windows | Node dependencies were only installed inside the Docker image | Executed the supervisor script via `docker run --rm -i --entrypoint node dorukocal13/dide-web:latest -`. |
+| Password trigger rejected supervisor `INSERT` | DB trigger required plain password validation before hashing | Wrapped `INSERT` in `BEGIN/COMMIT` with `set_config('app.password_plain', $1, true)` and SQL `crypt($2, gen_salt('bf', 10))`. |
+| `weather` and `elevation_m` returned `null` on Render | Shared Render IP hit `HTTP 429` on `api.open-meteo.com` (local calls returned `200 OK`) | Raised timeout to `8000 ms`, added `User-Agent` and `[env-context]` logs, kept `Promise.allSettled` partial responses, and documented the cloud finding. |
+| Leftover merge markers in `README.md` | Conflict markers (`<<<<<<< HEAD`, `=======`, `>>>>>>>`) remained from an earlier merge | Removed the stale conflict block while keeping original content and license intact. |
 
-## 3. Key Debugging Issues Resolved Together
+## 4. Representative Prompts Used with Gemini (Turkish)
+*(Original Turkish chat prompts, lightly edited for spelling and clarity.)*
 
-1. **PowerShell URL escaping in `psql`:** `"$dbUrl?sslmode=require"` was parsed as an invalid variable name, producing `invalid connection option ""`. Fixed by passing `-e "PGSSLMODE=require"` to the container instead of mutating the URL string.
-2. **PostgreSQL password-policy trigger on supervisor insert:** Inserting a pre-computed bcrypt hash failed with a database trigger error. Resolved by wrapping the insert in a transaction with `SELECT set_config('app.password_plain', $1, true)` and hashing with `crypt($2, gen_salt('bf', 10))`.
-3. **Missing local Node modules:** Running the supervisor script directly on Windows failed with `Cannot find module 'pg'`. Resolved by executing it via `docker run --rm -i --entrypoint node dorukocal13/dide-web:latest -`.
-4. **Partial Open-Meteo responses on Render:** Live requests returned `air_quality` values while `weather` and `elevation_m` were `null`. Adding explicit error logging revealed `HTTP 429` rate limits from `api.open-meteo.com` against Render's shared Frankfurt IP (whereas direct local requests returned `200 OK` in `285 ms` and `71 ms`). The behavior was kept graceful via `Promise.allSettled` and documented as a cloud deployment finding.
+- *"Render ortam değişkenlerini `KEY=VALUE` biçiminde `.env` olarak nasıl güvenli şekilde yükleyebilirim?"*
+- *"Render Web Service ayarlarını ekran görüntüsündeki gibi yapılandırdım; ayrıca bir `Dockerfile` yolu (path) belirtmem gerekiyor mu?"*
+- *"Oluşan canlı URL'yi paylaştım; Render'da `CORS_ORIGIN` değişkenini tam olarak hangi biçimde ayarlamam gerektiğini açıklar mısın?"*
+- *"Canlı supervisor hesabında iki faktörlü doğrulama (2FA) aktif olsun, ancak Google Authenticator yerine Microsoft Authenticator ile kurulum yapalım."*
+- *"Supervisor oluşturma betiğini Windows terminalinde çalıştırırken `Cannot find module 'pg'` hatası aldım; bu sorunu yerel ortama ekstra paket kurmadan nasıl çözebilirim?"*
+- *"Veritabanına supervisor kaydı eklerken şifre doğrulama trigger'ı hata verdi; `app.password_plain` veya `crypt()` kullanarak bu kaydı nasıl oluşturabilirim?"*
 
-## 4. Reflection & Academic Integrity Statement
-
-AI acted as a technical collaborator rather than a black-box code generator. Every command, SQL script, environment variable, and workflow file was executed and verified in the local terminal, Docker, GitHub Actions, or Render before moving forward. No live credentials, tokens, or personal secrets were shared with the AI assistant or committed to the public repository. Final design choices—including keeping `Promise.allSettled` graceful degradation instead of introducing an unrequested fallback API, enrolling Microsoft Authenticator 2FA, and structuring repository documentation—were made and validated by the author.
+*Note: All technical choices (keeping `Promise.allSettled` graceful degradation instead of adding an unrequested fallback API, enrolling Microsoft Authenticator 2FA, validating JMeter metrics and logs, and reviewing the final report) were made and verified by the author.*

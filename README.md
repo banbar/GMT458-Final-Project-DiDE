@@ -28,6 +28,7 @@
 
 - [GMT458 Final Project Extension](#gmt458-final-project-extension)
   - [Live Deployment & Links](#live-deployment--links)
+  - [Contribution & Motivation](#contribution--motivation)
   - [Environmental Context Enrichment & Caching](#environmental-context-enrichment--caching)
   - [Docker Containerization](#docker-containerization)
   - [Cloud Deployment & HTTPS (Render)](#cloud-deployment--https-render)
@@ -67,6 +68,22 @@ Extended deployment and feature work for **GMT458 — Web GIS** (Hacettepe Unive
 
 ---
 
+### Contribution & Motivation
+
+DiDe already supports participatory point-based environmental reporting across three roles (`citizen`, `expert`, and `supervisor`), photo attachments, PostGIS line/polygon layers, batch imports, and data export. However, submitted field reports record coordinates, descriptions, and media **without surrounding environmental context** (weather, air quality, and elevation), and adding external third-party API calls to a Web GIS platform introduces latency, availability, and rate-limit risks.
+
+This extension addresses both gaps for two evidence-backed reasons:
+
+1. **Contextual Data Quality & Reliability in Participatory GIS:** Senaratne et al. (2017) highlight that volunteered geographic information (VGI) suffers from variable quality due to heterogeneous sources and lack of standardization, making source metadata and origin/context documentation essential for credible analysis. Similarly, Loglisci et al. (2024) show that coupling citizen-collected environmental observations with official reference meteorological networks strengthens dataset reliability and supports environmental decision-making. Enriching each DiDe report with timestamped Open-Meteo metadata (`weather`, `air_quality`, `elevation_m`, `fetched_at`, `provider`) stored in `public.event.env_context (jsonb)` gives supervisors objective environmental context at the exact time and location of each event.
+2. **Distributed GIService Quality (QoGIS) & Scalability:** Hu et al. (2019) frame runtime quality in distributed Web GIS services around performance, response time, availability, and throughput, noting that service-chain latency depends on the critical path of external components. Calling three Open-Meteo endpoints in parallel via `Promise.allSettled` (with an `8000 ms` timeout and graceful degradation on `HTTP 429`), caching results in a `~1.1 km` spatial-grid TTL cache (`900 s`, max `1,000` entries), and verifying behavior with Apache JMeter protect DiDe's responsiveness under concurrent load.
+
+**Scopus-Indexed References**
+
+1. Senaratne, H., Mobasheri, A., Ali, A. L., Capineri, C., & Haklay, M. (2017). A review of volunteered geographic information quality assessment methods. *International Journal of Geographical Information Science*, 31(1), 139–167. https://doi.org/10.1080/13658816.2016.1189556 *(Scopus Q1)*
+2. Loglisci, N., Milelli, M., Iurato, J., Galia, T., Galizia, A., & Parodi, A. (2024). Validation of Citizen Science Meteorological Data: Can They Be Considered a Valid Help in Weather Understanding and Community Engagement? *Sensors*, 24(14), 4598. https://doi.org/10.3390/s24144598 *(Scopus Q1)*
+3. Hu, K., Gui, Z., Cheng, X., Wu, H., & McClure, S. C. (2019). The Concept and Technologies of Quality of Geographic Information Service: Improving User Experience of GIServices in a Distributed Computing Environment. *ISPRS International Journal of Geo-Information*, 8(3), 118. https://doi.org/10.3390/ijgi8030118 *(Scopus)*
+
+---
 ### Environmental Context Enrichment & Caching
 
 Added `services/environmentalEnrichment.js` and integrated real-time environmental context lookup into DiDe event popups and API endpoints:
@@ -157,7 +174,7 @@ Load testing was performed locally against `http://localhost:3000/api/environmen
 
 ### AI Usage Report
 
-See [`AI_USAGE_REPORT.md`](AI_USAGE_REPORT.md) for a 1-page summary of AI tools used, key debugging issues resolved, human verification steps, and academic integrity notes.
+See [`AI_USAGE_REPORT.md`](AI_USAGE_REPORT.md) for a 1-page summary of how Gemini (the only AI tool used) was utilized, key debugging issues resolved, human verification steps, and academic integrity notes.
 
 ---
 
