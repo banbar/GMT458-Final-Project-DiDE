@@ -664,4 +664,4 @@ I tested DiDE on my computer while it was running in Docker. I used JMeter to ch
 
 All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
 
-![JMeter statistics for the local DiDE test](images/ss/fff)
+![JMeter statistics for the local DiDE test](images/ss/fff.webp)
