@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -198,7 +197,7 @@ LICENSE_CITIZEN=citizen_license.txt
 LICENSE_EXPERT=expert_license.txt
 LICENSE_SUPERVISOR=expert_license.txt
 
-EMAIL_ENCRYPTION_KEY=cbd22be5476baa21cd11402858bfdde4699d022d90ad83b9246f5f9936fd341e
+EMAIL_ENCRYPTION_KEY=<generate-your-own-64-character-hex-key>
 
 # ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
 EVENT_TYPE_VALIDITY_UNITS=seconds
@@ -625,6 +624,196 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+
+## GMT458 Student Contribution: SafeRoute & ReView
+
+Student branch: `2220674004-dide-improvements`
+
+### SafeRoute – Route-Based Hazard Alerts
+
+SafeRoute extends OSRM navigation by detecting reported events
+within approximately 50 metres of the calculated route.
+
+- Uses GeoJSON route coordinates.
+- Retrieves visible active reports from `/api/events_all`.
+- Calculates point-to-route proximity.
+- Displays nearby reports as orange Leaflet markers.
+- Shows the number of nearby reports in a warning banner.
+
+These are unverified citizen reports, not guaranteed hazards.
+SafeRoute does not automatically calculate a safer alternative.
+
+### ReView – Before/After Photo Comparison
+
+ReView enables visual comparison of an original event photo
+with a later follow-up photo.
+
+- Preserves the original image in `event.photo_urls`.
+- Saves follow-up photo metadata in `review_photos`.
+- Provides GET and POST endpoints at `/api/review/:id`.
+- Reuses DiDE's authenticated photo-upload service.
+- Displays an interactive image comparison slider.
+
+A follow-up photo does not automatically prove that an issue
+has been resolved.
+
+### Development Environment
+
+- Study area: Hacettepe Beytepe Campus, Ankara, Türkiye
+- Backend: Node.js and Express
+- Database: PostgreSQL and PostGIS
+- Frontend: Leaflet and JavaScript
+- Routing: OSRM with Docker Compose
+
+ReView database migration:
+
+    psql -h localhost -U postgres -d dide -v ON_ERROR_STOP=1 -f migrations/review_photos.sql
+
+### Continuous Integration
+
+GitHub Actions runs npm ci, checks backend/frontend JavaScript
+syntax and verifies that the ReView migration file exists.
+
+### Functional Tests
+
+SafeRoute warnings were observed for reported events close to
+a calculated route. ReView photo upload and comparison were
+tested locally.
+
+### AI Usage
+
+ChatGPT assisted with debugging, SQL migration development,
+JavaScript implementation and documentation. Generated suggestions
+were tested and reviewed during local development.
+
+### Pending Evaluation Evidence
+
+- JMeter performance results and screenshots
+- Two Scopus-indexed research references
+- Production deployment and HTTPS verification
+- Security checks and final pull request
+
+## JMeter Performance Results
+
+Apache JMeter 5.6.3 was used to test `GET /api/route/status`
+on the local development server.
+
+| Metric | Unrestricted test | Controlled test |
+|---|---:|---:|
+| Virtual users | 10 | 10 |
+| Duration | 60 s | ~59 s |
+| Total samples | 147,404 | 60 |
+| Average response time | 3 ms | 6 ms |
+| Throughput | 2,455.7 req/s | ~1 req/s |
+| Error rate | 77.81% | 0% |
+
+The unrestricted test produced 114,700 Java BindException errors
+on the load-generator side. Therefore, its results cannot be
+interpreted as a definitive measure of server capacity.
+
+The controlled test completed all 60 requests successfully.
+This confirms successful operation under the tested low request
+rate, but does not establish maximum throughput or full routing
+performance.
+
+Test plans:
+- `tests/jmeter/dide-performance.jmx`
+- `tests/jmeter/dide-controlled.jmx`
+
+
+---
+
+## Cloud Deployment – Render and HTTPS
+
+As part of my GMT458 Web GIS final project, I deployed the DiDe application on Render to make it accessible through a public HTTPS address. My aim was to extend the existing local development environment with a cloud-hosted demonstration.
+
+**Live application:** https://gmt458-final-project-dide-8xww.onrender.com
+
+**GitHub repository:** https://github.com/yagmurakgul/GMT458-Final-Project-DiDE
+
+**Development branch:** `2220674004-dide-improvements`
+
+### Deployment Architecture
+
+The application uses the following components:
+
+| Component | Implementation |
+|---|---|
+| Frontend | HTML, CSS, JavaScript and Leaflet |
+| Backend | Node.js and Express |
+| Database | PostgreSQL with PostGIS |
+| Containerization | Docker |
+| Local routing | OSRM with Docker Compose |
+| Cloud hosting | Render Web Service |
+| Cloud database | Render PostgreSQL |
+| Public access | HTTPS |
+| Version control | GitHub |
+| Continuous integration | GitHub Actions |
+
+### Docker and Render Configuration
+
+I prepared a Dockerfile to package the Node.js application and its dependencies. After testing the application in a local Docker environment, I connected my GitHub development branch to a Render web service.
+
+The deployment process included:
+
+1. Building the application using Docker.
+2. Configuring the necessary environment variables in Render.
+3. Connecting the application to a hosted PostgreSQL database.
+4. Selecting the Hacettepe campus case study.
+5. Resolving application startup errors.
+6. Successfully deploying the application and accessing it through HTTPS.
+
+Sensitive values, including database credentials, JWT secrets and encryption keys, were configured as environment variables rather than included in the repository.
+
+### PostgreSQL and PostGIS Migration
+
+During local development, I used PostgreSQL with PostGIS to store spatial data, reported events and related information.
+
+For the cloud deployment, I created a separate PostgreSQL database on Render. I then transferred the required database schema and sample event records from the local environment.
+
+The database includes tables such as `users`, `event_type`, `event`, `agrees`, `review_photos`, `companies`, `dide_boundary` and `newsletter`.
+
+A local database backup was created before the migration. After transferring the sample events, I verified that the event markers were visible on the deployed Leaflet map.
+
+### Testing and Verification
+
+The following components were checked during development and deployment:
+
+- Docker image build and application startup.
+- Local PostgreSQL/PostGIS connectivity.
+- Render web service deployment.
+- HTTPS access to the hosted application.
+- Interactive Leaflet map display.
+- Display of the three migrated sample events.
+- GitHub Actions for dependency installation and JavaScript syntax checks.
+- Apache JMeter performance testing, documented in the performance results section.
+- Local testing of the SafeRoute and ReView features.
+
+### Current Limitations
+
+The cloud deployment demonstrates the application's main web interface and event visualization. However, some functions still depend on the local development environment.
+
+In particular:
+
+- OSRM routing was configured and tested locally; the live cloud routing service has not been fully configured and verified.
+- The ReView photo comparison was tested locally, but the complete workflow has not been verified in the deployed environment.
+- Some migrated event images may be unavailable because image metadata and the underlying files are stored separately.
+- Uploaded files stored on the Render instance are not configured for permanent external storage.
+- Local user accounts were not fully migrated to the cloud database.
+
+These limitations are documented to distinguish implemented functionality from features that have been successfully verified in production.
+
+### Final Project Summary
+
+This work allowed me to gain practical experience with several aspects of Web GIS development, including JavaScript programming, spatial databases, REST APIs, routing services, Docker, cloud deployment and performance testing.
+
+My main contributions were the SafeRoute and ReView extensions, together with local testing, database integration, documentation and the Render deployment.
+
+The resulting application is publicly accessible through HTTPS and demonstrates how an existing location-based reporting system can be extended, containerized and deployed in a cloud environment.
+
+**Course:** GMT458 – Web GIS
+
+**Study Area:** Hacettepe University Beytepe Campus, Ankara, Türkiye
+
+**Deployment Date:** 29 December 2026
+
