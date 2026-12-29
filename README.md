@@ -649,3 +649,19 @@ Goodchild and Li (2012) explain why it is important to check geographic data col
 
 - Goodchild, M. F., & Li, L. (2012). Assuring the quality of volunteered geographic information. *Spatial Statistics*, 1, 110–120. [Scopus](https://www.scopus.com/pages/publications/84864298673)
 - Goudarzi, M. A., & Landry, R. Jr. (2017). Assessing horizontal positional accuracy of Google Earth imagery in the city of Montreal, Canada. *Geodesy and Cartography*, 43(2), 56–65. [Scopus](https://www.scopus.com/pages/publications/85021315759)
+
+
+
+## JMeter performance test
+
+I tested DiDE on my computer while it was running in Docker. I used JMeter to check how long it took to list the public event types and download the GeoJSON ZIP file.
+
+| Request | Number of requests | Failed | Average response time |
+| --- | ---: | ---: | ---: |
+| Public event types | 50 | 0 | 10.42 ms |
+| GeoJSON ZIP export | 2 | 0 | 7.00 ms |
+| Total | 52 | 0 | 10.29 ms |
+
+All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
+
+![JMeter statistics for the local DiDE test](images/ss/fff)
