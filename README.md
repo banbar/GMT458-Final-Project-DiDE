@@ -721,20 +721,99 @@ Test plans:
 - `tests/jmeter/dide-controlled.jmx`
 
 
-## Scientific References
+---
 
-1. Seto, T., & Sekimoto, Y. (2019).
-   Trends in Citizen-Generated and Collaborative Urban Infrastructure
-   Feedback Data: Toward Citizen-Oriented Infrastructure Management
-   in Japan. ISPRS International Journal of Geo-Information, 8(3), 115.
-   https://doi.org/10.3390/ijgi8030115
+## Cloud Deployment – Render and HTTPS
 
-2. See, L., et al. (2016).
-   Crowdsourcing, Citizen Science or Volunteered Geographic Information?
-   The Current State of Crowdsourced Geographic Information.
-   ISPRS International Journal of Geo-Information, 5(5), 55.
-   https://doi.org/10.3390/ijgi5050055
+As part of my GMT458 Web GIS final project, I deployed the DiDe application on Render to make it accessible through a public HTTPS address. My aim was to extend the existing local development environment with a cloud-hosted demonstration.
 
-These studies informed the design considerations for participatory
-infrastructure reporting, geographic proximity analysis, and
-visual documentation of reported issues.
+**Live application:** https://gmt458-final-project-dide-8xww.onrender.com
+
+**GitHub repository:** https://github.com/yagmurakgul/GMT458-Final-Project-DiDE
+
+**Development branch:** `2220674004-dide-improvements`
+
+### Deployment Architecture
+
+The application uses the following components:
+
+| Component | Implementation |
+|---|---|
+| Frontend | HTML, CSS, JavaScript and Leaflet |
+| Backend | Node.js and Express |
+| Database | PostgreSQL with PostGIS |
+| Containerization | Docker |
+| Local routing | OSRM with Docker Compose |
+| Cloud hosting | Render Web Service |
+| Cloud database | Render PostgreSQL |
+| Public access | HTTPS |
+| Version control | GitHub |
+| Continuous integration | GitHub Actions |
+
+### Docker and Render Configuration
+
+I prepared a Dockerfile to package the Node.js application and its dependencies. After testing the application in a local Docker environment, I connected my GitHub development branch to a Render web service.
+
+The deployment process included:
+
+1. Building the application using Docker.
+2. Configuring the necessary environment variables in Render.
+3. Connecting the application to a hosted PostgreSQL database.
+4. Selecting the Hacettepe campus case study.
+5. Resolving application startup errors.
+6. Successfully deploying the application and accessing it through HTTPS.
+
+Sensitive values, including database credentials, JWT secrets and encryption keys, were configured as environment variables rather than included in the repository.
+
+### PostgreSQL and PostGIS Migration
+
+During local development, I used PostgreSQL with PostGIS to store spatial data, reported events and related information.
+
+For the cloud deployment, I created a separate PostgreSQL database on Render. I then transferred the required database schema and sample event records from the local environment.
+
+The database includes tables such as `users`, `event_type`, `event`, `agrees`, `review_photos`, `companies`, `dide_boundary` and `newsletter`.
+
+A local database backup was created before the migration. After transferring the sample events, I verified that the event markers were visible on the deployed Leaflet map.
+
+### Testing and Verification
+
+The following components were checked during development and deployment:
+
+- Docker image build and application startup.
+- Local PostgreSQL/PostGIS connectivity.
+- Render web service deployment.
+- HTTPS access to the hosted application.
+- Interactive Leaflet map display.
+- Display of the three migrated sample events.
+- GitHub Actions for dependency installation and JavaScript syntax checks.
+- Apache JMeter performance testing, documented in the performance results section.
+- Local testing of the SafeRoute and ReView features.
+
+### Current Limitations
+
+The cloud deployment demonstrates the application's main web interface and event visualization. However, some functions still depend on the local development environment.
+
+In particular:
+
+- OSRM routing was configured and tested locally; the live cloud routing service has not been fully configured and verified.
+- The ReView photo comparison was tested locally, but the complete workflow has not been verified in the deployed environment.
+- Some migrated event images may be unavailable because image metadata and the underlying files are stored separately.
+- Uploaded files stored on the Render instance are not configured for permanent external storage.
+- Local user accounts were not fully migrated to the cloud database.
+
+These limitations are documented to distinguish implemented functionality from features that have been successfully verified in production.
+
+### Final Project Summary
+
+This work allowed me to gain practical experience with several aspects of Web GIS development, including JavaScript programming, spatial databases, REST APIs, routing services, Docker, cloud deployment and performance testing.
+
+My main contributions were the SafeRoute and ReView extensions, together with local testing, database integration, documentation and the Render deployment.
+
+The resulting application is publicly accessible through HTTPS and demonstrates how an existing location-based reporting system can be extended, containerized and deployed in a cloud environment.
+
+**Course:** GMT458 – Web GIS
+
+**Study Area:** Hacettepe University Beytepe Campus, Ankara, Türkiye
+
+**Deployment Date:** 29 December 2026
+
