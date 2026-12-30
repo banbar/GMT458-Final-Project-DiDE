@@ -50,6 +50,19 @@ I ran the Beytepe GeoJSON test using Docker, and it passed. To try it on Windows
 
 [Docker demo instructions for Windows, macOS and Linux](docker-demo/README.md)
 
+## AI usage
+
+I used ChatGPT when I got stuck with Windows commands and when Render sent me a failed deployment email. I ran the local test and shared its output and the Render logs. ChatGPT helped me read the logs, fix the startup files and write up the results in English.
+
+What I learned was how Render works. In this project, a change on my GitHub branch triggers a test. After it passes, Render builds the Docker image and tries to start DiDE. I could see these two stages in the log. The image built successfully, but the app stopped when it tried to start.
+
+The first error was `127`. The shell tried to run the whole startup command as one program. We changed the command to start Node directly. The next run stopped with `1` because Node looked for `docs/render-env.cjs` while the file was at the top of the repository. ChatGPT moved it into `docs/` on my branch. After the next deployment, `/health` returned `OK` and the Beytepe test passed on a fresh export.
+
+Two prompts I used in Turkish were
+
+- “kanka cmd işini yapamadım daha basic anlatır mısın”
+- “bu kez de exited status 1 hatası verdi kanka düzelt artık şunu lütfen”
+
 ---
 
 # DiDe
