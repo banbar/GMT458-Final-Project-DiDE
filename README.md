@@ -1,4 +1,57 @@
-<<<<<<< HEAD
+# GMT458 final project — Checking a GeoJSON point at Beytepe
+
+## My contribution to DiDE
+
+I chose to test the GeoJSON export because I wanted to check one thing: when I open an exported point on a map, is it still in the right place? I used a point on the Beytepe campus because it is a place I know.
+
+The latitude of my test point is 39.87009 and the longitude is 32.73185. GeoJSON uses longitude first, so I expected to see `[32.73185, 39.87009]` in the file. If these numbers change places, the file can still open, but the point will appear somewhere else.
+
+I added a Python test that opens the sample ZIP and reads `events.geojson`. It finds the Beytepe point and checks its coordinates. I first ran the test on my Windows computer and got `OK`. Then I ran it with GitHub Actions, and it passed there too. The same test also passed on a fresh ZIP from the live app.
+
+### Why I chose this test
+
+Goodchild and Li (2012) explain why it is important to check geographic data collected by volunteers. Goudarzi and Landry (2017) used known GPS points to check positions on a map. For my project, I used a similar idea on a smaller scale. I knew the coordinates I expected at Beytepe, so I could compare them with the numbers in the exported file.
+
+### References
+
+- Goodchild, M. F., & Li, L. (2012). Assuring the quality of volunteered geographic information. *Spatial Statistics*, 1, 110–120. [Scopus](https://www.scopus.com/pages/publications/84864298673)
+- Goudarzi, M. A., & Landry, R. Jr. (2017). Assessing horizontal positional accuracy of Google Earth imagery in the city of Montreal, Canada. *Geodesy and Cartography*, 43(2), 56–65. [Scopus](https://www.scopus.com/pages/publications/85021315759)
+
+## Live GeoJSON export
+
+The [DiDE map on Render](https://dide-beytepe-2200674055.onrender.com/) is available over HTTPS. On 30 December 2026, the live export returned a ZIP file. The Python test found the Beytepe point once in `events.geojson`, with longitude `32.73185` first and latitude `39.87009` second. The result was `Ran 1 test` and `OK`.
+
+To repeat the check, [download the live ZIP](https://dide-beytepe-2200674055.onrender.com/api/open-data/export), save it as `beytepe-live.zip` in the project folder, and run this command from that folder.
+
+```sh
+python tests/test_beytepe_export.py beytepe-live.zip
+```
+
+GitHub Actions runs the same test on the saved sample ZIP after each push or pull request. Render is set to deploy the project branch after the checks pass. [View the test run for the deployed fix](https://github.com/tugaybozkurtt/GMT458-Final-Project-DiDE/actions/runs/52658692398).
+
+## JMeter performance test
+
+I tested DiDE on my computer while it was running in Docker. I used JMeter to check how long it took to list the public event types and download the GeoJSON ZIP file.
+
+| Request | Number of requests | Failed | Average response time |
+| --- | ---: | ---: | ---: |
+| Public event types | 50 | 0 | 10.42 ms |
+| GeoJSON ZIP export | 2 | 0 | 7.00 ms |
+| Total | 52 | 0 | 10.29 ms |
+
+All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
+
+![JMeter statistics for the local DiDE test](images/ss/fff.PNG)
+
+
+## Run my Docker demo
+
+I ran the Beytepe GeoJSON test using Docker, and it passed. To try it on Windows, download and extract this branch, open Docker Desktop, and double-click `docker-demo/Baslat.cmd`. The script starts DiDE and PostGIS, adds the Beytepe test point, and runs the test. A successful run ends with `Ran 1 test` and `OK`.
+
+[Docker demo instructions for Windows, macOS and Linux](docker-demo/README.md)
+
+---
+
 # DiDe
 
 <div align="center">
@@ -625,50 +678,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-
-
-
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
-
-
-## My contribution to DiDE
-
-I chose to test the GeoJSON export because I wanted to check one thing: when I open an exported point on a map, is it still in the right place? I used a point on the Beytepe campus because it is a place I know.
-
-The latitude of my test point is 39.87009 and the longitude is 32.73185. GeoJSON uses longitude first, so I expected to see `[32.73185, 39.87009]` in the file. If these numbers change places, the file can still open, but the point will appear somewhere else.
-
-I added a Python test that opens the sample ZIP and reads `events.geojson`. It finds the Beytepe point and checks its coordinates. I first ran the test on my Windows computer and got `OK`. Then I ran it with GitHub Actions, and it passed there too. So far, I have tested the saved ZIP file. My next step is to run the same check on a new export from DiDE.
-
-### Why I chose this test
-
-Goodchild and Li (2012) explain why it is important to check geographic data collected by volunteers. Goudarzi and Landry (2017) used known GPS points to check positions on a map. For my project, I used a similar idea on a smaller scale. I knew the coordinates I expected at Beytepe, so I could compare them with the numbers in the exported file.
-
-### References
-
-- Goodchild, M. F., & Li, L. (2012). Assuring the quality of volunteered geographic information. *Spatial Statistics*, 1, 110–120. [Scopus](https://www.scopus.com/pages/publications/84864298673)
-- Goudarzi, M. A., & Landry, R. Jr. (2017). Assessing horizontal positional accuracy of Google Earth imagery in the city of Montreal, Canada. *Geodesy and Cartography*, 43(2), 56–65. [Scopus](https://www.scopus.com/pages/publications/85021315759)
-
-
-
-## JMeter performance test
-
-I tested DiDE on my computer while it was running in Docker. I used JMeter to check how long it took to list the public event types and download the GeoJSON ZIP file.
-
-| Request | Number of requests | Failed | Average response time |
-| --- | ---: | ---: | ---: |
-| Public event types | 50 | 0 | 10.42 ms |
-| GeoJSON ZIP export | 2 | 0 | 7.00 ms |
-| Total | 52 | 0 | 10.29 ms |
-
-All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
-
-![JMeter statistics for the local DiDE test](images/ss/fff.PNG)
-
-
-## Run my Docker demo
-
-I ran the Beytepe GeoJSON test using Docker, and it passed. To try it on Windows, download and extract this branch, open Docker Desktop, and double-click `docker-demo/Baslat.cmd`. The script starts DiDE and PostGIS, adds the Beytepe test point, and runs the test. A successful run ends with `Ran 1 test` and `OK`.
-
-[Docker demo instructions for Windows, macOS and Linux](docker-demo/README.md)
