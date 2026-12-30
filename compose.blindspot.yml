@@ -1,0 +1,43 @@
+# Separate from upstream OSRM compose. Demo is the default; live is an opt-in profile.
+services:
+  demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.blindspot
+    ports: ["127.0.0.1:3000:3000"]
+  db:
+    profiles: ["live"]
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: dide
+      POSTGRES_USER: dide
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+    volumes:
+      - blindspot-db:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/01-dide.sql:ro
+      - ./blindspot/001_schema.sql:/docker-entrypoint-initdb.d/02-blindspot.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dide -d dide"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  live:
+    profiles: ["live"]
+    build:
+      context: .
+      dockerfile: Dockerfile.blindspot
+    command: ["node", "index.js"]
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: dide
+      PGDATABASE: dide
+      PORT: 3000
+      OSRM_AUTOSTART: "false"
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  blindspot-db:

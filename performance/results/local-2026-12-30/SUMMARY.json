@@ -1,0 +1,131 @@
+{
+  "kind": "actual-local-run",
+  "startedAtUtc": "2026-12-30T20:58:11.160Z",
+  "baseUrl": "http://127.0.0.1:3001",
+  "jmeterVersion": "5.6.3",
+  "javaVersion": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+  "nodeVersion": "v24.18.0",
+  "os": "Windows_NT 10.0.26300",
+  "architecture": "x64",
+  "logicalCpuCount": 8,
+  "totalMemoryBytes": 21247614976,
+  "dataset": {
+    "cells": 64,
+    "selectedTopicObservationCount": 1
+  },
+  "sharedAuthenticatedAccount": true,
+  "readOnly": true,
+  "measuredLoginRequests": false,
+  "maxHeapMiB": 512,
+  "thinkTimePerRequestMs": 500,
+  "jsonAssertions": true,
+  "targetEndpoints": [
+    "/api/blindspot/coverage?topic=litter&days=30",
+    "/api/blindspot/history/B-1-1?topic=litter"
+  ],
+  "percentileMethod": "nearest-rank in SUMMARY.json; JMeter dashboard estimator can differ",
+  "cases": [
+    {
+      "name": "baseline_1_reader",
+      "users": 1,
+      "loops": 30,
+      "ramp": 1,
+      "pause": 500,
+      "expectedSamples": 60,
+      "combined": {
+        "samples": 60,
+        "failed": 0,
+        "errorPercent": 0,
+        "meanMs": 7.416666666666667,
+        "medianMs": 7,
+        "p95NearestRankMs": 11,
+        "minMs": 3,
+        "maxMs": 38,
+        "wallSpanMs": 30681,
+        "throughputPerSecond": 1.955607705094358
+      },
+      "endpoints": {
+        "coverage_litter_30d": {
+          "samples": 30,
+          "failed": 0,
+          "errorPercent": 0,
+          "meanMs": 9.133333333333333,
+          "medianMs": 9,
+          "p95NearestRankMs": 12,
+          "minMs": 5,
+          "maxMs": 38,
+          "wallSpanMs": 30171,
+          "throughputPerSecond": 0.9943323058566172
+        },
+        "history_litter_B-1-1": {
+          "samples": 30,
+          "failed": 0,
+          "errorPercent": 0,
+          "meanMs": 5.7,
+          "medianMs": 6,
+          "p95NearestRankMs": 8,
+          "minMs": 3,
+          "maxMs": 8,
+          "wallSpanMs": 29899,
+          "throughputPerSecond": 1.003378039399311
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "concurrent_10_readers",
+      "users": 10,
+      "loops": 30,
+      "ramp": 10,
+      "pause": 500,
+      "expectedSamples": 600,
+      "combined": {
+        "samples": 600,
+        "failed": 0,
+        "errorPercent": 0,
+        "meanMs": 6.951666666666667,
+        "medianMs": 6,
+        "p95NearestRankMs": 11,
+        "minMs": 3,
+        "maxMs": 85,
+        "wallSpanMs": 38197,
+        "throughputPerSecond": 15.708039898421342
+      },
+      "endpoints": {
+        "coverage_litter_30d": {
+          "samples": 300,
+          "failed": 0,
+          "errorPercent": 0,
+          "meanMs": 8.15,
+          "medianMs": 7,
+          "p95NearestRankMs": 13,
+          "minMs": 4,
+          "maxMs": 85,
+          "wallSpanMs": 37686,
+          "throughputPerSecond": 7.960515841426524
+        },
+        "history_litter_B-1-1": {
+          "samples": 300,
+          "failed": 0,
+          "errorPercent": 0,
+          "meanMs": 5.753333333333333,
+          "medianMs": 5,
+          "p95NearestRankMs": 9,
+          "minMs": 3,
+          "maxMs": 12,
+          "wallSpanMs": 37154,
+          "throughputPerSecond": 8.074500726705065
+        }
+      },
+      "passed": true
+    }
+  ],
+  "limitations": [
+    "Local loopback API benchmark, not a hosted-network or browser rendering test.",
+    "All concurrent readers share one existing authenticated account; no login/SMTP load is measured.",
+    "One run per scenario; no controlled cold/warm cache, index before/after, or maximum capacity claim.",
+    "Client, application and database compete for resources on the same computer.",
+    "Only litter/30-day coverage and one history cell; no map tiles or observation writes.",
+    "Custom p95 uses nearest-rank; JMeter dashboard may use another percentile estimator."
+  ]
+}

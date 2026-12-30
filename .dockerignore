@@ -1,0 +1,8 @@
+node_modules
+.git
+.env
+*.zip
+test-results
+playwright-report
+Artillery-Analysis
+qfield-DiDe

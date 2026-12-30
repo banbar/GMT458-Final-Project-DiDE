@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DiDE BlindSpot · Görünmeyeni fark et</title>
+  <link rel="stylesheet" href="/vendor/leaflet/dist/leaflet.css">
+  <link rel="stylesheet" href="/blindspot.css">
+  <script src="/vendor/leaflet/dist/leaflet.js" defer></script>
+  <script src="/blindspot.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="wordmark" href="/">DiDE <span>BLINDSPOT</span></a><nav><a href="/">Ana uygulama</a><a href="#about">Neden BlindSpot?</a><span id="mode">Bağlanıyor…</span></nav></header>
+  <main>
+    <section class="intro"><div><p class="eyebrow">VATANDAŞ BİLİMİ / MEKÂNSAL FARKINDALIK</p><h1>Bildirim yok.<br><span>Peki, bakan oldu mu?</span></h1><p class="lead">Haritadaki sessizlik her zaman iyi haber değildir. BlindSpot, sorunların yanında <strong>gözlem eksikliğini</strong> de görünür kılar.</p></div><aside class="idea"><span>01 / BİLMEK VE BİLMEMEK</span><p>Bir noktanın kontrol edilmiş olması,<br>tüm bölgenin sorunsuz olduğu anlamına gelmez.</p><small>Beytepe çevresi · 64 hücreli pilot · Elif Ertuğrul</small></aside></section>
+    <div id="demo-notice" class="notice" hidden>DEMO — İşaretli kayıtlar tamamen örnektir; gerçek saha verisi değildir. Eklediğiniz kayıtlar sunucu kapanınca silinir. Canlı sistemden bağımsızdır.</div>
+    <div id="message" role="status" aria-live="polite"></div>
+    <section class="workspace" aria-label="Gözlem haritası">
+      <div class="map-column"><div class="toolbar"><label>Konu <select id="topic"><option value="litter">Çöp / atık</option><option value="lighting">Aydınlatma</option><option value="accessibility">Erişilebilirlik</option></select></label><label>Güncellik <select id="days"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option></select></label><button id="refresh" type="button">Yenile</button><button id="export" type="button">GeoJSON ↓</button></div>
+        <div class="stats" aria-live="polite"><div><strong id="stat-coverage">—</strong><span>Güncel kayıtlı hücre</span></div><div><strong id="stat-unknown">—</strong><span>Hiç kayıt olmayan</span></div><div><strong id="stat-stale">—</strong><span>Yeniden bakılmalı</span></div></div>
+        <p id="tile-status" class="map-note" role="status" hidden></p>
+        <div id="map" aria-label="Beytepe pilot gözlem haritası"></div>
+        <div class="legend"><span><i class="unknown"></i>Hiç kayıt yok</span><span><i class="not_seen"></i>Sorun görülmedi*</span><span><i class="issue"></i>Sorun görüldü</span><span><i class="mixed"></i>Farklı sonuçlar</span><span><i class="stale"></i>Güncelliğini yitirdi</span></div>
+        <p class="map-note">* Yalnızca gözlenen konum ve seçili konu için. Renkler hücredeki kayıtları özetler; alanın tamamını, güvenliğini veya temizliğini kanıtlamaz. Grid, resmî kampüs sınırı değildir.</p>
+      </div>
+      <aside class="panel"><div class="panel-heading"><p class="eyebrow">SAHA DEFTERİ</p><h2 id="selection-title">Bir konum seç</h2><p id="selection-help">Haritada baktığın noktaya tıkla. Seçilen nokta bir işaretçiyle gösterilir.</p></div>
+        <form id="observation-form"><fieldset id="form-fields" disabled>
+          <label>Gözlem sonucu <select id="outcome" required><option value="">Sonuç seç…</option><option value="not_seen">İnceledim, seçili sorunu görmedim</option><option value="issue">İnceledim, seçili sorunu gördüm</option></select></label>
+          <label>Ne zaman baktın? <input id="observed-at" type="datetime-local" required></label>
+          <label>Kısaca neyi kontrol ettin? <textarea id="note" rows="3" minlength="5" maxlength="1000" placeholder="Örn. Kütüphane önündeki rampayı kontrol ettim…" required></textarea></label>
+          <label class="consent"><input id="scope" type="checkbox" required><span>Yalnızca seçtiğim noktayı ve konuyu değerlendiriyorum; tüm hücre için sonuç çıkarmıyorum.</span></label>
+          <button class="primary" type="submit" id="save">Gözlemi kaydet ↗</button>
+        </fieldset></form>
+        <section class="history"><h3>Bu hücrenin hafızası</h3><p class="subtle">Seçili konu · En yeni 100 kayıt · Seçilen sürenin dışındaki eski kayıtlar da görünür</p><div id="history-list"><p>Bir hücre seçtiğinde geçmişi burada görünür.</p></div></section>
+      </aside>
+    </section>
+    <section id="about" class="about"><div><p class="eyebrow">İKİ FARKLI SESSİZLİK</p><h2>“Görmedim” de bir veridir.<br>“Bilmiyoruz” da.</h2></div><div><p>Standart olay haritaları bildirilen sorunları gösterir. BlindSpot, sorun bildirmeyen bir ziyaretin de kayda geçmesini sağlar. Seçilen zaman aralığında gözlem bulunmayan hücreler, kontrol edilmeye aday alanları görünür kılar.</p><p>“Gözlem kapsamı”, en az bir güncel kayıt içeren hücrelerin oranıdır; incelenen yüzölçümü değildir. Farklı sonuçlar birbirini silmez. Hiçbir renk bir risk tahmini, doğrulama veya resmî güvenlik kararı değildir.</p></div></section>
+  </main><footer>DiDE BlindSpot / GMT458 · Bir bildirim haritasından, bilginin sınırlarını gösteren bir haritaya.</footer>
+</body></html>
