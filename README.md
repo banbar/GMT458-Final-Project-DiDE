@@ -41,6 +41,12 @@ I tested DiDE on my computer while it was running in Docker. I used JMeter to ch
 
 All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
 
+To repeat the measurement, start the [Docker demo](docker-demo/README.md) and run this [JMeter 5.6.3 plan](performance/beytepe.jmx) from the repository root with JMeter installed. Use a new results filename for each run.
+
+```sh
+jmeter -n -t performance/beytepe.jmx -Jhost=127.0.0.1 -Jport=3001 -l beytepe-results.jtl
+```
+
 ![JMeter statistics for the local DiDE test](images/ss/fff.PNG)
 
 
@@ -58,7 +64,10 @@ What I learned was how Render works. In this project, a change on my GitHub bran
 
 The first error was `127`. The shell tried to run the whole startup command as one program. We changed the command to start Node directly. The next run stopped with `1` because Node looked for `docs/render-env.cjs` while the file was at the top of the repository. ChatGPT moved it into `docs/` on my branch. After the next deployment, `/health` returned `OK` and the Beytepe test passed on a fresh export.
 
+Two of my prompts, translated from Turkish, were
 
+- “Could you prepare the Dockerfile again so I can download it directly?”
+- “Render emailed me that the deployment failed. What should we do now?”
 
 ---
 
