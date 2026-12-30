@@ -1,0 +1,60 @@
+{
+  "sourceArchive": "2026-12-30T20-58-11-158Z_c697b409.zip",
+  "sourceArchiveSha256": "fedb14f1a79047ba407683e8e4c807842a3f4a771a2bc78cdf7d2130474773cc",
+  "scope": "Independent recomputation of the uploaded local-run CSV files; not a new load test.",
+  "checks": [
+    {
+      "scenario": "baseline_1_reader",
+      "csv": "baseline.csv",
+      "csvSha256": "30a17cb3dd8a41150dfdc4a20c0c062026eba7145cd66017613dc60a48a6a163",
+      "actualMetrics": {
+        "samples": 60,
+        "failed": 0,
+        "errorPercent": 0.0,
+        "meanMs": 7.416666666666667,
+        "medianMs": 7,
+        "p95NearestRankMs": 11,
+        "minMs": 3,
+        "maxMs": 38,
+        "wallSpanMs": 30681,
+        "throughputPerSecond": 1.955607705094358
+      },
+      "allHttp200": true,
+      "csvMatchesSubmittedSummary": true,
+      "dashboardCountsAndMeansAgree": true,
+      "dashboardCombinedP95Ms": 11.949999999999996,
+      "percentileNote": "JMeter's estimator differs from the nearest-rank summary; original values are retained.",
+      "noSavedHeaderOrBodyColumns": true,
+      "jwtPatternNotFoundInCsv": true
+    },
+    {
+      "scenario": "concurrent_10_readers",
+      "csv": "concurrent.csv",
+      "csvSha256": "05a0ccb3a18ee71b01c1f6ffc5bd061cd2c8f6eebfdb95df9789a2d6f49105cb",
+      "actualMetrics": {
+        "samples": 600,
+        "failed": 0,
+        "errorPercent": 0.0,
+        "meanMs": 6.951666666666667,
+        "medianMs": 6,
+        "p95NearestRankMs": 11,
+        "minMs": 3,
+        "maxMs": 85,
+        "wallSpanMs": 38197,
+        "throughputPerSecond": 15.708039898421342
+      },
+      "allHttp200": true,
+      "csvMatchesSubmittedSummary": true,
+      "dashboardCountsAndMeansAgree": true,
+      "dashboardCombinedP95Ms": 11.0,
+      "percentileNote": "JMeter's estimator differs from the nearest-rank summary; original values are retained.",
+      "noSavedHeaderOrBodyColumns": true,
+      "jwtPatternNotFoundInCsv": true
+    }
+  ],
+  "excluded": [
+    "jmeter.log files",
+    "third-party dashboard assets",
+    "credentials and response bodies"
+  ]
+}

@@ -5,7 +5,7 @@
 > Bildirim yoksa sorun da mı yok? Yoksa kayıtlı bir gözlem mi yok?
 
 Extension of [DiDE](https://github.com/banbar/GMT458-Final-Project-DiDE), based on upstream
-`6606e8573e9dc8b146c5650c2059bb7046ecaf59`. **First implementation, not a completed final submission.**
+`6606e8573e9dc8b146c5650c2059bb7046ecaf59`. **Implemented and locally tested; hosted deployment and remaining submission evidence are still pending.**
 
 Windows instructions: [START_HERE_TR.md](START_HERE_TR.md).
 Original documentation: [docs/README_UPSTREAM.md](docs/README_UPSTREAM.md).
@@ -98,6 +98,41 @@ BlindSpot does not implement their ecological models or claim to eliminate sampl
 See [docs/BLINDSPOT_VERIFICATION.md](docs/BLINDSPOT_VERIFICATION.md). Unit/HTTP tests do not prove
 full PostGIS operation, SMTP or deployment. GitHub Actions checks tests/build: **CI, not complete CD**.
 
+### Local functional checks
+
+The student completed the local Docker/PostGIS setup, queried 64 pilot cells, registered an account,
+received and opened a verification e-mail, and signed in through the ordinary DiDE workflow.
+One explicitly labelled **TEST** observation was saved and remained visible after a page refresh.
+This is a functional test, not a real field observation or a database/container-restart persistence test.
+The updated test suite passed **43/43 tests inside the running Docker application container**.
+The Windows-host test attempt could not find local Node dependencies; it was not counted as a pass.
+Registration, e-mail delivery, sign-in and refreshed history were checked manually; unit tests alone
+are not presented as proof of those end-to-end steps. See [mail setup](docs/AUTH_MAIL_SETUP_TR.md).
+
+### Measured local JMeter results
+
+On **30 December 2026, 23:58 TRT (20:58 UTC)**, Apache JMeter 5.6.3 issued authenticated,
+read-only requests to the local coverage and history endpoints. The dataset contained **64 cells
+and one selected-topic TEST observation**. Concurrent clients shared one existing account.
+
+| Concurrent clients | Successful / expected requests | Failed | Mean response | p95 (nearest-rank) | Throughput |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 60 / 60 | 0 | 7.42 ms | 11 ms | 1.96 requests/s |
+| 10 | 600 / 600 | 0 | 6.95 ms | 11 ms | 15.71 requests/s |
+
+The uploaded raw CSV files were independently recomputed and agree with the summary. JMeter's
+counts, means and throughput also agree; its percentile estimator differs (baseline p95:
+11.95 ms in the dashboard versus 11 ms nearest-rank). These are small, single-run,
+**local-loopback API measurements**, not hosted-network,
+browser-rendering or production-capacity results. The slightly lower mean in the second run is not
+evidence of an optimization or a general speedup. No index-before/after experiment was performed.
+Full method, raw data, test plan and genuine dashboard captures: [performance report](performance/README.md).
+
+![JMeter statistics, ten concurrent local readers](images/ss/jmeter-local-10-readers-statistics.png)
+
+*Cropped render of the student's submitted JMeter HTML dashboard; 600 actual requests, zero errors.
+This is not a fabricated terminal output or a screenshot of a publicly hosted application.*
+
 - Geographic cells: 0.003°×0.00225°, not equal-area or a legal campus boundary.
 - Observations are user assertions, not GPS-attested visits or expert validation.
 - Other signed-in users can read notes/points. Do not enter personal or sensitive information.
@@ -105,12 +140,15 @@ full PostGIS operation, SMTP or deployment. GitHub Actions checks tests/build: *
 - Write throttling is best-effort/in-process; multi-instance operation needs shared controls.
 - This extension is not a security audit of the entire upstream application.
 
-## Assignment evidence still needed
+## Submission status
 
-- Real field records and screenshots under `/images/ss`, distinguished from demo.
-- JMeter measurements and outputs in `/performance`. Inherited Artillery outputs are **not Elif's tests**.
+- Application/test screenshots under `/images/ss`, with TEST and demo records clearly distinguished
+  from real observations. A real field campaign is not claimed.
+- Local JMeter measurements, CSV files and dashboard captures are now in `/performance` and
+  `/images/ss`. Inherited Artillery outputs are **not Elif's tests**.
 - Persistent authenticated AWS/Render-like deployment, HTTPS and actual deploy stage in CI/CD.
-- A student-ID-prefixed branch, push and PR.
+- Development was pushed on `2220674019-blindspot`; opening the upstream PR and confirming
+  its checks remain separate steps. The latest remote CI result is not assumed from local passes.
 - Student-written AI reflection (≤1 page), actual prompts and an honest explanation of assistance.
   AI helped implement code, tests and documentation; do not describe it as spelling-only help.
 
