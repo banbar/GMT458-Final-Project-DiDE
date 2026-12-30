@@ -292,7 +292,7 @@ All database operations on localhost are done through **pgAdmin 4**.
 1. In pgAdmin 4, with `dide_db` selected, open the **Query Tool**
 2. Click **File** → **Open File** in the Query Tool toolbar
 3. Navigate to `docs/initial_setup/1_database_tables.sql` and open it
-4. Click **▶ Execute** (or press `F5`) to run the script
+4.  F5 to run the script
 
 This creates the `users`, `event_type`, and `event` tables.
 
@@ -324,7 +324,7 @@ Go to the site and click the **Sign Up** button to create a new user.
 *On localhost (pgAdmin 4):*
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
 2. Click **File** → **Open File**, navigate to `docs/initial_setup/2_example_experts.sql`, and open it
-3. Click **▶ Execute** to run. This adds 8 test users (default password: `12345Aa`).
+3. Click to run. This adds 8 test users (default password: `12345Aa`).
 
 *On Ubuntu Server (terminal):*
 ```bash
@@ -335,7 +335,7 @@ sudo -u postgres psql -d dide_db -f "docs/initial_setup/2_example_experts.sql"
 
 *On localhost (pgAdmin 4):*
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Paste the SQL below and click **▶ Execute**:
+2. Paste the SQL below and click EXECUTE:
 
 ```sql
 INSERT INTO public.users (username, password_hash, role, email, email_verified, is_verified, is_active)
