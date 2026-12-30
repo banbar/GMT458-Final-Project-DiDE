@@ -1,4 +1,76 @@
-<<<<<<< HEAD
+# GMT458 final project — Checking a GeoJSON point at Beytepe
+
+## My contribution to DiDE
+
+I chose to test the GeoJSON export because I wanted to check one thing: when I open an exported point on a map, is it still in the right place? I used a point on the Beytepe campus because it is a place I know.
+
+The latitude of my test point is 39.87009 and the longitude is 32.73185. GeoJSON uses longitude first, so I expected to see `[32.73185, 39.87009]` in the file. If these numbers change places, the file can still open, but the point will appear somewhere else.
+
+I added a Python test that opens the sample ZIP and reads `events.geojson`. It finds the Beytepe point and checks its coordinates. I first ran the test on my Windows computer and got `OK`. Then I ran it with GitHub Actions, and it passed there too. The same test also passed on a fresh ZIP from the live app.
+
+### Why I chose this test
+
+Goodchild and Li (2012) explain why it is important to check geographic data collected by volunteers. Goudarzi and Landry (2017) used known GPS points to check positions on a map. For my project, I used a similar idea on a smaller scale. I knew the coordinates I expected at Beytepe, so I could compare them with the numbers in the exported file.
+
+### References
+
+- Goodchild, M. F., & Li, L. (2012). Assuring the quality of volunteered geographic information. *Spatial Statistics*, 1, 110–120. [Scopus](https://www.scopus.com/pages/publications/84864298673)
+- Goudarzi, M. A., & Landry, R. Jr. (2017). Assessing horizontal positional accuracy of Google Earth imagery in the city of Montreal, Canada. *Geodesy and Cartography*, 43(2), 56–65. [Scopus](https://www.scopus.com/pages/publications/85021315759)
+
+## Live GeoJSON export
+
+The [DiDE map on Render](https://dide-beytepe-2200674055.onrender.com/) is available over HTTPS. On 30 December 2026, the live export returned a ZIP file. The Python test found the Beytepe point once in `events.geojson`, with longitude `32.73185` first and latitude `39.87009` second. The result was `Ran 1 test` and `OK`.
+
+To repeat the check, [download the live ZIP](https://dide-beytepe-2200674055.onrender.com/api/open-data/export), save it as `beytepe-live.zip` in the project folder, and run this command from that folder.
+
+```sh
+python tests/test_beytepe_export.py beytepe-live.zip
+```
+
+GitHub Actions runs the same test on the saved sample ZIP after each push or pull request. Render is set to deploy the project branch after the checks pass. [View the test run for the deployed fix](https://github.com/tugaybozkurtt/GMT458-Final-Project-DiDE/actions/runs/52658692398).
+
+## JMeter performance test
+
+I tested DiDE on my computer while it was running in Docker. I used JMeter to check how long it took to list the public event types and download the GeoJSON ZIP file.
+
+| Request | Number of requests | Failed | Average response time |
+| --- | ---: | ---: | ---: |
+| Public event types | 50 | 0 | 10.42 ms |
+| GeoJSON ZIP export | 2 | 0 | 7.00 ms |
+| Total | 52 | 0 | 10.29 ms |
+
+All 52 requests passed. The slowest request took 61 ms. I only tested the ZIP download twice, so I would need more measurements to see how it performs under heavier use.
+
+To repeat the measurement, start the [Docker demo](docker-demo/README.md) and run this [JMeter 5.6.3 plan](performance/beytepe.jmx) from the repository root with JMeter installed. Use a new results filename for each run.
+
+```sh
+jmeter -n -t performance/beytepe.jmx -Jhost=127.0.0.1 -Jport=3001 -l beytepe-results.jtl
+```
+
+![JMeter statistics for the local DiDE test](images/ss/fff.PNG)
+
+
+## Run my Docker demo
+
+I ran the Beytepe GeoJSON test using Docker, and it passed. To try it on Windows, download and extract this branch, open Docker Desktop, and double-click `docker-demo/Baslat.cmd`. The script starts DiDE and PostGIS, adds the Beytepe test point, and runs the test. A successful run ends with `Ran 1 test` and `OK`.
+
+[Docker demo instructions for Windows, macOS and Linux](docker-demo/README.md)
+
+## AI usage
+
+I used ChatGPT when I got stuck with Windows commands and when Render sent me a failed deployment email. I ran the local test and shared its output and the Render logs. ChatGPT helped me read the logs, fix the startup files and write up the results in English.
+
+What I learned was how Render works. In this project, a change on my GitHub branch triggers a test. After it passes, Render builds the Docker image and tries to start DiDE. I could see these two stages in the log. The image built successfully, but the app stopped when it tried to start.
+
+The first error was `127`. The shell tried to run the whole startup command as one program. We changed the command to start Node directly. The next run stopped with `1` because Node looked for `docs/render-env.cjs` while the file was at the top of the repository. ChatGPT moved it into `docs/` on my branch. After the next deployment, `/health` returned `OK` and the Beytepe test passed on a fresh export.
+
+Two of my prompts, translated from Turkish, were
+
+- “Could you prepare the Dockerfile again so I can download it directly?”
+- “Render emailed me that the deployment failed. What should we do now?”
+
+---
+
 # DiDe
 
 <div align="center">
@@ -239,7 +311,7 @@ All database operations on localhost are done through **pgAdmin 4**.
 1. In pgAdmin 4, with `dide_db` selected, open the **Query Tool**
 2. Click **File** → **Open File** in the Query Tool toolbar
 3. Navigate to `docs/initial_setup/1_database_tables.sql` and open it
-4. Click **▶ Execute** (or press `F5`) to run the script
+4.  F5 to run the script
 
 This creates the `users`, `event_type`, and `event` tables.
 
@@ -271,7 +343,7 @@ Go to the site and click the **Sign Up** button to create a new user.
 *On localhost (pgAdmin 4):*
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
 2. Click **File** → **Open File**, navigate to `docs/initial_setup/2_example_experts.sql`, and open it
-3. Click **▶ Execute** to run. This adds 8 test users (default password: `12345Aa`).
+3. Click to run. This adds 8 test users (default password: `12345Aa`).
 
 *On Ubuntu Server (terminal):*
 ```bash
@@ -282,7 +354,7 @@ sudo -u postgres psql -d dide_db -f "docs/initial_setup/2_example_experts.sql"
 
 *On localhost (pgAdmin 4):*
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Paste the SQL below and click **▶ Execute**:
+2. Paste the SQL below and click EXECUTE:
 
 ```sql
 INSERT INTO public.users (username, password_hash, role, email, email_verified, is_verified, is_active)
@@ -625,6 +697,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4

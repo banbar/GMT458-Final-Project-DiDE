@@ -1,0 +1,80 @@
+name: dide-beytepe-demo
+
+services:
+  settings:
+    image: node:22-bookworm-slim
+    network_mode: none
+    command: ["node", "/demo/settings.cjs"]
+    volumes:
+      - demo_settings:/run/dide-demo
+      - ./settings.cjs:/demo/settings.cjs:ro
+
+  db:
+    image: postgis/postgis:16-3.7
+    depends_on:
+      settings:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: dide
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/dide-demo/current/db-password
+    volumes:
+      - demo_db:/var/lib/postgresql/data
+      - demo_settings:/run/dide-demo:ro
+      - ../docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20-dide.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/30-beytepe.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "dide"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: dide-beytepe-web:local
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["node", "--env-file=/run/dide-demo/current/web.env", "index.js"]
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - demo_settings:/run/dide-demo:ro
+    environment:
+      PORT: "3000"
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: dide
+      CASE_STUDY: Hacettepe
+      OPEN_DATA: "true"
+      RESTRICT_GNSS: "false"
+      EVENT_TYPE_VALIDITY_UNITS: days
+      OSRM_AUTOSTART: "false"
+      MAP_INITIAL_LAT: "39.87009"
+      MAP_INITIAL_LNG: "32.73185"
+      MAP_INITIAL_ZOOM: "15"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(async r => { if (!r.ok || (await r.text()).trim() !== 'OK') process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 4s
+      timeout: 4s
+      retries: 40
+      start_period: 30s
+
+  verify:
+    profiles: ["test"]
+    image: python:3.12-alpine
+    depends_on:
+      web:
+        condition: service_healthy
+    network_mode: "service:web"
+    volumes:
+      - ../tests/test_beytepe_export.py:/test/test_beytepe_export.py:ro
+    command: ["python", "-B", "/test/test_beytepe_export.py"]
+
+volumes:
+  demo_db:
+  demo_settings:
