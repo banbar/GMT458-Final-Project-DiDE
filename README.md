@@ -1,165 +1,406 @@
-# GMT458 Final Project — SafeRoute & ReView
+
+# GMT458 Final Project – SafeRoute & ReView
 
 **Student ID:** 2220674004  
-**Course:** GMT458 — Web GIS  
-**Case study:** Hacettepe University, Beytepe Campus, Ankara, Türkiye  
-**Development branch:** `2220674004-dide-improvements`
+**Course:** GMT458 – Web GIS  
+**Study Area:** Hacettepe University, Beytepe Campus, Ankara, Türkiye
 
-[**Live DiDe Demo (Render)**](https://gmt458-final-project-dide-8xww.onrender.com) · [**Pull Request #8**](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE/pull/8) · [**Project Repository**](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE)
+**Live Application:** https://gmt458-final-project-dide-8xww.onrender.com
 
-## About My Project
+**Development Branch:** `2220674004-dide-improvements`
 
-For the GMT458 final project, I worked on **DiDe**, an existing location-based reporting application built with Leaflet, Node.js and PostgreSQL/PostGIS. Rather than creating a new mapping platform from scratch, I wanted to add features that make the reported events more useful to people using the map.
-
-My two main contributions are **SafeRoute**, which warns users about reported problems near a calculated route, and **ReView**, which makes it possible to compare an event's original photograph with a later follow-up image. I also worked on testing, containerization, documentation and a public cloud deployment.
-
-| Area | My contribution |
-|---|---|
-| **SafeRoute** | Route proximity checks and visible event warnings |
-| **ReView** | Before/after image slider, upload API and database integration |
-| **Docker & OSRM** | Local application and routing environment |
-| **Testing** | Functional tests and JMeter performance measurements |
-| **GitHub Actions** | Automated dependency installation and JavaScript checks |
-| **Render** | Docker deployment, cloud PostgreSQL/PostGIS and HTTPS access |
-
-## 1. SafeRoute — Warnings Along a Route
-
-I added SafeRoute because an event reported on the map can be especially relevant when someone is planning to pass through that area. The feature checks the distance between the calculated OSRM route and the active events displayed in DiDe.
-
-The workflow is straightforward:
-
-1. The user calculates a route using OSRM.
-2. SafeRoute reads the route geometry and available reported events.
-3. Events approximately **50 metres or less** from the route are identified.
-4. Nearby reports are highlighted with **orange markers**, and a warning displays the number of relevant reports.
-
-This lets users notice reported issues, such as a damaged sidewalk, before following the route. The warnings reflect **user-submitted reports**; they are not independently verified hazards. SafeRoute also **does not automatically generate a safer alternative route**.
-
-![SafeRoute route and warning demonstration](docs/img/saferoute-demo.jpeg)
-
-*Figure 1. SafeRoute tested locally: a calculated route, nearby reported events and the warning notification.*
-
-**Implementation notes:** The feature uses OSRM route coordinates, events retrieved from `/api/events_all`, point-to-route distance checks and Leaflet markers. It was tested in the local environment with the OSRM services running.
-
-## 2. ReView — Before/After Photo Comparison
-
-My second feature, ReView, focuses on what happens **after** an event has been reported. A single photo shows the original situation, but it may be useful to compare it with a later image of the same place.
-
-With ReView, a user can open a reported event and compare its original image with a follow-up photograph using an interactive slider. Moving the slider makes differences between the two photos easier to inspect.
-
-The implementation includes:
-
-- An interactive **before/after comparison slider** in the web interface.
-- A separate PostgreSQL **`review_photos`** table for follow-up photo records.
-- Authenticated **GET and POST `/api/review/:id`** endpoints.
-- Integration with the existing DiDe photo-upload mechanism.
-- A migration script at **`migrations/review_photos.sql`**.
-
-![ReView before and after photo slider](docs/img/review-demo.jpeg)
-
-*Figure 2. Local ReView test showing the original event photo and a follow-up image in the comparison slider.*
-
-The comparison makes changes easier to see, but a follow-up photograph alone **does not prove that a reported issue has been resolved**.
-
-## 3. Development Environment
-
-The project was developed and tested using the following technologies:
-
-| Component | Technology |
-|---|---|
-| Frontend | HTML, CSS, JavaScript, Leaflet |
-| Backend | Node.js, Express |
-| Spatial database | PostgreSQL, PostGIS |
-| Routing | OSRM (car, bicycle and pedestrian services locally) |
-| Containerization | Docker, Docker Compose |
-| Performance tests | Apache JMeter 5.6.3 |
-| CI | GitHub Actions |
-| Hosting | Render |
-
-I used PostgreSQL/PostGIS to work with the spatial events and ReView records, and Docker Compose to bring up the local OSRM routing services. Having a reproducible local environment made it easier to test both the route warnings and photo comparison without relying on the cloud deployment.
-
-### Local setup notes
-
-The application requires Node.js, its dependencies, a configured PostgreSQL/PostGIS database, and appropriate environment variables. The local routing features also require OSRM services and case-study map data.
-
-```bash
-npm ci
-node index.js
-```
-
-Set up the database and the required values in a local `.env` file before starting the server. The ReView table can be created using:
-
-```bash
-psql -h localhost -U postgres -d dide \
-  -v ON_ERROR_STOP=1 \
-  -f migrations/review_photos.sql
-```
-
-**Important:** These commands are only a starting point; the full application also depends on the existing DiDe database schema, configured secrets and local routing data. Never commit your `.env` file or database credentials.
-
-## 4. Testing and Results
-
-### Functional tests
-
-I tested SafeRoute and ReView **locally**. SafeRoute identified events near an OSRM route and displayed warning markers. ReView allowed me to upload a follow-up photograph and compare it with the original image using the slider.
-
-I also verified the Docker-based application environment and its connection to PostgreSQL and local OSRM services.
-
-### Apache JMeter performance test
-
-I used **Apache JMeter 5.6.3** to test the local `GET /api/route/status` endpoint with two different loads.
-
-| Metric | Unrestricted test | Controlled test |
-|---|---:|---:|
-| Virtual users | 10 | 10 |
-| Duration | 60 s | About 59 s |
-| Requests / samples | 147,404 | 60 |
-| Average response time | 3 ms | 6 ms |
-| Throughput | 2,455.7 requests/s | About 1 request/s |
-| Error rate | 77.81% | **0%** |
-
-The unrestricted test produced **114,700 Java `BindException` errors on the load-generator side**. Because of that, I do not treat its throughput as a reliable measure of the server's maximum capacity.
-
-The controlled test successfully completed **60 requests with no errors**. This demonstrates that the tested endpoint responded under the lower request rate; it does not measure full route computation performance or prove maximum application capacity.
-
-JMeter plans are included in `tests/jmeter/dide-performance.jmx` and `tests/jmeter/dide-controlled.jmx`.
-
-### GitHub Actions
-
-I added a GitHub Actions workflow to install dependencies using `npm ci`, check JavaScript syntax, and verify that the ReView database migration file is present. It provides a basic repeatable check when code changes are pushed to the repository.
-
-## 5. Docker and Render Deployment
-
-After the local tests, I wanted to make the application accessible without requiring others to install it on their computers. I prepared a Dockerfile, connected the development branch to **Render**, and deployed the Node.js application as a web service.
-
-**Live application:** https://gmt458-final-project-dide-8xww.onrender.com
-
-I also created a PostgreSQL database on Render, transferred the missing database tables, and migrated **three sample event records** from the local database. I checked that the application opened through **HTTPS**, the Leaflet map was displayed, and the migrated event markers appeared.
-
-For the migration, I first made a backup of my local database. Database credentials, JWT secrets and email-encryption keys were configured as environment variables rather than committed to GitHub.
-
-The public deployment demonstrates the web interface and event display, but it is **not identical to my full local testing environment**.
-
-## 6. Current Limitations
-
-- **SafeRoute / OSRM:** Routing was tested locally. The full OSRM routing setup has not been verified on Render.
-- **ReView:** The slider and upload workflow were tested locally. The complete cloud workflow has not been verified.
-- **Images:** Some original event images may be missing from the hosted version, and permanent storage for future uploads has not been configured.
-- **Accounts:** Local test accounts were not fully migrated to Render.
-- **Security:** Additional authorization and upload-security checks are needed before the application is used beyond a controlled demonstration.
-
-I have listed these limitations because I want to distinguish the features I implemented and tested locally from those I have also verified in the cloud.
-
-## 7. AI Assistance
-
-I used ChatGPT during development for troubleshooting, JavaScript and SQL implementation support, test planning, and documentation.
-
-## Conclusion
-
-This project helped me work with several parts of a Web GIS application in one workflow: interactive mapping, route analysis, spatial databases, image handling, testing, Docker and cloud deployment. **SafeRoute** and **ReView** are my main feature contributions, while the tests and Render deployment document how I developed and evaluated them.
-
-The existing DiDe application provided the starting point for this work. The additions and their implementation history can be reviewed in [Pull Request #8](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE/pull/8).
+**Pull Request:** https://github.com/yagmurakgul/GMT458-Final-Project-DiDE/pull/8
 
 ---
 
-**Note on screenshots:** This README expects `docs/img/saferoute-demo.jpeg` to show **SafeRoute** and `docs/img/review-demo.jpeg` to show **ReView**. If the files are reversed, swap the image paths above. Commit both images to the branch so they display on GitHub.
+## 1. Project Overview
+
+For my GMT458 Web GIS final project, I worked on improving the existing **DiDe (Digital Detectives of Environment)** platform.
+
+DiDe is a location-based reporting application where users can report problems, such as damaged sidewalks or environmental issues, and view them on an interactive map.
+
+Rather than building a completely new application, I wanted to add features that would make the existing system more useful in everyday situations.
+
+I mainly focused on two developments:
+
+- **SafeRoute:** Warning users about reported problems along their routes.
+- **ReView:** Comparing the original and updated photographs of a reported event.
+
+I also worked on Docker integration, PostgreSQL/PostGIS, OSRM routing, performance testing, GitHub Actions and cloud deployment.
+
+My main study area was Hacettepe University's Beytepe Campus, where I tested the new features using sample events.
+
+---
+
+## 2. SafeRoute – Route-Based Event Warnings
+
+### Why I Developed SafeRoute
+
+The original DiDe application allows users to see reported problems on the map. However, I wanted to connect this information with route planning.
+
+For example, someone walking across campus might choose a route that passes a damaged sidewalk. Even if the problem has already been reported, the user might not notice it while navigating.
+
+SafeRoute was developed to address this situation.
+
+### How It Works
+
+SafeRoute uses routes calculated by OSRM (Open Source Routing Machine) and compares them with the reported events stored in DiDe.
+
+The main steps are:
+
+1. The user selects a route on the map.
+2. OSRM calculates the route.
+3. SafeRoute retrieves the visible reported events.
+4. The application checks whether events are located within approximately 50 metres of the calculated route.
+5. Nearby reports appear as orange warning markers.
+6. The user can open a warning to see information about the reported issue.
+
+This allows users to become aware of possible problems before reaching them.
+
+### SafeRoute – Visual Demonstration
+
+<table>
+  <tr>
+    <th width="50%">Example</th>
+    <th width="50%">My Implementation</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="docs/img/saferoute-example.jpeg" alt="SafeRoute example" width="100%">
+    </td>
+    <td>
+      <img src="docs/img/saferoute-demo.jpeg" alt="SafeRoute implemented in DiDe" width="100%">
+    </td>
+  </tr>
+</table>
+
+*Figure 1. SafeRoute example and my implementation in the DiDe application.*
+
+### My Local Test
+
+I tested SafeRoute using a reported damaged sidewalk near a calculated route on Beytepe Campus.
+
+During the test, the application displayed the route on the Leaflet map and showed a **SafeRoute Alert** for the nearby report.
+
+The warning marker appeared close to the route, allowing the user to identify the reported problem.
+
+One important point is that SafeRoute does not automatically calculate a safer alternative route. It provides information about reported problems so users can make their own decisions.
+
+Also, these are user-submitted reports, so they should not automatically be treated as verified hazards.
+
+---
+
+## 3. ReView – Before/After Photo Comparison
+
+### Why I Developed ReView
+
+Another part of the project was improving how reported problems can be followed over time.
+
+In the original reporting process, users can upload photographs when creating an event. However, I wanted to make it easier to compare the original condition with a later photograph.
+
+For example, if someone reports a broken sidewalk and it is repaired later, the two photographs can help show how the location has changed.
+
+This idea became **ReView**.
+
+### How It Works
+
+ReView adds an interactive before/after image comparison feature.
+
+Its main components are:
+
+- An interactive comparison slider.
+- The original photograph stored with the reported event.
+- A follow-up photograph linked to the same event.
+- A dedicated PostgreSQL table called `review_photos`.
+- API endpoints for retrieving and uploading follow-up images.
+
+The feature uses the existing DiDe application structure and its authentication system.
+
+### ReView – Visual Demonstration
+
+<table>
+  <tr>
+    <th width="50%">Example</th>
+    <th width="50%">My Implementation</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="docs/img/review-example.jpeg" alt="ReView example" width="100%">
+    </td>
+    <td>
+      <img src="docs/img/review-demo.jpeg" alt="ReView comparison implemented in DiDe" width="100%">
+    </td>
+  </tr>
+</table>
+
+*Figure 2. ReView example and my locally tested before/after comparison slider.*
+
+### My Local Test
+
+I tested ReView with photographs showing different conditions of a sidewalk.
+
+The slider allows the user to move between the original and follow-up photographs within the same window.
+
+This makes visual comparison easier than opening two separate images.
+
+The follow-up photograph is associated with the original event through the database, while the original photograph remains available.
+
+ReView provides a useful way to document changes, although a follow-up photo alone does not prove that a reported issue has officially been resolved.
+
+---
+
+## 4. Technologies Used
+
+The project combines several technologies that we studied or worked with during the Web GIS course.
+
+| Technology | Purpose |
+|---|---|
+| JavaScript | Frontend functionality and interaction |
+| Node.js & Express | Backend application and APIs |
+| Leaflet | Interactive map visualization |
+| OpenStreetMap | Basemap data |
+| PostgreSQL | Application database |
+| PostGIS | Spatial database functionality |
+| OSRM | Route calculation |
+| Docker | Containerization |
+| GitHub Actions | Continuous integration |
+| Apache JMeter | Performance testing |
+| Render | Cloud deployment |
+| GitHub | Version control and Pull Request submission |
+
+---
+
+## 5. Docker and OSRM Integration
+
+One of the additional tasks I worked on was running the project in a Docker-based environment.
+
+I prepared a Dockerfile for the Node.js application and tested its integration with the database and routing services.
+
+For local development, OSRM was configured through Docker Compose.
+
+The routing environment included:
+
+- Car routing
+- Bicycle routing
+- Pedestrian routing
+
+The route calculation functionality was particularly important for SafeRoute because the warning system depends on the geometry of the calculated route.
+
+Working with Docker helped me understand how different services can be organized and tested together instead of running everything manually.
+
+The local implementation was tested on my MacBook using the Hacettepe case study.
+
+---
+
+## 6. PostgreSQL and PostGIS Integration
+
+PostgreSQL/PostGIS was used to manage application records and spatial data.
+
+For my developments, two tables were especially important:
+
+| Table | Purpose |
+|---|---|
+| `event` | Stores information about reported events |
+| `review_photos` | Stores metadata and references for follow-up photographs |
+
+I used SQL queries to inspect and verify event records, database relationships and stored photo information.
+
+For ReView, I also worked with a database migration script:
+
+`migrations/review_photos.sql`
+
+This allowed the follow-up image functionality to be integrated into the existing database structure.
+
+During cloud deployment, I also created a backup of my local database, prepared the required schema and transferred sample event records to Render PostgreSQL.
+
+---
+
+## 7. Performance Testing with Apache JMeter
+
+I used **Apache JMeter 5.6.3** to evaluate the application's response under different request workloads.
+
+The endpoint tested was:
+
+`GET /api/route/status`
+
+I performed an unrestricted test and a more controlled test to compare their results.
+
+### Performance Results
+
+| Metric | Unrestricted Test | Controlled Test |
+|---|---:|---:|
+| Virtual users | 10 | 10 |
+| Duration | 60 s | Approximately 59 s |
+| Total requests | 147,404 | 60 |
+| Average response time | 3 ms | 6 ms |
+| Throughput | 2,455.7 requests/s | Approximately 1 request/s |
+| Error rate | 77.81% | 0% |
+
+### Interpretation
+
+The unrestricted test generated a large number of errors, including `BindException` errors on the load-generating side.
+
+For this reason, I did not consider that test a reliable measurement of the application's maximum capacity.
+
+I then performed a controlled test at a lower request rate.
+
+In the controlled test, **all 60 requests completed successfully, with a 0% error rate and an average response time of 6 ms**.
+
+This showed that the tested endpoint could respond successfully under the selected controlled conditions.
+
+However, these results do not represent the maximum capacity of the entire application or the performance of all OSRM route calculations.
+
+The JMeter test files and results are included in the project repository.
+
+---
+
+## 8. GitHub Actions – Continuous Integration
+
+I also added a GitHub Actions workflow to perform basic checks automatically.
+
+The workflow includes:
+
+- Installing project dependencies using `npm ci`.
+- Checking JavaScript syntax.
+- Verifying that the ReView database migration file exists.
+
+This was my first step towards making project testing more systematic.
+
+Although the workflow does not replace full functional or security testing, it helps identify basic problems during development.
+
+---
+
+## 9. Cloud Deployment with Render
+
+In addition to local development, I wanted to make the application accessible through a public HTTPS address.
+
+For this purpose, I used **Render**.
+
+### Deployment Process
+
+My deployment work included:
+
+1. Preparing the Docker configuration.
+2. Connecting my GitHub development branch to Render.
+3. Creating a PostgreSQL database on Render.
+4. Configuring the required environment variables.
+5. Resolving deployment and application startup errors.
+6. Creating the missing database tables.
+7. Migrating three sample event records from the local database.
+8. Verifying the application through its HTTPS address.
+
+### Live Application
+
+**https://gmt458-final-project-dide-8xww.onrender.com**
+
+I confirmed that the application opened successfully through HTTPS.
+
+The interactive map displayed the Hacettepe Beytepe Campus area, and the three transferred sample events appeared on the map.
+
+### Local and Cloud Environments
+
+| Component | Local Environment | Render |
+|---|---|---|
+| Node.js application | Tested | Deployed |
+| PostgreSQL/PostGIS | Tested | Connected |
+| Leaflet map | Working | Working |
+| Sample event visualization | Working | Verified |
+| OSRM routing | Tested | Not fully configured |
+| SafeRoute | Tested | Not fully verified |
+| ReView | Tested | Not fully verified |
+| Persistent photo storage | Local files | Not configured |
+
+The cloud deployment provides a publicly accessible demonstration of the application, but it does not yet reproduce every feature of the local environment.
+
+---
+
+## 10. Running the Project Locally
+
+The repository contains the source code for the DiDe application and my extensions.
+
+Clone the development branch:
+
+```bash
+git clone -b 2220674004-dide-improvements https://github.com/yagmurakgul/GMT458-Final-Project-DiDE.git
+```
+
+Enter the project directory:
+
+```bash
+cd GMT458-Final-Project-DiDE
+```
+
+Install the Node.js dependencies:
+
+```bash
+npm ci
+```
+
+The application also requires a configured PostgreSQL/PostGIS database and the necessary environment variables.
+
+After configuring the database and local environment, the application can be started with:
+
+```bash
+node index.js
+```
+
+The local routing features require the OSRM services to be available separately.
+
+These steps are an overview rather than a complete installation guide. Some environment-specific configuration and database initialization are necessary before all features can be used.
+
+---
+
+## 11. Known Limitations
+
+Although I completed the main developments and tested them locally, there are still several limitations.
+
+**SafeRoute**
+- The current implementation provides warnings but does not automatically generate alternative routes.
+- Nearby reported events are not necessarily verified hazards.
+- Full OSRM routing has not been verified on the Render deployment.
+
+**ReView**
+- A follow-up image does not automatically confirm that an issue is resolved.
+- The complete cloud workflow has not been verified.
+- Permanent external storage for uploaded images has not been configured.
+
+**Cloud Deployment**
+- Some local event images are not available in the cloud environment.
+- Local user accounts were not fully migrated to Render.
+- Further security testing and deployment improvements would be necessary before wider public use.
+
+I included these limitations because I wanted to distinguish between features that I implemented and tested locally and those that are fully operational in the cloud.
+
+---
+
+## 12. AI Assistance
+
+During the project, I used ChatGPT as a support tool for understanding errors, discussing implementation approaches, debugging, SQL migration development, test planning and documentation.
+
+I reviewed the suggested solutions, adjusted them to the project requirements and tested the implementations in my local environment.
+
+The project was developed and evaluated through practical testing rather than relying only on generated explanations.
+
+---
+
+## 13. Conclusion
+
+Working on this project helped me understand how a Web GIS application can be extended beyond basic map visualization.
+
+With **SafeRoute**, I explored how reported spatial information could be connected with route planning.
+
+With **ReView**, I focused on how photographs and database records could be used to follow changes in reported locations.
+
+The additional Docker, OSRM, PostgreSQL/PostGIS, JMeter, GitHub Actions and Render tasks also gave me practical experience with the technical side of developing and deploying a Web GIS application.
+
+The most challenging part was connecting the different components and making sure they worked together. I encountered several errors during database configuration, Docker integration and cloud deployment, but solving them helped me understand the system better.
+
+Overall, this project allowed me to practice both GIS concepts and software development in a real application.
+
+---
+
+## License and Original Project
+
+This work extends the existing open-source DiDe platform. The original application and its existing functionality are acknowledged as the starting point of this project.
+
+The project is distributed under the GNU General Public License v3.0. See the repository's `LICENSE` file for details.
