@@ -133,5 +133,8 @@ refuses to substitute the in-memory demo.
 - Apache JMeter: CLI and requirements, https://jmeter.apache.org/usermanual/get-started.html
 - Apache JMeter: dashboard and percentile caveat, https://jmeter.apache.org/usermanual/generating-dashboard.html
 
-This performance evidence does not itself complete deployment, HTTPS, CD, upstream PR, Scopus-record
-verification or the student's own AI-use reflection. Those remain separate submission tasks.
+The public [HTTPS demo](https://elif-blindspot-demo.onrender.com/blindspot.html) was deployed later;
+these CSVs still measure the local authenticated Docker application, not that hosted demo.
+See [deployment evidence](../docs/HOSTED_DEMO.md). CI/CD and upstream-PR status are documented
+separately in the root report. The instructor's updated instruction, as relayed by the student,
+does not require a separate personal AI-reflection file.

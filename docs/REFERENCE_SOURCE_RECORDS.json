@@ -1,0 +1,166 @@
+{
+  "checkedOn": "2026-12-31",
+  "sourceUrl": "https://pub.orcid.org/v3.0/0000-0002-7419-7200/works",
+  "requestAccept": "application/json",
+  "scope": "Exact matching public ORCID work summaries with Scopus - Elsevier source; subscription Scopus UI not accessed.",
+  "records": [
+    {
+      "put-code": 43788704,
+      "created-date": {
+        "value": 1524128999070
+      },
+      "last-modified-date": {
+        "value": 1653598804607
+      },
+      "source": {
+        "source-orcid": null,
+        "source-client-id": {
+          "uri": "https://orcid.org/client/0000-0002-5982-8983",
+          "path": "0000-0002-5982-8983",
+          "host": "orcid.org"
+        },
+        "source-name": {
+          "value": "Scopus - Elsevier"
+        },
+        "assertion-origin-orcid": {
+          "uri": "https://orcid.org/0000-0002-7419-7200",
+          "path": "0000-0002-7419-7200",
+          "host": "orcid.org"
+        },
+        "assertion-origin-client-id": null,
+        "assertion-origin-name": {
+          "value": "Louise Mair"
+        }
+      },
+      "title": {
+        "title": {
+          "value": "Explaining spatial variation in the recording effort of citizen science data across multiple taxa"
+        },
+        "subtitle": null,
+        "translated-title": null
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.1371/journal.pone.0147796",
+            "external-id-normalized": {
+              "value": "10.1371/journal.pone.0147796",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          },
+          {
+            "external-id-type": "eid",
+            "external-id-value": "2-s2.0-84958225519",
+            "external-id-normalized": {
+              "value": "2-s2.0-84958225519",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "url": {
+        "value": "http://www.scopus.com/inward/record.url?eid=2-s2.0-84958225519&partnerID=MN8TOARS"
+      },
+      "type": "journal-article",
+      "publication-date": {
+        "year": {
+          "value": "2016"
+        },
+        "month": null,
+        "day": null
+      },
+      "journal-title": {
+        "value": "PLoS ONE"
+      },
+      "visibility": "public",
+      "path": "/0000-0002-7419-7200/work/43788704",
+      "display-index": "0"
+    },
+    {
+      "put-code": 43788703,
+      "created-date": {
+        "value": 1524128999068
+      },
+      "last-modified-date": {
+        "value": 1653598804601
+      },
+      "source": {
+        "source-orcid": null,
+        "source-client-id": {
+          "uri": "https://orcid.org/client/0000-0002-5982-8983",
+          "path": "0000-0002-5982-8983",
+          "host": "orcid.org"
+        },
+        "source-name": {
+          "value": "Scopus - Elsevier"
+        },
+        "assertion-origin-orcid": {
+          "uri": "https://orcid.org/0000-0002-7419-7200",
+          "path": "0000-0002-7419-7200",
+          "host": "orcid.org"
+        },
+        "assertion-origin-client-id": null,
+        "assertion-origin-name": {
+          "value": "Louise Mair"
+        }
+      },
+      "title": {
+        "title": {
+          "value": "Evaluating citizen science data for forecasting species responses to national forest management"
+        },
+        "subtitle": null,
+        "translated-title": null
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.1002/ece3.2601",
+            "external-id-normalized": {
+              "value": "10.1002/ece3.2601",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          },
+          {
+            "external-id-type": "eid",
+            "external-id-value": "2-s2.0-85007358868",
+            "external-id-normalized": {
+              "value": "2-s2.0-85007358868",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "url": {
+        "value": "http://www.scopus.com/inward/record.url?eid=2-s2.0-85007358868&partnerID=MN8TOARS"
+      },
+      "type": "journal-article",
+      "publication-date": {
+        "year": {
+          "value": "2017"
+        },
+        "month": null,
+        "day": null
+      },
+      "journal-title": {
+        "value": "Ecology and Evolution"
+      },
+      "visibility": "public",
+      "path": "/0000-0002-7419-7200/work/43788703",
+      "display-index": "0"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "checkedOn": "2026-12-31",
+  "timezone": "Europe/Istanbul",
+  "baseUrl": "https://elif-blindspot-demo.onrender.com",
+  "mode": "isolated in-memory demo",
+  "originalDeploymentCommit": "ac0a134e88828e110eb4697ae79c973140670705",
+  "scope": "Read-only HTTPS availability and initial rendering, not a load, write, account or persistence test.",
+  "checks": [
+    { "path": "/health", "status": 200, "https": true, "body": { "ok": true, "mode": "demo" } },
+    { "path": "/api/blindspot/config", "status": 200, "https": true, "demo": true },
+    { "path": "/api/blindspot/coverage?topic=litter&days=30", "status": 200, "https": true, "featureCount": 64 },
+    { "path": "/api/blindspot/history/B-1-1?topic=litter", "status": 200, "https": true, "historyIsList": true }
+  ],
+  "rendering": {
+    "method": "Live public HTTPS page in the supported cloud browser; read-only DOM and a screenshot clipped to the notice/workspace.",
+    "coverage": "3%",
+    "unknown": "61",
+    "stale": "1",
+    "gridPaths": 64,
+    "loadedTiles": 12,
+    "applicationConsoleErrorsObserved": [],
+    "unrelatedBrowserExtensionErrorObserved": true,
+    "screenshot": "images/ss/blindspot-hosted-demo.jpg",
+    "screenshotMethod": "Actual cloud-browser JPEG capture; no pixels or numeric values edited; student browser/profile information not included.",
+    "studentSuppliedScreenshotAlsoReviewed": true
+  },
+  "noObservationWrites": true,
+  "noCertificateValidationBypass": true,
+  "ciObserved": {
+    "runId": 52842965826,
+    "status": "queued",
+    "conclusion": null,
+    "url": "https://github.com/elifertugrul777/GMT458-Final-Project-DiDE/actions/runs/52842965826"
+  },
+  "automaticRedeploymentVerifiedAtThisCheck": false
+}

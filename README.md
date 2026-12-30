@@ -5,7 +5,14 @@
 > Bildirim yoksa sorun da mı yok? Yoksa kayıtlı bir gözlem mi yok?
 
 Extension of [DiDE](https://github.com/banbar/GMT458-Final-Project-DiDE), based on upstream
-`6606e8573e9dc8b146c5650c2059bb7046ecaf59`. **Implemented and locally tested; hosted deployment and remaining submission evidence are still pending.**
+`6606e8573e9dc8b146c5650c2059bb7046ecaf59`. Implemented and locally tested, with a publicly hosted
+HTTPS demonstration. The public demo and the authenticated local PostGIS installation are separate.
+
+**[Open the HTTPS demo](https://elif-blindspot-demo.onrender.com/blindspot.html)**
+
+No Docker installation or DiDE account is needed to try the public demo. It uses labelled synthetic
+examples and temporary in-memory records, not the student's private local database. Do not enter
+personal or real field data. Demo records are lost when the service restarts or redeploys.
 
 Windows instructions: [START_HERE_TR.md](START_HERE_TR.md).
 Original documentation: [docs/README_UPSTREAM.md](docs/README_UPSTREAM.md).
@@ -81,22 +88,53 @@ GET `/history/B-1-2?topic=litter`, POST `/observations`.
 Only non-sensitive config is public in live mode; other routes require an active DiDE account.
 The demo has no account authentication because it is an isolated process without persistent user data.
 
-## Research grounding — Scopus verification pending
+## Research grounding
 
 1. Mair, L., & Ruete, A. (2016). *Explaining Spatial Variation in the Recording Effort of Citizen Science Data across Multiple Taxa.* PLOS ONE, 11(1), e0147796. https://doi.org/10.1371/journal.pone.0147796
    Motivation: recording effort is spatially uneven, and missing reports do not establish absence.
 2. Padilla-Pozo, Á., Bartumeus, F., Montalvo, T., Sanpera-Calbet, I., Valsecchi, A., & Palmer, J. R. B. (2024). *Assessing and correcting neighborhood socioeconomic spatial sampling biases in citizen science mosquito data collection.* Scientific Reports, 14, 22462. https://doi.org/10.1038/s41598-024-73416-6
    Motivation: reporting patterns can reflect participation effort as well as the underlying phenomenon.
+3. Mair, L., Harrison, P. J., Jönsson, M., Löbel, S., Nordén, J., Siitonen, J., Lämås, T., Lundström, A., & Snäll, T. (2017). *Evaluating citizen science data for forecasting species responses to national forest management.* Ecology and Evolution, 7(1), 368–378. https://doi.org/10.1002/ece3.2601
+   Motivation: citizen-science inference should be evaluated against independent systematic data;
+   BlindSpot therefore distinguishes user-reported observations from verified environmental truth.
 
-The publisher pages were checked. Individual **Scopus records have not been independently verified**;
-verify both through university access before submission. These biodiversity/vector-surveillance studies
+Two Scopus DOI/EID matches were verified in the author's public ORCID works metadata, whose source
+is explicitly **Scopus - Elsevier**: references 1 and 3. The subscription Scopus interface was not
+accessed. Reference 2 is additional publisher/author-confirmed context; its individual Scopus record
+was not independently checked. Source URLs and identifiers are in
+[reference verification](docs/REFERENCES_CHECK.md); indexing is not inferred from journal titles.
+These biodiversity/vector-surveillance studies
 motivate recording effort; they do not validate an inference of urban cleanliness or safety.
 BlindSpot does not implement their ecological models or claim to eliminate sampling bias.
 
 ## Verification and limitations
 
-See [docs/BLINDSPOT_VERIFICATION.md](docs/BLINDSPOT_VERIFICATION.md). Unit/HTTP tests do not prove
-full PostGIS operation, SMTP or deployment. GitHub Actions checks tests/build: **CI, not complete CD**.
+See [docs/BLINDSPOT_VERIFICATION.md](docs/BLINDSPOT_VERIFICATION.md). Unit/HTTP tests alone do not prove
+full PostGIS operation, SMTP or deployment. The manual local checks and hosted read-only checks below
+are separate evidence. GitHub Actions checks tests/build: **CI, not a verified CI-gated CD pipeline**.
+
+### Public HTTPS demonstration
+
+The student deployed `ac0a134e88828e110eb4697ae79c973140670705` to **Render Free** on
+31 December 2026 using `Dockerfile.blindspot` on branch `2220674019-blindspot`.
+The public service runs the Dockerfile's isolated demo command, not `index.js`.
+No `.env`, SMTP credential, local user account or local database was uploaded.
+
+Read-only external checks returned HTTP 200 for health, config, litter/30-day coverage and history.
+The health/config responses identify demo mode, and coverage contains 64 GeoJSON features.
+The browser loaded 64 grid paths, map tiles and the DEMO notice; no application console error was observed.
+See [deployment details](docs/HOSTED_DEMO.md) and [check record](docs/DEPLOYMENT_CHECK.json).
+These are availability/rendering checks, not a new JMeter test or proof of hosted persistence.
+
+![Public HTTPS demo with the DEMO notice and pilot grid](images/ss/blindspot-hosted-demo.jpg)
+
+*Actual browser render of the public site. Labelled examples, not field-survey findings.
+The student's submitted browser screenshot independently showed the same demo and grid.*
+
+Free hosting may sleep after inactivity, so the first request can be slow. This is not an always-on
+production service. The first deployment is verified; automatic redeployment after a later push
+has not yet been demonstrated. The latest observed GitHub Actions run was queued for a runner,
+not reported as passed. Render deployment success must not be confused with CI test success.
 
 ### Local functional checks
 
@@ -140,16 +178,44 @@ This is not a fabricated terminal output or a screenshot of a publicly hosted ap
 - Write throttling is best-effort/in-process; multi-instance operation needs shared controls.
 - This extension is not a security audit of the entire upstream application.
 
+## AI assistance and learning notes
+
+AI assisted with feature implementation, tests, troubleshooting and documentation. The following
+notes summarize the actual work and checks, rather than treating generated output as proof:
+
+- **Local versus hosted runtime:** Docker runs the application and its dependencies separately from
+  Windows. A successful container does not mean `express` is installed for a Windows-host `npm test`.
+  The host attempt failed on missing modules; the Docker test run passed 43/43.
+- **Account and mail flow:** SMTP connection verification does not create a DiDE account or prove mail
+  delivery. Registration, actual mailbox delivery, clicking the verification link and ordinary login
+  were checked separately. An unknown address cannot receive an account-verification resend.
+- **Configuration errors:** Docker initially stopped because `EVENT_TYPE_VALIDITY_UNITS` was missing.
+  The documented setting was supplied; rebuilding a container alone does not repair missing config.
+- **Evidence and limits:** The local JMeter CSVs were checked independently (660 successful samples).
+  Loopback timing is not hosted-site performance. Percentile estimators can differ, and a lower
+  second-run mean does not prove an optimization.
+- **Private versus public data:** `.env`, app passwords and backup folders stay private. The public
+  hosted demo is not the authenticated local database; it intentionally resets temporary data.
+
+Examples of actual troubleshooting messages supplied to AI included “gelmedi mail”,
+“daha kayıt olmadım”, and the `Cannot find module 'express'` test output. The work also included
+manual inspection of the map/history, e-mail verification and GitHub changes before committing.
+This is an AI-assisted technical summary, not a claim of an independently written personal reflection.
+
 ## Submission status
 
 - Application/test screenshots under `/images/ss`, with TEST and demo records clearly distinguished
   from real observations. A real field campaign is not claimed.
 - Local JMeter measurements, CSV files and dashboard captures are now in `/performance` and
   `/images/ss`. Inherited Artillery outputs are **not Elif's tests**.
-- Persistent authenticated AWS/Render-like deployment, HTTPS and actual deploy stage in CI/CD.
-- Development was pushed on `2220674019-blindspot`; opening the upstream PR and confirming
-  its checks remain separate steps. The latest remote CI result is not assumed from local passes.
-- Student-written AI reflection (≤1 page), actual prompts and an honest explanation of assistance.
-  AI helped implement code, tests and documentation; do not describe it as spelling-only help.
+- The isolated demo is hosted on Render over HTTPS. Full authenticated PostGIS operation was tested
+  locally; a persistent authenticated cloud deployment is **not** claimed.
+- The first Render deployment succeeded. A CI-controlled deploy job and automatic-redeploy evidence
+  are not yet verified; the initial hosted success is not a substitute for them.
+- Development is on `2220674019-blindspot`. The [upstream comparison/PR entry](https://github.com/banbar/GMT458-Final-Project-DiDE/compare/main...elifertugrul777:2220674019-blindspot?expand=1)
+  leads to the contribution review workflow. Acceptance/merge is controlled by the upstream
+  maintainer, not assumed here. The latest remote CI result is not inferred from local passes.
+- Per the student's report of the instructor's updated instruction, a separate AI-reflection file
+  is not included. The short assistance/learning summary above is retained at the student's request.
 
-This README is a development report draft to update with actual evidence before final submission.
+This report distinguishes verified evidence, synthetic demonstrations and the remaining limitations.
