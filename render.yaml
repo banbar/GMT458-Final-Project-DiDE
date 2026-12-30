@@ -8,14 +8,7 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeployTrigger: checksPass
-    # Use the assigned HTTPS origin and a stable, DiDE-compatible email key.
-    # Render creates both secrets once and keeps them across deployments.
-    dockerCommand: >-
-      /bin/sh -ec 'export CORS_ORIGIN="${RENDER_EXTERNAL_URL:?}";
-      seed="${DIDE_EMAIL_KEY_SEED:?}";
-      key=$(printf "%s" "$seed" | tr "/" "_");
-      export EMAIL_ENCRYPTION_KEY="DiDE-0123456789-$key";
-      exec node index.js'
+    dockerCommand: node --require ./docs/render-env.cjs index.js
     envVars:
       - key: DATABASE_URL
         fromDatabase:
