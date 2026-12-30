@@ -1,0 +1,67 @@
+# Full-stack Docker Compose for DiDe-GreenScale (v2) — App + PostGIS
+# Run with: docker compose -f docker-compose.app.yml up -d --build
+
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: dide-postgis
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - dide_pgdata:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./docs/initial_setup/2_greenscale_indexes.sql:/docker-entrypoint-initdb.d/02_greenscale_indexes.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-dide_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ozgeozdmr/dide-greenscale:latest
+    container_name: dide-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: ${PORT:-3000}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-postgres}
+      PGDATABASE: ${PGDATABASE:-dide_db}
+      PGPOOL_MAX: ${PGPOOL_MAX:-50}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      SITE_TITLE: ${SITE_TITLE:-EcoDiDeloji}
+      SITE_LOGO_URL: ${SITE_LOGO_URL:-/DiDe-Logo.png}
+      DEFAULT_LANG: ${DEFAULT_LANG:-TR}
+      MAP_INITIAL_LAT: ${MAP_INITIAL_LAT:-39.8656}
+      MAP_INITIAL_LNG: ${MAP_INITIAL_LNG:-32.7339}
+      MAP_INITIAL_ZOOM: ${MAP_INITIAL_ZOOM:-13}
+      CASE_STUDY: ${CASE_STUDY:-Milano}
+      restrictGNSS: ${restrictGNSS:-false}
+      OPEN_DATA: ${OPEN_DATA:-true}
+      OSRM_AUTOSTART: "false"
+      EVENT_TYPE_VALIDITY_UNITS: ${EVENT_TYPE_VALIDITY_UNITS:-days;months;seconds}
+      LICENSE_CITIZEN: ${LICENSE_CITIZEN:-citizen_license.txt}
+      LICENSE_EXPERT: ${LICENSE_EXPERT:-expert_license.txt}
+      LICENSE_SUPERVISOR: ${LICENSE_SUPERVISOR:-expert_license.txt}
+    volumes:
+      - dide_uploads:/app/public/uploads
+
+volumes:
+  dide_pgdata:
+  dide_uploads:

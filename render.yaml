@@ -1,0 +1,57 @@
+# Render Blueprint for DiDe-GreenScale (v2) — Automatic HTTPS/SSL
+databases:
+  - name: dide-greenscale-db
+    plan: free
+    databaseName: dide_db
+    user: dide_user
+
+services:
+  - type: web
+    name: dide-greenscale
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dide-greenscale-db
+          property: connectionString
+      - key: PGSSL
+        value: "true"
+      - key: PGPOOL_MAX
+        value: "20"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EMAIL_ENCRYPTION_KEY
+        generateValue: true
+      - key: SITE_TITLE
+        value: "EcoDiDeloji"
+      - key: SITE_LOGO_URL
+        value: "/DiDe-Logo.png"
+      - key: DEFAULT_LANG
+        value: "TR"
+      - key: MAP_INITIAL_LAT
+        value: "39.8656"
+      - key: MAP_INITIAL_LNG
+        value: "32.7339"
+      - key: MAP_INITIAL_ZOOM
+        value: "13"
+      - key: CASE_STUDY
+        value: "Milano"
+      - key: restrictGNSS
+        value: "false"
+      - key: OPEN_DATA
+        value: "true"
+      - key: OSRM_AUTOSTART
+        value: "false"
+      - key: EVENT_TYPE_VALIDITY_UNITS
+        value: "days;months;seconds"
+      - key: LICENSE_CITIZEN
+        value: "citizen_license.txt"
+      - key: LICENSE_EXPERT
+        value: "expert_license.txt"
+      - key: LICENSE_SUPERVISOR
+        value: "expert_license.txt"

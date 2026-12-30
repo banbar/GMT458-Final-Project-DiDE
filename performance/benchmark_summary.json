@@ -1,0 +1,98 @@
+{
+  "before": {
+    "overall": {
+      "total_requests": 1800,
+      "duration_sec": 4.95,
+      "avg_ms": 5.4,
+      "p95_ms": 13.0,
+      "throughput_rps": 363.86,
+      "error_pct": 0.0
+    },
+    "endpoints": {
+      "GET /api/eco/explore (ST_DWithin + 100m Dup)": {
+        "count": 450,
+        "avg_ms": 6.33,
+        "median_ms": 4.0,
+        "p95_ms": 14.0,
+        "max_ms": 75.0,
+        "error_pct": 0.0,
+        "throughput_rps": 90.96
+      },
+      "GET /api/eco/grid (1x-3x Hexagonal Grid)": {
+        "count": 450,
+        "avg_ms": 5.54,
+        "median_ms": 4.0,
+        "p95_ms": 12.0,
+        "max_ms": 52.0,
+        "error_pct": 0.0,
+        "throughput_rps": 90.96
+      },
+      "GET /api/eco/profile (Avatars & 5 Badges)": {
+        "count": 450,
+        "avg_ms": 5.94,
+        "median_ms": 5.0,
+        "p95_ms": 13.0,
+        "max_ms": 42.0,
+        "error_pct": 0.0,
+        "throughput_rps": 90.96
+      },
+      "GET /api/health": {
+        "count": 450,
+        "avg_ms": 3.78,
+        "median_ms": 3.0,
+        "p95_ms": 10.0,
+        "max_ms": 18.0,
+        "error_pct": 0.0,
+        "throughput_rps": 90.96
+      }
+    }
+  },
+  "after": {
+    "overall": {
+      "total_requests": 1800,
+      "duration_sec": 4.9,
+      "avg_ms": 3.9,
+      "p95_ms": 9.0,
+      "throughput_rps": 367.5,
+      "error_pct": 0.0
+    },
+    "endpoints": {
+      "GET /api/eco/explore (ST_DWithin + 100m Dup)": {
+        "count": 450,
+        "avg_ms": 3.51,
+        "median_ms": 3.0,
+        "p95_ms": 8.0,
+        "max_ms": 43.0,
+        "error_pct": 0.0,
+        "throughput_rps": 91.87
+      },
+      "GET /api/eco/grid (1x-3x Hexagonal Grid)": {
+        "count": 450,
+        "avg_ms": 4.44,
+        "median_ms": 4.0,
+        "p95_ms": 9.0,
+        "max_ms": 14.0,
+        "error_pct": 0.0,
+        "throughput_rps": 91.87
+      },
+      "GET /api/eco/profile (Avatars & 5 Badges)": {
+        "count": 450,
+        "avg_ms": 4.71,
+        "median_ms": 4.0,
+        "p95_ms": 11.0,
+        "max_ms": 15.0,
+        "error_pct": 0.0,
+        "throughput_rps": 91.87
+      },
+      "GET /api/health": {
+        "count": 450,
+        "avg_ms": 2.92,
+        "median_ms": 2.0,
+        "p95_ms": 7.0,
+        "max_ms": 13.0,
+        "error_pct": 0.0,
+        "throughput_rps": 91.87
+      }
+    }
+  }
+}
