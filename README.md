@@ -55,7 +55,7 @@ The implementation includes:
 - Integration with the existing DiDe photo-upload mechanism.
 - A migration script at **`migrations/review_photos.sql`**.
 
-![ReView before and after photo slider](docs/img/rewiev-demo.jpeg)
+![ReView before and after photo slider](docs/img/review-demo.jpeg)
 
 *Figure 2. Local ReView test showing the original event photo and a follow-up image in the comparison slider.*
 
