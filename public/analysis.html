@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiDE | Mekânsal ve Zamansal Analiz</title>
+
+<link rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+header {
+    background: #16324f;
+    color: white;
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+header h2 { margin: 0; }
+
+header a {
+    color: white;
+    text-decoration: none;
+    border: 1px solid #ffffff70;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.container { padding: 22px; }
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.card, .panel {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.card span { color: #64748b; }
+
+.card strong {
+    display: block;
+    font-size: 34px;
+    color: #2563eb;
+    margin-top: 10px;
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: end;
+    margin-bottom: 18px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 150px;
+    gap: 8px;
+}
+
+label { font-size: 14px; font-weight: bold; }
+
+input, select {
+    padding: 11px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+button {
+    border: none;
+    border-radius: 7px;
+    padding: 12px 17px;
+    background: #2563eb;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover { filter: brightness(.9); }
+
+.secondary {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+#map {
+    height: 480px;
+    border-radius: 10px;
+    margin-top: 14px;
+}
+
+.charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.chart-body {
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.bar-row {
+    display: grid;
+    grid-template-columns: 145px 1fr 30px;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+    font-size: 13px;
+}
+
+.bar-track {
+    background: #eef2f7;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 19px;
+    border-radius: 5px;
+}
+
+#status {
+    color: #475569;
+    font-size: 14px;
+    margin-top: 12px;
+}
+
+@media (max-width: 750px) {
+    .stats { grid-template-columns: 1fr; }
+    .charts { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+    .container { padding: 12px; }
+    #map { height: 380px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>DiDE | Mekânsal ve Zamansal Analiz</h2>
+    <a href="/">Ana Haritaya Dön</a>
+</header>
+
+<div class="container">
+
+    <div class="stats">
+        <div class="card">
+            <span>Toplam Olay</span>
+            <strong id="total">—</strong>
+        </div>
+
+        <div class="card">
+            <span>Filtrelenen Olay</span>
+            <strong id="filtered">—</strong>
+        </div>
+
+        <div class="card">
+            <span>Olay Kategorisi</span>
+            <strong id="categoryCount">—</strong>
+        </div>
+    </div>
+
+    <div class="panel">
+
+        <div class="filters">
+            <div class="field">
+                <label for="startDate">Başlangıç Tarihi</label>
+                <input type="date" id="startDate">
+            </div>
+
+            <div class="field">
+                <label for="endDate">Bitiş Tarihi</label>
+                <input type="date" id="endDate">
+            </div>
+
+            <div class="field">
+                <label for="eventType">Olay Kategorisi</label>
+                <select id="eventType">
+                    <option value="">Tüm Kategoriler</option>
+                </select>
+            </div>
+
+            <button id="apply">Sorgula</button>
+            <button id="reset" class="secondary">Temizle</button>
+        </div>
+
+        <button id="selectArea">Mekânsal Alan Seç</button>
+        <button id="clearArea" class="secondary">Alanı Kaldır</button>
+
+        <div id="status" aria-live="polite">Veriler yükleniyor...</div>
+
+        <div id="map"></div>
+
+    </div>
+
+    <div class="charts">
+        <div class="panel">
+            <h3>Olay Türlerine Göre Dağılım</h3>
+            <div id="categoryChart" class="chart-body"></div>
+        </div>
+
+        <div class="panel">
+            <h3>Tarihlere Göre Olay Sayısı</h3>
+            <div id="dateChart" class="chart-body"></div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const el = id => document.getElementById(id);
+
+const map = L.map('map').setView([39.87, 32.734], 15);
+
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+}).addTo(map);
+
+const markers = L.layerGroup().addTo(map);
+
+const colors = [
+    '#2563eb',
+    '#16a34a',
+    '#ea580c',
+    '#9333ea',
+    '#dc2626'
+];
+
+let bbox = null;
+let rectangle = null;
+let selecting = false;
+let firstPoint = null;
+let requestId = 0;
+
+const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Istanbul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+});
+
+function eventColor(event) {
+    return colors[
+        Math.abs(Number(event.event_type_id) || 0) % colors.length
+    ];
+}
+
+async function getEvents(params = new URLSearchParams()) {
+    const response = await fetch('/api/events_all?' + params, {
+        credentials: 'same-origin',
+        cache: 'no-store'
+    });
+
+    if (!response.ok) {
+        throw new Error('API hatası: ' + response.status);
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data)) {
+        throw new Error('Beklenmeyen API yanıtı');
+    }
+
+    return data;
+}
+
+function renderMarkers(events) {
+    markers.clearLayers();
+
+    events.forEach(event => {
+        if (event.latitude == null || event.longitude == null) return;
+
+        const lat = Number(event.latitude);
+        const lng = Number(event.longitude);
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const marker = L.circleMarker([lat, lng], {
+            radius: 7,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: eventColor(event),
+            fillOpacity: 0.9
+        });
+
+        const popup = document.createElement('div');
+        popup.textContent =
+            (event.event_type_name || 'Bilinmeyen kategori') +
+            ' | ' + (event.description || '');
+
+        marker.bindPopup(popup);
+        markers.addLayer(marker);
+    });
+}
+
+function renderChart(id, entries) {
+    const chart = el(id);
+    chart.replaceChildren();
+
+    if (!entries.length) {
+        chart.textContent = 'Sorgu sonucunda olay bulunamadı.';
+        return;
+    }
+
+    const max = Math.max(...entries.map(item => item[1]), 1);
+
+    entries.forEach(([name, count], index) => {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+
+        const label = document.createElement('span');
+        label.textContent = name;
+
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+
+        const bar = document.createElement('div');
+        bar.className = 'bar-fill';
+        bar.style.width = (count / max * 100) + '%';
+        bar.style.background = colors[index % colors.length];
+
+        const value = document.createElement('span');
+        value.textContent = count;
+
+        track.append(bar);
+        row.append(label, track, value);
+        chart.append(row);
+    });
+}
+
+function renderStatistics(events) {
+    const categories = new Map();
+    const dates = new Map();
+
+    events.forEach(event => {
+        const type = event.event_type_name || 'Bilinmeyen';
+
+        categories.set(type, (categories.get(type) || 0) + 1);
+
+        if (event.created_at) {
+            const date = new Date(event.created_at);
+
+            if (!isNaN(date.getTime())) {
+                const day = dateFormatter.format(date);
+                dates.set(day, (dates.get(day) || 0) + 1);
+            }
+        }
+    });
+
+    el('filtered').textContent = events.length;
+    el('categoryCount').textContent = categories.size;
+
+    renderChart('categoryChart', [...categories.entries()]);
+
+    renderChart('dateChart', [...dates.entries()].sort(
+        (a, b) => a[0].localeCompare(b[0])
+    ));
+}
+
+async function applyFilters() {
+    const current = ++requestId;
+    const params = new URLSearchParams();
+
+    const start = el('startDate').value;
+    const end = el('endDate').value;
+    const type = el('eventType').value;
+
+    if (start && end && start > end) {
+        el('status').textContent = 'Tarih aralığı geçersiz.';
+        return;
+    }
+
+    if (start) params.set('startDate', start);
+    if (end) params.set('endDate', end);
+    if (type) params.set('eventType', type);
+    if (bbox) params.set('bbox', bbox.join(','));
+
+    el('status').textContent = 'Sorgulanıyor...';
+
+    try {
+        const events = await getEvents(params);
+
+        if (current !== requestId) return;
+
+        renderMarkers(events);
+        renderStatistics(events);
+
+        el('status').textContent =
+            events.length + ' olay bulundu.';
+
+    } catch (error) {
+        if (current !== requestId) return;
+
+        el('status').textContent =
+            error.message + ' - Önceki sonuçlar gösteriliyor.';
+    }
+}
+
+function clearSelection() {
+    bbox = null;
+    selecting = false;
+    firstPoint = null;
+
+    if (rectangle) {
+        map.removeLayer(rectangle);
+        rectangle = null;
+    }
+
+    map.getContainer().style.cursor = '';
+}
+
+el('selectArea').onclick = () => {
+    clearSelection();
+
+    selecting = true;
+    map.getContainer().style.cursor = 'crosshair';
+
+    el('status').textContent =
+        'Haritada dikdörtgenin ilk köşesine tıklayın.';
+};
+
+map.on('click', e => {
+    if (!selecting) return;
+
+    if (!firstPoint) {
+        firstPoint = e.latlng;
+        el('status').textContent =
+            'Şimdi karşı köşeye tıklayın.';
+        return;
+    }
+
+    const bounds = L.latLngBounds(firstPoint, e.latlng);
+
+    bbox = [
+        bounds.getWest(),
+        bounds.getSouth(),
+        bounds.getEast(),
+        bounds.getNorth()
+    ];
+
+    if (bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) {
+        firstPoint = null;
+        el('status').textContent =
+            'Geçerli bir alan için iki farklı köşe seçin.';
+        return;
+    }
+
+    rectangle = L.rectangle(bounds, {
+        color: '#2563eb',
+        weight: 2,
+        fillOpacity: 0.12
+    }).addTo(map);
+
+    selecting = false;
+    firstPoint = null;
+    map.getContainer().style.cursor = '';
+
+    applyFilters();
+});
+
+el('apply').onclick = applyFilters;
+
+el('clearArea').onclick = () => {
+    clearSelection();
+    applyFilters();
+};
+
+el('reset').onclick = () => {
+    el('startDate').value = '';
+    el('endDate').value = '';
+    el('eventType').value = '';
+
+    clearSelection();
+    applyFilters();
+};
+
+async function init() {
+    try {
+        const events = await getEvents();
+
+        el('total').textContent = events.length;
+
+        const types = new Map();
+
+        events.forEach(event => {
+            if (event.event_type_id != null) {
+                types.set(event.event_type_id, event.event_type_name);
+            }
+        });
+
+        types.forEach((name, id) => {
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = name || 'Kategori ' + id;
+
+            el('eventType').append(option);
+        });
+
+        renderMarkers(events);
+        renderStatistics(events);
+
+        el('status').textContent =
+            events.length + ' olay yüklendi.';
+
+    } catch (error) {
+        el('status').textContent = error.message;
+    }
+}
+
+init();
+</script>
+
+</body>
+</html>

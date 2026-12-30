@@ -4755,43 +4755,123 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
 
     const myId = req.user?.id || 0;
     const myUser = req.user?.username || '';
-    
-    const r = await pool.query(
-      `
-      SELECT
-        o.event_id,
-        o.latitude,
-        o.longitude,
-        o.event_type AS event_type_id,
-        l.event_type_name     AS event_type_name,
-        l.event_type_name_translations AS event_type_name_translations,
-        l."public_"      AS event_type_public,
-        COALESCE(l.time_dependent, false) AS event_type_time_dependent,
-        l.valid_time          AS event_type_valid_time,
-        o.description,
-        o.direction,
-        o.created_by_id              AS created_by_id,
-        o.created_by_name            AS created_by_username,
-        o.created_by_role_name       AS created_by_role_name,
-        o.created_at,
-        o.updated_by_name,
-        o.updated_by_role_name,
-        o.photo_urls,
-        o.video_urls,
-        COALESCE(o.num_agrees, 0) AS num_agrees,
-        EXISTS (SELECT 1 FROM public.agrees a
-                 WHERE a.event_id = o.event_id
-                   AND a.agreed_user_id = $3::int
-                   AND a.agree_removed_date IS NULL) AS i_agreed,
-        ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
-        ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
-      FROM event o
-      LEFT JOIN event_type l ON l.event_type_id = o.event_type
-      WHERE COALESCE(o.active, true) = true
-      ORDER BY o.event_id DESC
-      `,
-      [myId, myUser, myId]
-    );
+    // Spatial and temporal event analysis
+const { startDate, endDate, eventType, bbox } = req.query;
+const params = [myId, myUser, myId];
+const filters = [];
+
+const validDate = v => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    return false;
+  }
+  const d = new Date(v);
+  return !isNaN(d.getTime()) &&
+    d.toISOString().slice(0, 10) === v;
+};
+
+if (startDate !== undefined) {
+  if (!validDate(startDate)) {
+    return res.status(400).json({error: 'invalid_start_date'});
+  }
+
+  params.push(startDate);
+  filters.push(
+    `o.created_at >= ($${params.length}::date::timestamp AT TIME ZONE 'Europe/Istanbul')`
+  );
+}
+
+if (endDate !== undefined) {
+  if (!validDate(endDate)) {
+    return res.status(400).json({error: 'invalid_end_date'});
+  }
+
+  params.push(endDate);
+  filters.push(
+    `o.created_at < (($${params.length}::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul')`
+  );
+}
+
+if (startDate && endDate && startDate > endDate) {
+  return res.status(400).json({error: 'invalid_date_range'});
+}
+
+if (eventType !== undefined) {
+  if (typeof eventType !== 'string' ||
+      !/^\d+$/.test(eventType) ||
+      Number(eventType) < 1 ||
+      Number(eventType) > 2147483647) {
+    return res.status(400).json({error: 'invalid_event_type'});
+  }
+
+  params.push(Number(eventType));
+  filters.push(`o.event_type = $${params.length}`);
+}
+
+if (bbox !== undefined) {
+  const b = typeof bbox === 'string'
+    ? bbox.split(',').map(v => v.trim() === '' ? NaN : Number(v))
+    : [];
+
+  if (b.length !== 4 ||
+      !b.every(Number.isFinite) ||
+      b[0] < -180 || b[2] > 180 ||
+      b[1] < -90 || b[3] > 90 ||
+      b[0] >= b[2] || b[1] >= b[3]) {
+    return res.status(400).json({error: 'invalid_bbox'});
+  }
+
+  const i = params.length + 1;
+  params.push(...b);
+
+  filters.push(`
+    ST_Intersects(
+      o.geom,
+      ST_MakeEnvelope($${i}, $${i+1}, $${i+2}, $${i+3}, 4326)
+    )
+  `);
+}
+const r = await pool.query(
+  `
+  SELECT
+    o.event_id,
+    o.latitude,
+    o.longitude,
+    o.event_type AS event_type_id,
+    l.event_type_name AS event_type_name,
+    l.event_type_name_translations AS event_type_name_translations,
+    l."public_" AS event_type_public,
+    COALESCE(l.time_dependent, false) AS event_type_time_dependent,
+    l.valid_time AS event_type_valid_time,
+    o.description,
+    o.direction,
+    o.created_by_id AS created_by_id,
+    o.created_by_name AS created_by_username,
+    o.created_by_role_name AS created_by_role_name,
+    o.created_at,
+    o.updated_by_name,
+    o.updated_by_role_name,
+    o.photo_urls,
+    o.video_urls,
+    COALESCE(o.num_agrees, 0) AS num_agrees,
+    EXISTS (
+      SELECT 1
+      FROM public.agrees a
+      WHERE a.event_id = o.event_id
+        AND a.agreed_user_id = $3::int
+        AND a.agree_removed_date IS NULL
+    ) AS i_agreed,
+    ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
+    ((o.created_by_id = $1) OR
+     (o.created_by_name = $2)) AS is_mine
+  FROM event o
+  LEFT JOIN event_type l
+    ON l.event_type_id = o.event_type
+  WHERE COALESCE(o.active, true) = true
+  ${filters.length ? 'AND ' + filters.join(' AND ') : ''}
+  ORDER BY o.event_id DESC
+  `,
+  params
+);
 
     let rows = r.rows.map((row) => {
       const mapped = {
