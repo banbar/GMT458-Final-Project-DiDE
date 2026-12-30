@@ -1,819 +1,165 @@
-# DiDe
+# GMT458 Final Project — SafeRoute & ReView
 
-<div align="center">
+**Student ID:** 2220674004  
+**Course:** GMT458 — Web GIS  
+**Case study:** Hacettepe University, Beytepe Campus, Ankara, Türkiye  
+**Development branch:** `2220674004-dide-improvements`
 
-![DiDe Logo](https://img.shields.io/badge/DiDe-Location--Based%20Reporting%20Platform-blue?style=for-the-badge)
+[**Live DiDe Demo (Render)**](https://gmt458-final-project-dide-8xww.onrender.com) · [**Pull Request #8**](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE/pull/8) · [**Project Repository**](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE)
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-13+-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.x-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
+## About My Project
 
-**An open-source, location-based event reporting and monitoring platform built on PostgreSQL/PostGIS. Users submit reports via web or mobile, and administrators track and manage them through an interactive map interface.**
+For the GMT458 final project, I worked on **DiDe**, an existing location-based reporting application built with Leaflet, Node.js and PostgreSQL/PostGIS. Rather than creating a new mapping platform from scratch, I wanted to add features that make the reported events more useful to people using the map.
 
-[Features](#features) •
-[Quick Start (Localhost)](#quick-start--localhost) •
-[Production Deployment (Ubuntu)](#production-deployment--ubuntu-server) •
-[Data Integration](#data-integration--case-study) •
-[WFS Service](#wfs-service-setup) •
-[Environment Variables](#environment-variables)
+My two main contributions are **SafeRoute**, which warns users about reported problems near a calculated route, and **ReView**, which makes it possible to compare an event's original photograph with a later follow-up image. I also worked on testing, containerization, documentation and a public cloud deployment.
 
-</div>
+| Area | My contribution |
+|---|---|
+| **SafeRoute** | Route proximity checks and visible event warnings |
+| **ReView** | Before/after image slider, upload API and database integration |
+| **Docker & OSRM** | Local application and routing environment |
+| **Testing** | Functional tests and JMeter performance measurements |
+| **GitHub Actions** | Automated dependency installation and JavaScript checks |
+| **Render** | Docker deployment, cloud PostgreSQL/PostGIS and HTTPS access |
 
+## 1. SafeRoute — Warnings Along a Route
 
----
----
+I added SafeRoute because an event reported on the map can be especially relevant when someone is planning to pass through that area. The feature checks the distance between the calculated OSRM route and the active events displayed in DiDe.
 
-## Table of Contents
+The workflow is straightforward:
 
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [System Requirements](#system-requirements)
-- [Environment Variables](#environment-variables)
-- [Quick Start (Localhost)](#quick-start--localhost)
-- [Adding Supervisors and Users](#adding-supervisors-and-users)
-- [Production Deployment (Ubuntu Server)](#production-deployment--ubuntu-server)
-- [Data Integration (Case Study)](#data-integration--case-study)
-- [WFS Service Setup](#wfs-service-setup)
-- [Security](#security)
-- [Project Structure](#project-structure)
+1. The user calculates a route using OSRM.
+2. SafeRoute reads the route geometry and available reported events.
+3. Events approximately **50 metres or less** from the route are identified.
+4. Nearby reports are highlighted with **orange markers**, and a warning displays the number of relevant reports.
 
----
+This lets users notice reported issues, such as a damaged sidewalk, before following the route. The warnings reflect **user-submitted reports**; they are not independently verified hazards. SafeRoute also **does not automatically generate a safer alternative route**.
 
-## Features
+![SafeRoute route and warning demonstration](docs/img/saferoute-demo.jpeg)
 
-**Map-Based Event Management** — Interactive map using Leaflet.js, report submission by clicking on the map or using live location, marker clustering.
+*Figure 1. SafeRoute tested locally: a calculated route, nearby reported events and the warning notification.*
 
-**Multimedia Support** — Photo/video upload, direct camera capture, video recording, lightbox preview.
+**Implementation notes:** The feature uses OSRM route coordinates, events retrieved from `/api/events_all`, point-to-route distance checks and Leaflet markers. It was tested in the local environment with the OSRM services running.
 
-**Voice Input** — Voice descriptions using the Web Speech API.
+## 2. ReView — Before/After Photo Comparison
 
-**Role-Based Access Control** — User (submit reports), Supervisor (manage all reports, event types, users, and existing data integration).
+My second feature, ReView, focuses on what happens **after** an event has been reported. A single photo shows the original situation, but it may be useful to compare it with a later image of the same place.
 
-**Filtering & Export** — Filter by date range, event type, user, email domain; GeoJSON export.
+With ReView, a user can open a reported event and compare its original image with a follow-up photograph using an interactive slider. Moving the slider makes differences between the two photos easier to inspect.
 
-**Multi-Language Support** — Dynamic language system (default language configurable via `.env`; TR, EN, IT and more can be added).
+The implementation includes:
 
-**Existing Data Integration** — Display existing geographic data from PostgreSQL (buildings, roads, etc.) on the map as Public or Private layers.
+- An interactive **before/after comparison slider** in the web interface.
+- A separate PostgreSQL **`review_photos`** table for follow-up photo records.
+- Authenticated **GET and POST `/api/review/:id`** endpoints.
+- Integration with the existing DiDe photo-upload mechanism.
+- A migration script at **`migrations/review_photos.sql`**.
 
-**Aggregation Layer** — Hexagonal grid-based region selection and region-based event management.
+![ReView before and after photo slider](docs/img/rewiev-demo.jpeg)
 
-**Raster Layer Support** — Display GeoTIFF files as background layers on the map.
+*Figure 2. Local ReView test showing the original event photo and a follow-up image in the comparison slider.*
 
-**Security** — JWT tokens, 2FA/TOTP, email verification, bcrypt password hashing, XSS and SQL injection protection.
+The comparison makes changes easier to see, but a follow-up photograph alone **does not prove that a reported issue has been resolved**.
 
----
+## 3. Development Environment
 
-## Tech Stack
+The project was developed and tested using the following technologies:
 
-| Category | Technology |
-|----------|-----------|
-| Backend | Node.js, Express.js |
-| Database | PostgreSQL + PostGIS |
-| Authentication | JWT, bcrypt, Speakeasy (TOTP) |
-| Frontend | Vanilla JavaScript, Bootstrap 5, Leaflet.js |
-| Email | Nodemailer |
-| File Handling | Multer |
+| Component | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript, Leaflet |
+| Backend | Node.js, Express |
+| Spatial database | PostgreSQL, PostGIS |
+| Routing | OSRM (car, bicycle and pedestrian services locally) |
+| Containerization | Docker, Docker Compose |
+| Performance tests | Apache JMeter 5.6.3 |
+| CI | GitHub Actions |
+| Hosting | Render |
 
----
+I used PostgreSQL/PostGIS to work with the spatial events and ReView records, and Docker Compose to bring up the local OSRM routing services. Having a reproducible local environment made it easier to test both the route warnings and photo comparison without relying on the cloud deployment.
 
-## System Requirements
+### Local setup notes
 
-### For Localhost (Local Development)
-
-- **Node.js** v18 or higher (v22+ recommended)
-- **PostgreSQL** v13 or higher + **PostGIS** extension
-- **npm**
-- **pgAdmin 4** — Required for running SQL queries on your local machine. Download from [pgadmin.org](https://www.pgadmin.org/download/).
-- **OS:** Windows, Linux, or macOS
-
-> **Note for localhost users:** All SQL operations in this guide (creating databases, running table scripts, adding data) are performed through the **pgAdmin 4** graphical interface. Instructions below describe exactly where to click in pgAdmin 4.
-
-### For Production (Ubuntu Server)
-
-- **Ubuntu** 22.04 or 24.04 LTS
-- **A registered domain name** — Required to obtain an SSL certificate. Without a domain, HTTPS/SSL cannot be configured.
-- All other dependencies (Node.js, PostgreSQL, Nginx, etc.) are installed automatically by the setup script.
-
-> **Note for production users:** All SQL operations on Ubuntu Server are performed through the **terminal** (psql command-line tool). There is no graphical interface on the server.
-
-#### PostgreSQL Installation (Localhost only)
-
-**Linux (Ubuntu/Debian):**
-```bash
-sudo apt update
-sudo apt install postgresql postgresql-contrib postgis
-sudo systemctl start postgresql
-sudo systemctl enable postgresql
-```
-
-**macOS:**
-```bash
-brew install postgresql postgis
-brew services start postgresql
-```
-
-**Windows:** Download and install from [postgresql.org](https://www.postgresql.org/download/windows/). Install PostGIS via Stack Builder.
-
-#### pgAdmin 4 Installation (Localhost only)
-
-Download and install pgAdmin 4 from [pgadmin.org/download](https://www.pgadmin.org/download/). It is available for Windows, macOS, and Linux.
-
-After installation, open pgAdmin 4 and connect to your local PostgreSQL server:
-1. In the left panel, right-click **Servers** → **Register** → **Server**
-2. Under the **General** tab, give it a name (e.g. `Local`)
-3. Under the **Connection** tab: Host = `127.0.0.1`, Port = `5432`, Username = `postgres`
-4. Enter your PostgreSQL password and click **Save**
-
----
-
-## Environment Variables
-
-Create a `.env` file in the project root directory. Parameters marked as **hardcoded** do not need to be added to `.env` — they are set automatically in the application code.
-
-```env
-# ── SERVER ──
-PORT=3000                                          # Port the application runs on
-                                                   # Example: PORT=3000
-CORS_ORIGIN=http://localhost:3000                  # Comma-separated list of allowed frontend origins
-                                                   # Example (production): CORS_ORIGIN=https://yourdomain.com
-
-# ── POSTGRESQL DATABASE ──
-PGUSER=postgres                                    # PostgreSQL username
-PGPASSWORD=your_password                           # Enter your PostgreSQL password
-PGDATABASE=dide_db                                 # Enter your Name of the database
-PGPOOL_MAX=150                                     # Max number of DB connections in the pool
-                                                   
-
-# ── JWT SECURITY ──
-JWT_SECRET=dev-secret                              # Secret key used to sign JWT tokens — must be a long random string in production
-                                                   #You can write whatever you want in this section, but write something that's not easily guessable.
-                                                   # Example: JWT_SECRET=xK9#mP2$qL8vRn5wYz
-# ── EMAIL VERIFICATION ──
-VERIFY_EMAIL_TEXT=terms_conditions.html            # HTML file displayed during email verification
-                                                   # Example: VERIFY_EMAIL_TEXT=terms_conditions.html
-# ── SMTP EMAIL ──
-SMTP_HOST=smtp.gmail.com                           # SMTP server hostname
-SMTP_PORT=587                                      
-SMTP_USER=your@gmail.com                           # Enter Sender email address
-SMTP_PASS=app_password                             # SMTP password or Gmail App Password  Example: SMTP_PASS=abcdefghijklmnop
-SMTP_FROM_NAME=DiDe                                # Display name shown in the From field of outgoing emails
-SMTP_FROM_EMAIL=your@gmail.com                     # Enter the same Sender email address
-                                                  
-# ── SITE SETTINGS ──
-SITE_TITLE=DiDe                                    # Browser tab title and page heading
-SITE_LOGO_URL=/DiDe-Logo.png                       # Path to the logo 
-
-# ── ALLOWED EMAIL DOMAINS FOR REGISTRATION ──
-ALLOWED_EMAIL_DOMAIN=                              # Semicolon-separated list of allowed email domains; leave empty to allow all
-                                                   # Example: ALLOWED_EMAIL_DOMAIN=hacettepe.edu.tr;gmail.com
-# ── MAP SETTINGS ──
-MAP_INITIAL_LAT=45.4642                            # Map center latitude on first load for Milano (45.4642)
-MAP_INITIAL_LNG=9.1900                             # Map center longitude on first load for Milano (9.1900)
-MAP_INITIAL_ZOOM=12                                # Initial zoom level (1 = world, 12= Campus, 18 = street level)
-
-# ── LANGUAGE SETTING ──
-DEFAULT_LANG=IT                                    # Default UI language; must match a file name in the i18n/ folder  
-                                                   # Example: TR, IT
-# ── CASE STUDY (RASTER LAYER) ──
-CASE_STUDY=Milano                                  # Folder name under case_study/; TIF files are read from case_study/<CASE_STUDY>/raw_data/Raster/
-                                                   # Example: CASE_STUDY=Ankara  → reads from case_study/Ankara/raw_data/Raster/
-# ── GIS / AGGREGATION SETTINGS ──
-AGGREGATION_LAYER=                                 # PostGIS table name for the aggregation/hexagonal grid layer; leave empty to disable
-                                                   # Example: AGGREGATION_LAYER=h3_milan
-Display_Attribute=                                 # Column(s) shown in the aggregation grid info popup (semicolon-separated)
-                                                   # Example: Display_Attribute=h3_index;district_name
-
-# ── QFIELD SYNC ──
-QFIELD_SYNC_ROOT=                                  # Absolute path to the QField sync folder; leave empty to disable
-                                                   # Example: QFIELD_SYNC_ROOT=/var/www/dide/qfield-sync
-
-                                                   
-# Restrict GNSS? False: Data input by clicking on the map is okay.
-restrictGNSS=False
-
-OPEN_DATA=False
-LICENSE_CITIZEN=citizen_license.txt
-LICENSE_EXPERT=expert_license.txt
-LICENSE_SUPERVISOR=expert_license.txt
-
-EMAIL_ENCRYPTION_KEY=<generate-your-own-64-character-hex-key>
-
-# ? (EVENT_TYPE_VALIDITY_UNITS=days;months;seconds)
-EVENT_TYPE_VALIDITY_UNITS=seconds
-```
-
-> **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.
-
----
-
-## Quick Start — Localhost
-
-Follow these steps in order to clone the project and run it on your local machine.
-
-### Step 1: Clone the Repository
+The application requires Node.js, its dependencies, a configured PostgreSQL/PostGIS database, and appropriate environment variables. The local routing features also require OSRM services and case-study map data.
 
 ```bash
-git clone https://github.com/Digital-Detectives-of-Environment/DiDe-Web.git
-cd DiDe-Web/
+npm ci
+node index.js
 ```
 
-### Step 2: Install NPM Packages
+Set up the database and the required values in a local `.env` file before starting the server. The ReView table can be created using:
 
 ```bash
-npm install
+psql -h localhost -U postgres -d dide \
+  -v ON_ERROR_STOP=1 \
+  -f migrations/review_photos.sql
 ```
 
-### Step 3: Create the Database and Core Tables (pgAdmin 4)
+**Important:** These commands are only a starting point; the full application also depends on the existing DiDe database schema, configured secrets and local routing data. Never commit your `.env` file or database credentials.
 
-All database operations on localhost are done through **pgAdmin 4**.
+## 4. Testing and Results
 
-**3a — Create the database:**
-1. Open pgAdmin 4 and connect to your local server
-2. In the left panel, right-click **Databases** → **Create** → **Database**
-3. Enter `dide_db` as the database name and click **Save**
+### Functional tests
 
+I tested SafeRoute and ReView **locally**. SafeRoute identified events near an OSRM route and displayed warning markers. ReView allowed me to upload a follow-up photograph and compare it with the original image using the slider.
 
-**3b — Create the core tables:**
-1. In pgAdmin 4, with `dide_db` selected, open the **Query Tool**
-2. Click **File** → **Open File** in the Query Tool toolbar
-3. Navigate to `docs/initial_setup/1_database_tables.sql` and open it
-4. Click **▶ Execute** (or press `F5`) to run the script
+I also verified the Docker-based application environment and its connection to PostgreSQL and local OSRM services.
 
-This creates the `users`, `event_type`, and `event` tables.
+### Apache JMeter performance test
 
-### Step 4: Create the `.env` File
-
-Create a `.env` file in the project root directory. For all parameters and their descriptions, see the [Environment Variables](#environment-variables) section above.
-
-### Step 5: Start the Application
-
-```bash
-npm start
-```
-
-Open your browser and navigate to `http://localhost:3000`. The system will be up and running.
-
----
-
-## Adding Supervisors and Users
-
-When the system is first installed, there are no users. Users and supervisors must be added manually.
-
-### Adding Regular Users
-
-**Method 1 — Via the Registration Screen:**
-Go to the site and click the **Sign Up** button to create a new user.
-
-**Method 2 — Batch SQL Import:**
-
-*On localhost (pgAdmin 4):*
-1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Click **File** → **Open File**, navigate to `docs/initial_setup/2_example_experts.sql`, and open it
-3. Click **▶ Execute** to run. This adds 8 test users (default password: `12345Aa`).
-
-*On Ubuntu Server (terminal):*
-```bash
-sudo -u postgres psql -d dide_db -f "docs/initial_setup/2_example_experts.sql"
-```
-
-**Method 3 — Manual SQL:**
-
-*On localhost (pgAdmin 4):*
-1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Paste the SQL below and click **▶ Execute**:
-
-```sql
-INSERT INTO public.users (username, password_hash, role, email, email_verified, is_verified, is_active)
-VALUES (
-  'your_username',
-  crypt('YourPassword123.', gen_salt('bf', 10)),
-  'user',
-  'example@email.com',
-  true, true, true
-);
-```
-
-*On Ubuntu Server (terminal):*
-```bash
-sudo -u postgres psql -d dide_db -c "
-INSERT INTO public.users (username, password_hash, role, email, email_verified, is_verified, is_active)
-VALUES (
-  'your_username',
-  crypt('YourPassword123.', gen_salt('bf', 10)),
-  'user',
-  'example@email.com',
-  true, true, true
-);"
-```
-
-### Adding a Supervisor
-
-Supervisor accounts require **two-factor authentication (2FA)**, so the creation process is different:
-
-**Step 1 — Generate a 2FA secret code:**
-```bash
-node "docs/initial_setup/generate-2fa-secret.js"
-```
-Note down the BASE32 code from the output.
-
-**Step 2 — Add the supervisor to the database:**
-
-*On localhost (pgAdmin 4):*
-1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Paste the SQL below (replace the placeholder values) and click **▶ Execute**:
-
-```sql
-INSERT INTO public.users (
-    username, password_hash, role, name, surname, email,
-    email_verified, is_verified, is_active,
-    two_factor_secret, two_factor_enabled
-) VALUES (
-    'supervisor_name',
-    crypt('StrongPassword123.', gen_salt('bf', 10)),
-    'supervisor',
-    'FirstName', 'LastName', 'supervisor@example.com',
-    TRUE, TRUE, TRUE,
-    'GENERATED_BASE32_CODE',
-    TRUE
-);
-```
-
-*On Ubuntu Server (terminal):*
-```bash
-sudo -u postgres psql -d dide_db -c "
-INSERT INTO public.users (
-    username, password_hash, role, name, surname, email,
-    email_verified, is_verified, is_active,
-    two_factor_secret, two_factor_enabled
-) VALUES (
-    'supervisor_name',
-    crypt('StrongPassword123.', gen_salt('bf', 10)),
-    'supervisor',
-    'FirstName', 'LastName', 'supervisor@example.com',
-    TRUE, TRUE, TRUE,
-    'GENERATED_BASE32_CODE',
-    TRUE
-);"
-```
-
-**Step 3 — Set up the Authenticator app:**
-Enter the BASE32 code into Google Authenticator or a similar app on the supervisor's phone. A 6-digit verification code from this app will be required during login.
-
-For detailed examples, see the `4_adding_a_supervisor.sql` explanation in [docs/README.md](docs/README.md).
-
----
-
-## Production Deployment — Ubuntu Server
-
-Follow these steps to deploy DiDe in a production environment on Ubuntu 22.04/24.04 LTS.
-
-### 1. Connect to the Server
-
-```bash
-ssh -i your-key.pem ubuntu@SERVER_IP
-```
-
-### 2. Prepare the Project Directory
-
-```bash
-sudo mkdir -p /var/www/dide
-sudo chown -R ubuntu:ubuntu /var/www/dide
-cd /var/www/dide
-sudo apt update && sudo apt install -y git
-git clone https://github.com/Digital-Detectives-of-Environment/DiDe-Web.git
-cd DiDe-Web
-```
-
-### 3. Create the `.env` File
-
-```bash
-nano .env
-```
-
-Create your `.env` file using the parameters described in the [Environment Variables](#environment-variables) section above. Key values to update for production:
-
-- `CORS_ORIGIN=https://yourdomain.com`
-- `JWT_SECRET=a-very-strong-random-key`
-
-
-
-### 4. Run the Automated Setup Script
-
-```bash
-chmod +x "docs/initial_setup/install_dide.sh"
-sudo bash "docs/initial_setup/install_dide.sh"
-```
-
-The script will automatically:
-- Update the system and install Node.js 22, PostgreSQL, PostGIS, Nginx, UFW
-- Read database information from `.env` and create the database and tables
-- Install NPM packages
-- Start the application with PM2
-- Configure Nginx as a reverse proxy (port 80 → application port)
-
-### 5. Post-Installation Checks
-
-```bash
-pm2 status
-```
-
-### 6. SSL Certificate (HTTPS)
-
-DiDe uses **Let's Encrypt** with **Certbot** to obtain a free SSL/TLS certificate. Let's Encrypt is a free, automated certificate authority — it issues certificates based on domain ownership verification. This means **you must have a registered domain name** pointing to your server's IP address before running these commands.
-
-#### If you have never obtained a certificate before
-
-Run the following two commands. After the first completes, **close and reopen your terminal** before running the second:
-
-```bash
-sudo apt update && sudo apt install -y snapd && sudo snap install core && sudo snap refresh core
-```
-
-```bash
-sudo snap install --classic certbot && sudo ln -sf /snap/bin/certbot /usr/bin/certbot && sudo certbot --nginx -d yourdomain.com
-```
-
-Certbot will automatically detect your Nginx configuration and configure HTTPS. The certificate is valid for 90 days and **renews automatically** via a system timer.
-
-After obtaining the certificate, your site will be accessible at `https://yourdomain.com`. The `COOKIE_SECURE` flag is handled automatically by the application — no `.env` change is needed.
-
-#### If a certificate already exists (re-activating)
-
-If a certificate was previously obtained but your Nginx configuration does not reflect it (e.g. after a server rebuild), run the following command to apply the existing certificate to Nginx without requesting a new one:
-
-```bash
-sudo certbot install --nginx -d yourdomain.com
-```
-
----
-
-## Data Integration — Case Study
-
-While the system is running, you can integrate study area-specific data (buildings, roads, H3 grid, etc.) into the system. All study area data is kept in the `case_study/` folder.
-
-> The steps below apply to both **localhost** and **production**. SQL execution method differs by environment — use pgAdmin 4 on localhost, and the terminal on Ubuntu Server.
-
-### Adding Existing Data
-
-**1. Run the SQL files in the database:**
-
-*On localhost (pgAdmin 4):*
-1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Click **File** → **Open File**, navigate to the SQL file, and open it
-3. Click **▶ Execute** to run
-
-```
-case_study/Milano/existing_data/buildings.sql
-case_study/Milano/existing_data/roads.sql
-```
-
-*On Ubuntu Server (terminal):*
-```bash
-sudo -u postgres psql -d dide_db -f case_study/Milano/existing_data/buildings.sql
-sudo -u postgres psql -d dide_db -f case_study/Milano/existing_data/roads.sql
-```
-
-**2.** Log in as a Supervisor → **Administration Panel** → **Existing Data** tab.
-
-**3.** Select the added tables and configure their visibility:
-- **Public** → visible to everyone without logging in
-- **Private** → visible only to logged-in users
-
-### Adding the Aggregation Layer
-
-**1. Run the H3 SQL file:**
-
-*On localhost (pgAdmin 4):*
-1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
-2. Click **File** → **Open File**, navigate to `case_study/Milano/aggregation_layer/h3_milan.sql`, and open it
-3. Click **▶ Execute** to run
-
-*On Ubuntu Server (terminal):*
-```bash
-sudo -u postgres psql -d dide_db -f case_study/Milano/aggregation_layer/h3_milan.sql
-```
-
-**2.** Update the `.env` file:
-```env
-AGGREGATION_LAYER=h3_milan
-Display_Attribute=h3_index
-```
-
-**3.** Restart the application:
-```bash
-# Localhost
-npm start
-
-# Ubuntu Server
-pm2 restart dide
-```
-
-For details, see [case_study/README.md](case_study/README.md).
-
----
-
-## WFS Service Setup
-
-To set up a WFS (Web Feature Service) with GeoServer in a production environment, use the `GEOSERVER_WFS_setup.sh` script in the project root directory.
-
-### Prerequisites
-
-- DiDe must be running in a production environment (Nginx + PM2 active)
-- The `.env` file must be configured
-
-### Setup Steps
-
-**1. Run the script:**
-```bash
-sudo bash GEOSERVER_WFS_setup.sh \
-  --env-file /var/www/dide/DiDe-Web/.env \
-  --gs-admin-user admin \
-  --gs-admin-pass geoserver
-```
-
-> **Important:** The `--gs-admin-pass` value above is the initial GeoServer admin password used during setup. After installation is complete, **change this password immediately** through the GeoServer web interface: open `http://YOUR_SERVER_IP/geoserver/` in a browser → log in with your admin credentials → **Security** → **Users, Groups, Roles** → edit the `admin` user → set a new strong password.
-
-### What the Script Does
-
-- Installs **Java 17 (JRE)**
-- Downloads, installs, and creates a systemd service for **GeoServer**
-- Creates a **Flask/Gunicorn**-based authentication service (authenticates WFS requests against DiDe users)
-- Adds WFS location blocks to the **Nginx** configuration (`/wfs`, `/geoserver/wfs`)
-- Creates a **PostGIS datastore** in GeoServer
-- Publishes the `event` table (active events) as a **WFS layer**
-
-### WFS Access
-
-After setup:
-
-```bash
-# GeoServer admin panel (in browser):
-https://SERVER_IP/geoserver/
-
-# WFS GetCapabilities (GeoServer UI — no auth):
-https://SERVER_IP/geoserver/wfs?service=WFS&request=GetCapabilities
-
-# WFS with DiDe user authentication (Basic Auth):
-curl -u "username:password" "https://SERVER_IP/wfs?service=WFS&request=GetCapabilities"
-```
-
-WFS is protected by the credentials of active users with the `supervisor` role in the DiDe database. You can connect from QGIS or other GIS software using Basic Auth.
-
----
-
-## Security
-
-- Passwords hashed with **bcrypt** (10 salt rounds)
-- **JWT** token-based authentication
-- **2FA / TOTP** support for Supervisor accounts
-- **Email verification** system
-- **SQL injection protection** via parameterized queries
-- **CORS** configuration
-- **File upload** security checks
-
-**Production recommendations:**
-- Always change `JWT_SECRET` to a strong random value
-- Use HTTPS — obtain an SSL certificate with Certbot (see [SSL Certificate](#6-ssl-certificate-https))
-- Never commit your `.env` file to version control
-- Use a strong PostgreSQL password
-- Configure the server firewall (UFW)
-- Change the default GeoServer admin password after setup
-
----
-
-## Project Structure
-
-```
-dide/
-├── index.js                    ← Main server file (Express.js)
-├── package.json                ← NPM dependencies
-├── .env                        ← Environment variables (must be created — never commit)
-├── GEOSERVER_WFS_setup.sh      ← WFS service setup script
-├── i18n/                       ← Multi-language translation files
-│   ├── main.js                 ← i18n manager
-│   ├── TR.js                   ← Turkish translation
-│   ├── EN.js                   ← English translation
-│   └── IT.js                   ← Italian translation
-├── public/                     ← Frontend files
-│   ├── index.html              ← Main page
-│   ├── app.js                  ← Frontend application logic
-│   ├── index.css               ← Stylesheet
-│   ├── uploads/                ← User uploads (photos/videos)
-│   └── *.svg, *.png            ← Icon and logo files
-├── case_study/                 ← Study area data
-│   └── Milano/                 ← Example: Milan study area (set via CASE_STUDY in .env)
-│       ├── existing_data/      ← SQL data files
-│       ├── raw_data/           ← Raw data (Vector + Raster TIF files)
-│       └── aggregation_layer/  ← aggregation layer files
-├── docs/                       ← Documentation and setup files
-│   ├── initial_setup/          ← Initial setup SQL and scripts
-│   └── img/                    ← Documentation images
-└── qfield-DiDe/                ← QField mobile integration files
-```
-
----
-
-## License
-
-This project is distributed under the [GNU General Public License v3.0](LICENSE).
-
----
-
-<div align="center">
-
-
-</div>
-
-## GMT458 Student Contribution: SafeRoute & ReView
-
-Student branch: `2220674004-dide-improvements`
-
-### SafeRoute – Route-Based Hazard Alerts
-
-SafeRoute extends OSRM navigation by detecting reported events
-within approximately 50 metres of the calculated route.
-
-- Uses GeoJSON route coordinates.
-- Retrieves visible active reports from `/api/events_all`.
-- Calculates point-to-route proximity.
-- Displays nearby reports as orange Leaflet markers.
-- Shows the number of nearby reports in a warning banner.
-
-These are unverified citizen reports, not guaranteed hazards.
-SafeRoute does not automatically calculate a safer alternative.
-
-### ReView – Before/After Photo Comparison
-
-ReView enables visual comparison of an original event photo
-with a later follow-up photo.
-
-- Preserves the original image in `event.photo_urls`.
-- Saves follow-up photo metadata in `review_photos`.
-- Provides GET and POST endpoints at `/api/review/:id`.
-- Reuses DiDE's authenticated photo-upload service.
-- Displays an interactive image comparison slider.
-
-A follow-up photo does not automatically prove that an issue
-has been resolved.
-
-### Development Environment
-
-- Study area: Hacettepe Beytepe Campus, Ankara, Türkiye
-- Backend: Node.js and Express
-- Database: PostgreSQL and PostGIS
-- Frontend: Leaflet and JavaScript
-- Routing: OSRM with Docker Compose
-
-ReView database migration:
-
-    psql -h localhost -U postgres -d dide -v ON_ERROR_STOP=1 -f migrations/review_photos.sql
-
-### Continuous Integration
-
-GitHub Actions runs npm ci, checks backend/frontend JavaScript
-syntax and verifies that the ReView migration file exists.
-
-### Functional Tests
-
-SafeRoute warnings were observed for reported events close to
-a calculated route. ReView photo upload and comparison were
-tested locally.
-
-### AI Usage
-
-ChatGPT assisted with debugging, SQL migration development,
-JavaScript implementation and documentation. Generated suggestions
-were tested and reviewed during local development.
-
-### Pending Evaluation Evidence
-
-- JMeter performance results and screenshots
-- Two Scopus-indexed research references
-- Production deployment and HTTPS verification
-- Security checks and final pull request
-
-## JMeter Performance Results
-
-Apache JMeter 5.6.3 was used to test `GET /api/route/status`
-on the local development server.
+I used **Apache JMeter 5.6.3** to test the local `GET /api/route/status` endpoint with two different loads.
 
 | Metric | Unrestricted test | Controlled test |
 |---|---:|---:|
 | Virtual users | 10 | 10 |
-| Duration | 60 s | ~59 s |
-| Total samples | 147,404 | 60 |
+| Duration | 60 s | About 59 s |
+| Requests / samples | 147,404 | 60 |
 | Average response time | 3 ms | 6 ms |
-| Throughput | 2,455.7 req/s | ~1 req/s |
-| Error rate | 77.81% | 0% |
+| Throughput | 2,455.7 requests/s | About 1 request/s |
+| Error rate | 77.81% | **0%** |
 
-The unrestricted test produced 114,700 Java BindException errors
-on the load-generator side. Therefore, its results cannot be
-interpreted as a definitive measure of server capacity.
+The unrestricted test produced **114,700 Java `BindException` errors on the load-generator side**. Because of that, I do not treat its throughput as a reliable measure of the server's maximum capacity.
 
-The controlled test completed all 60 requests successfully.
-This confirms successful operation under the tested low request
-rate, but does not establish maximum throughput or full routing
-performance.
+The controlled test successfully completed **60 requests with no errors**. This demonstrates that the tested endpoint responded under the lower request rate; it does not measure full route computation performance or prove maximum application capacity.
 
-Test plans:
-- `tests/jmeter/dide-performance.jmx`
-- `tests/jmeter/dide-controlled.jmx`
+JMeter plans are included in `tests/jmeter/dide-performance.jmx` and `tests/jmeter/dide-controlled.jmx`.
 
+### GitHub Actions
 
----
+I added a GitHub Actions workflow to install dependencies using `npm ci`, check JavaScript syntax, and verify that the ReView database migration file is present. It provides a basic repeatable check when code changes are pushed to the repository.
 
-## Cloud Deployment – Render and HTTPS
+## 5. Docker and Render Deployment
 
-As part of my GMT458 Web GIS final project, I deployed the DiDe application on Render to make it accessible through a public HTTPS address. My aim was to extend the existing local development environment with a cloud-hosted demonstration.
+After the local tests, I wanted to make the application accessible without requiring others to install it on their computers. I prepared a Dockerfile, connected the development branch to **Render**, and deployed the Node.js application as a web service.
 
 **Live application:** https://gmt458-final-project-dide-8xww.onrender.com
 
-**GitHub repository:** https://github.com/yagmurakgul/GMT458-Final-Project-DiDE
+I also created a PostgreSQL database on Render, transferred the missing database tables, and migrated **three sample event records** from the local database. I checked that the application opened through **HTTPS**, the Leaflet map was displayed, and the migrated event markers appeared.
 
-**Development branch:** `2220674004-dide-improvements`
+For the migration, I first made a backup of my local database. Database credentials, JWT secrets and email-encryption keys were configured as environment variables rather than committed to GitHub.
 
-### Deployment Architecture
+The public deployment demonstrates the web interface and event display, but it is **not identical to my full local testing environment**.
 
-The application uses the following components:
+## 6. Current Limitations
 
-| Component | Implementation |
-|---|---|
-| Frontend | HTML, CSS, JavaScript and Leaflet |
-| Backend | Node.js and Express |
-| Database | PostgreSQL with PostGIS |
-| Containerization | Docker |
-| Local routing | OSRM with Docker Compose |
-| Cloud hosting | Render Web Service |
-| Cloud database | Render PostgreSQL |
-| Public access | HTTPS |
-| Version control | GitHub |
-| Continuous integration | GitHub Actions |
+- **SafeRoute / OSRM:** Routing was tested locally. The full OSRM routing setup has not been verified on Render.
+- **ReView:** The slider and upload workflow were tested locally. The complete cloud workflow has not been verified.
+- **Images:** Some original event images may be missing from the hosted version, and permanent storage for future uploads has not been configured.
+- **Accounts:** Local test accounts were not fully migrated to Render.
+- **Security:** Additional authorization and upload-security checks are needed before the application is used beyond a controlled demonstration.
 
-### Docker and Render Configuration
+I have listed these limitations because I want to distinguish the features I implemented and tested locally from those I have also verified in the cloud.
 
-I prepared a Dockerfile to package the Node.js application and its dependencies. After testing the application in a local Docker environment, I connected my GitHub development branch to a Render web service.
+## 7. AI Assistance
 
-The deployment process included:
+I used ChatGPT during development for troubleshooting, JavaScript and SQL implementation support, test planning, and documentation.
 
-1. Building the application using Docker.
-2. Configuring the necessary environment variables in Render.
-3. Connecting the application to a hosted PostgreSQL database.
-4. Selecting the Hacettepe campus case study.
-5. Resolving application startup errors.
-6. Successfully deploying the application and accessing it through HTTPS.
+## Conclusion
 
-Sensitive values, including database credentials, JWT secrets and encryption keys, were configured as environment variables rather than included in the repository.
+This project helped me work with several parts of a Web GIS application in one workflow: interactive mapping, route analysis, spatial databases, image handling, testing, Docker and cloud deployment. **SafeRoute** and **ReView** are my main feature contributions, while the tests and Render deployment document how I developed and evaluated them.
 
-### PostgreSQL and PostGIS Migration
+The existing DiDe application provided the starting point for this work. The additions and their implementation history can be reviewed in [Pull Request #8](https://github.com/yagmurakgul/GMT458-Final-Project-DiDE/pull/8).
 
-During local development, I used PostgreSQL with PostGIS to store spatial data, reported events and related information.
+---
 
-For the cloud deployment, I created a separate PostgreSQL database on Render. I then transferred the required database schema and sample event records from the local environment.
-
-The database includes tables such as `users`, `event_type`, `event`, `agrees`, `review_photos`, `companies`, `dide_boundary` and `newsletter`.
-
-A local database backup was created before the migration. After transferring the sample events, I verified that the event markers were visible on the deployed Leaflet map.
-
-### Testing and Verification
-
-The following components were checked during development and deployment:
-
-- Docker image build and application startup.
-- Local PostgreSQL/PostGIS connectivity.
-- Render web service deployment.
-- HTTPS access to the hosted application.
-- Interactive Leaflet map display.
-- Display of the three migrated sample events.
-- GitHub Actions for dependency installation and JavaScript syntax checks.
-- Apache JMeter performance testing, documented in the performance results section.
-- Local testing of the SafeRoute and ReView features.
-
-### Current Limitations
-
-The cloud deployment demonstrates the application's main web interface and event visualization. However, some functions still depend on the local development environment.
-
-In particular:
-
-- OSRM routing was configured and tested locally; the live cloud routing service has not been fully configured and verified.
-- The ReView photo comparison was tested locally, but the complete workflow has not been verified in the deployed environment.
-- Some migrated event images may be unavailable because image metadata and the underlying files are stored separately.
-- Uploaded files stored on the Render instance are not configured for permanent external storage.
-- Local user accounts were not fully migrated to the cloud database.
-
-These limitations are documented to distinguish implemented functionality from features that have been successfully verified in production.
-
-### Final Project Summary
-
-This work allowed me to gain practical experience with several aspects of Web GIS development, including JavaScript programming, spatial databases, REST APIs, routing services, Docker, cloud deployment and performance testing.
-
-My main contributions were the SafeRoute and ReView extensions, together with local testing, database integration, documentation and the Render deployment.
-
-The resulting application is publicly accessible through HTTPS and demonstrates how an existing location-based reporting system can be extended, containerized and deployed in a cloud environment.
-
-**Course:** GMT458 – Web GIS
-
-**Study Area:** Hacettepe University Beytepe Campus, Ankara, Türkiye
-
-**Deployment Date:** 29 December 2026
-
+**Note on screenshots:** This README expects `docs/img/saferoute-demo.jpeg` to show **SafeRoute** and `docs/img/review-demo.jpeg` to show **ReView**. If the files are reversed, swap the image paths above. Commit both images to the branch so they display on GitHub.
