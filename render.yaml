@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: dide-beytepe-2200674055
+    runtime: docker
+    branch: 2200674055-dide-final
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    # Use the assigned HTTPS origin and a stable, DiDE-compatible email key.
+    # Render creates both secrets once and keeps them across deployments.
+    dockerCommand: >-
+      /bin/sh -ec 'export CORS_ORIGIN="${RENDER_EXTERNAL_URL:?}";
+      seed="${DIDE_EMAIL_KEY_SEED:?}";
+      key=$(printf "%s" "$seed" | tr "/" "_");
+      export EMAIL_ENCRYPTION_KEY="DiDE-0123456789-$key";
+      exec node index.js'
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dide-beytepe-db
+          property: connectionString
+      - key: PGSSLMODE
+        value: require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DIDE_EMAIL_KEY_SEED
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: CASE_STUDY
+        value: Hacettepe
+      - key: OPEN_DATA
+        value: "true"
+      - key: RESTRICT_GNSS
+        value: "false"
+      - key: EVENT_TYPE_VALIDITY_UNITS
+        value: days
+      - key: OSRM_AUTOSTART
+        value: "false"
+      - key: MAP_INITIAL_LAT
+        value: "39.87009"
+      - key: MAP_INITIAL_LNG
+        value: "32.73185"
+      - key: MAP_INITIAL_ZOOM
+        value: "15"
