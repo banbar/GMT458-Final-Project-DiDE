@@ -8686,7 +8686,11 @@ async function ensureOlaylarSchema(){
   }
 }
 
-ensureOlaylarSchema().then(() => {
+const { ensureGreenScaleIndexes, registerGreenScaleRoutes } = require('./src/greenscale');
+registerGreenScaleRoutes(app, pool);
+
+ensureOlaylarSchema().then(async () => {
+  await ensureGreenScaleIndexes(pool);
   // Rotalama (OSRM) konteynerlerini Docker açıksa otomatik başlat
   try { autoStartOsrmContainers(); } catch (e) { console.warn('[ROUTE] autostart error:', e.message); }
   // Harita dosyasının durumunu (yol verisi var mı?) konsola yaz

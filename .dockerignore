@@ -1,0 +1,9 @@
+node_modules
+.git
+.env
+osrm-data
+Artillery-Analysis/outputs
+Artillery-Analysis/img/outputs
+*.log
+.DS_Store
+Thumbs.db
