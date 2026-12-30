@@ -770,12 +770,16 @@ async function migrateUserPrivacy() {
 
 /* ===================== SMTP (opsiyonel) ===================== */
 let transporter = null;
-const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
+const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
 if (CAN_SEND_MAIL) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT, 10),
-    secure: false,                                   // hardcoded – STARTTLS (port 587); removed from .env
+    secure: false,                                   // STARTTLS on port 587
+    requireTLS: true,
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 }
@@ -797,6 +801,7 @@ app.use(
 );
 
 
+app.use('/api/auth/verify/resend', express.json({ limit: '2kb' }));
 app.use(express.json({ limit: '30mb' }));
 app.use(cookieParser());
 
@@ -4212,6 +4217,13 @@ app.get('/api/config', (_req, res) => {
   });
 });
 /* ===================== AUTH ===================== */
+const authMail = require('./auth-mail/flow').createAuthMail({
+  pool, mailer: transporter, from: MAIL_FROM,
+  baseUrl: process.env.PUBLIC_BASE_URL || String(FRONTEND_ORIGIN).split(',')[0].trim(),
+  emailMatchSql, emailMatchParams, detectLang: _detectLang
+});
+app.post('/api/auth/verify/resend', authMail.requireDelivery, authMail.reserve, authMail.resend);
+
 async function failIfAnyDuplicate(usernameRaw, emailRaw) {
   const username = norm(usernameRaw);
   const email = norm(emailRaw);
@@ -4244,7 +4256,7 @@ async function failIfAnyDuplicate(usernameRaw, emailRaw) {
   }
 }
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authMail.requireDelivery, authMail.reserve, async (req, res) => {
   const username = norm(req.body?.username);
   const password = req.body?.password;
   // İsim isteğe bağlıdır (boş bırakılabilir); soyisim artık alınmıyor.
@@ -4316,7 +4328,7 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     try {
-      const verifyLink = `${req.protocol}://${req.get('host')}/api/auth/verify?token=${verifyToken}`;
+      const verifyLink = authMail.verificationLink(verifyToken);
       const lang = _detectLang(req);
       // Selamlama: isim girildiyse "Merhaba <isim>", boşsa "Merhaba <kullanıcı adı>"
       const greetName = escapeMailHtml(name || username);
@@ -4524,10 +4536,10 @@ app.get('/api/me', requireAuth, (req, res) => {
 
 /* ===================== ŞİFREMİ UNUTTUM ===================== */
 function generateResetCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
-app.post('/api/auth/forgot/start', async (req, res) => {
+app.post('/api/auth/forgot/start', authMail.requireDelivery, authMail.reserve, async (req, res) => {
   const email = norm(req.body?.email);
   if (!email) return res.status(400).json({ error: 'eksik_bilgi', message: getErrorMessage(req, 'eksik_bilgi') });
 
