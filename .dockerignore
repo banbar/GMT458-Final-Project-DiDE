@@ -1,0 +1,11 @@
+node_modules
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+.DS_Store
+osrm-data
+images/ss
+public/uploads
