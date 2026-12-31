@@ -376,6 +376,29 @@
     <section class="card">
       <div id="map-wrap" class="map-wrap" style="position:relative;">
         <div id="map" aria-label="Map"></div>
+        <!-- Temporal Event Analysis -->
+<div id="temporal-panel" hidden>
+  <div class="temporal-header">
+    <strong id="temporal-title">Temporal Event Analysis</strong>
+    <button id="temporal-close" type="button">×</button>
+  </div>
+
+  <div id="temporal-date">--</div>
+
+  <input id="temporal-slider" type="range"
+         min="0" max="0" value="0"
+         aria-label="Event date" disabled>
+
+  <div class="temporal-controls">
+    <button id="temporal-prev" type="button">◀</button>
+    <button id="temporal-play" type="button">▶</button>
+    <button id="temporal-next" type="button">▶|</button>
+    <button id="temporal-reset" type="button">Reset</button>
+  </div>
+
+  <div id="temporal-count" aria-live="polite">0 events</div>
+</div>
+<!-- End Temporal Event Analysis -->
       </div>
     </section>
 

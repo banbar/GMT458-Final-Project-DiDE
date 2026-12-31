@@ -2,6 +2,15 @@
 window.i18nLangs = window.i18nLangs || {};
 window.i18nLangs.tr = {
     application: 'Uygulama',
+    // Temporal Event Analysis
+    temporalTitle: 'Zamansal Olay Analizi',
+    temporalReset: 'Sıfırla',
+    temporalCount: '{{count}} olay',
+    temporalNoEvents: 'Olay yok',
+    temporalPlay: 'Oynat',
+    temporalPause: 'Duraklat',
+    temporalPrev: 'Önceki',
+    temporalNext: 'Sonraki',
     close: 'Kapat',
     leaderboard: 'Liderlik tablosu',
     leaderboardTitle: 'Liderlik Tablosu',

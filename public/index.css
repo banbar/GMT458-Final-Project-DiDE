@@ -6163,3 +6163,100 @@ path.grid-selected{ filter:drop-shadow(0 0 4px rgba(245,158,11,.75)); }
   text-overflow:clip;
   vertical-align:middle;
 }
+/* ==================== TEMPORAL EVENT ANALYSIS ==================== */
+
+#temporal-panel {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 16px;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  z-index: 99999;
+}
+
+#temporal-panel[hidden] {
+  display: none !important;
+}
+
+.temporal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+#temporal-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#temporal-date {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+#temporal-slider {
+  width: 100%;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.temporal-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#temporal-panel button {
+  padding: 7px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+#temporal-panel button:hover {
+  background: #dbeafe;
+}
+
+#temporal-count {
+  text-align: center;
+  font-size: 12px;
+  margin-top: 10px;
+  color: #64748b;
+}
+
+/* Dark mode support */
+
+:root.theme-dark #temporal-panel {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+:root.theme-dark #temporal-panel button {
+  background: #334155;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+:root.theme-dark #temporal-panel button:hover {
+  background: #475569;
+}
+
+:root.theme-dark #temporal-count {
+  color: #94a3b8;
+}
+
+/* End Temporal Event Analysis */

@@ -2,6 +2,15 @@
 window.i18nLangs = window.i18nLangs || {};
 window.i18nLangs.en = {
     application: 'Application',
+    // Temporal Event Analysis
+    temporalTitle: 'Temporal Event Analysis',
+    temporalReset: 'Reset',
+    temporalCount: '{{count}} events',
+    temporalNoEvents: 'No events',
+    temporalPlay: 'Play',
+    temporalPause: 'Pause',
+    temporalPrev: 'Previous',
+    temporalNext: 'Next',
     close: 'Close',
     leaderboard: 'Leaderboard',
     leaderboardTitle: 'Leaderboard',
