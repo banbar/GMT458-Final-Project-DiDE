@@ -11,7 +11,7 @@ This project is an extension of the **DiDE (Digital Detectives of Environment)**
 
 First, I ran the DiDE application on my local computer (`http://localhost:3000`). Then, I logged in as a supervisor and added basic event types in the Administration Panel. These event types are: *bench, bin, recycling bin, butt, smoking area,* and *feeding bowl*.
 
-![Local Map View](images/ss/01.jpg)
+![Local Map View](images/ss/01.png)
 *Figure 1: Local DiDE map interface running on `localhost:3000`.*
 
 ![Empty Admin Panel](images/ss/figure1.png)
@@ -61,7 +61,7 @@ Academic studies show that community verification helps improve VGI data quality
 ![SQL Synthetic Vote Test](images/ss/figure14.png)
 *Figure 8: Adding 4 synthetic `incorrect` votes in pgAdmin to test the 5-vote removal rule.*
 
-![Auto Removal Before and After](images/ss/figure16.jpg)
+![Auto Removal Before and After](images/ss/figure16.png)
 *Figure 9: Left shows 4 `Incorrect` votes (Trust: 20%). Right shows the point removed from the map after the 5th `Incorrect` vote.*
 
 ---
