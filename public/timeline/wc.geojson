@@ -1,0 +1,1844 @@
+{
+ "type": "FeatureCollection",
+ "name": "Ankara WC",
+ "source": "© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright",
+ "as_of": "2026-12-28T10:24:50Z",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/29279953",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.3605381,
+     40.4667914
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/309895225",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.1155874,
+     40.0604836
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/708462402",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.4120897,
+     39.0740199
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/708466317",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.4120221,
+     39.0745764
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/1747932292",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7602029,
+     39.912714
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/2207999764",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9123241,
+     40.4127039
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/2351600181",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.5802794,
+     39.9665113
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/2609494852",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "fuel",
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.0277942,
+     40.2396145
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/3885026886",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.830342,
+     39.9918462
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/3885209628",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8192116,
+     40.0130658
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/3956226094",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6598796,
+     39.827349
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/4208916103",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes",
+    "opening_hours": "24/7"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.843362,
+     39.8941756
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/4623055081",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7883007,
+     39.8923774
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/4802546621",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8500235,
+     39.935602
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/4833126943",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9201824,
+     40.023028
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/4833149717",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9198049,
+     40.0238343
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/5327129521",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8375915,
+     39.9248968
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/7595967976",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9119171,
+     40.4135664
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/8222212590",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.5518488,
+     40.4965135
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/8662142117",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8425435,
+     39.9353467
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/8786422011",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8629098,
+     39.8971614
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/9545907091",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.838652,
+     39.980599
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/9575899990",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8289449,
+     39.9714092
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/9671776277",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9263521,
+     40.0024222
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/10961441483",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8626332,
+     39.9272982
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/10961465475",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8618891,
+     39.9268494
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/10961666801",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8502798,
+     39.8779795
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/10961666802",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8575697,
+     39.9276503
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/11815279989",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7019186,
+     39.8743634
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/11815279990",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7019671,
+     39.8742735
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/12469078101",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8376694,
+     39.9247969
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/12723916397",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.3420857,
+     40.1836726
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/12723916398",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.3434412,
+     40.1838678
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/12814087970",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.5578524,
+     38.9544741
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/12950689688",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6617317,
+     39.9730245
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13004435360",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7923596,
+     39.8422901
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13011388322",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8492791,
+     39.792708
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13011388323",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.849314,
+     39.7926895
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13019465519",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "fee": "no",
+    "opening_hours": "24/7"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8436444,
+     39.8876625
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13059865276",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8890471,
+     39.9374173
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13061214866",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7344567,
+     39.9626158
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13179295856",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park",
+     "mosque"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6469165,
+     39.9926456
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007685",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9887926,
+     40.1129479
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007686",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9891139,
+     40.1132915
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007687",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9894882,
+     40.1137213
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007688",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9897953,
+     40.1140082
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007689",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9904885,
+     40.1146499
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007690",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9908664,
+     40.1149252
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007691",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9912859,
+     40.1151709
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007692",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9916994,
+     40.115419
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007693",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9921308,
+     40.1156397
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007694",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9925741,
+     40.1158262
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007695",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9930207,
+     40.1160181
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007696",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9935352,
+     40.1161516
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007697",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9942105,
+     40.1163086
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007698",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9947729,
+     40.1163905
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007699",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9954423,
+     40.1164724
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391007700",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9960165,
+     40.1164861
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13391034101",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.9965848,
+     40.1164838
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13433412753",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6589608,
+     39.9770408
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13687394016",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "fee": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8321503,
+     39.8225709
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13687394021",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "fee": "no",
+    "wheelchair": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8279475,
+     39.8223135
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13718732078",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8493294,
+     39.9963316
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13746066703",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [],
+    "opening_hours": "Mo-Su 11:00-00:00"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8032668,
+     39.7849177
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13891202287",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.2557689,
+     40.2749535
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13961849773",
+    "kind": "wc",
+    "access": "yes",
+    "near": [],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.6632836,
+     40.0874328
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/13967753364",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7144593,
+     39.9648258
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14031935261",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "fee": "no",
+    "opening_hours": "24/7"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8432351,
+     39.8886894
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14061302646",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.5449319,
+     40.0081449
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14076370801",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.2276424,
+     40.2792477
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14131266583",
+    "kind": "wc",
+    "access": "yes",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8378418,
+     39.828093
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14178121370",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "fee": "no"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7851903,
+     39.7715059
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14273374314",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8571188,
+     39.8884722
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14277727144",
+    "kind": "wc",
+    "access": "yes",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8381793,
+     39.9200993
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14441609507",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "mosque"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7496802,
+     39.866703
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "node/14504814504",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7388212,
+     39.9558307
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/304490504",
+    "kind": "mosque",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8026586,
+     39.9816089
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/324296286",
+    "kind": "mosque",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8075094,
+     39.9820556
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/363072753",
+    "kind": "mosque",
+    "access": "unknown",
+    "near": [],
+    "name": "Ostim Merkez Camii"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7425072,
+     39.9689774
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/418645375",
+    "kind": "mosque",
+    "access": "unknown",
+    "near": [],
+    "name": "İHL Hacı Durali Akan Camii"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8231225,
+     39.9436104
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/422817433",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "mosque",
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7343472,
+     39.8662994
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/423632652",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "name": "Bebek Bakım ve Emzirme Odası",
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6542905,
+     39.9913732
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1030992024",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8189637,
+     39.7953722
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1040315862",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8217965,
+     39.9686343
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1139027805",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.640686,
+     39.9034908
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1217190803",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes",
+    "opening_hours": "Mo-Su 00:00-24:00"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8093526,
+     39.9212422
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1217190807",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes",
+    "opening_hours": "Mo-Su 00:00-24:00"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8076917,
+     39.9190636
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1221599354",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "park"
+    ],
+    "fee": "no",
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7919715,
+     39.9374952
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1260536463",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.4545535,
+     38.8725089
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1304386989",
+    "kind": "wc",
+    "access": "unknown",
+    "near": []
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8277937,
+     39.8316143
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1313174796",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.866528,
+     39.9357986
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1336637255",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7017553,
+     39.9633149
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1350939983",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8480865,
+     39.7920697
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1375977161",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7412358,
+     39.9635102
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1375977162",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "mosque",
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.7404305,
+     39.9620144
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1413040321",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6484694,
+     39.9944371
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1413040322",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6543659,
+     39.9932434
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1450023907",
+    "kind": "wc",
+    "access": "yes",
+    "near": [
+     "mosque",
+     "park"
+    ],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8485898,
+     39.9921897
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1491272193",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6452312,
+     39.859871
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1496398348",
+    "kind": "wc",
+    "access": "unknown",
+    "near": [
+     "park",
+     "mosque"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.6411654,
+     39.8560099
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1540765052",
+    "kind": "wc",
+    "access": "yes",
+    "near": [],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8017988,
+     39.7264991
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1540765122",
+    "kind": "wc",
+    "access": "yes",
+    "near": [],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.8068337,
+     39.7282347
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm": "way/1541221329",
+    "kind": "wc",
+    "access": "yes",
+    "near": [],
+    "wheelchair": "yes"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.0182673,
+     40.0148637
+    ]
+   }
+  }
+ ]
+}

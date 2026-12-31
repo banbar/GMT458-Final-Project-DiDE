@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DiDE • Environmental Time Machine</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css">
+<script src="leaflet.js"></script><script src="leaflet-heat.js"></script><script type="module" src="app.mjs"></script></head>
+<body class="light">
+<header>
+ <div class="identity"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M2 12h20 M12 2c-6 6-6 14 0 20 6-6 6-14 0-20 M4 6q8 4 16 0 M4 18q8-4 16 0"/></svg><div><strong>DiDE</strong><b>Utku Keklik <i>·</i> 2220674058</b></div></div>
+ <div class="tools"><button id="stats" title="Period comparison" aria-label="Period comparison"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V9m6 10V4m6 15v-6m5 7H2"/></svg><span>Analysis</span></button><button id="swipe" title="Split" aria-label="Split"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H3v18h7M14 3h7v18h-7M12 2v20"/></svg><span>Split</span></button></div>
+ <div class="right"><div class="language"><button id="tr">TR</button><button id="en">EN</button></div>
+ <button id="locate" title="Collect a private test point" aria-label="Collect a private test point"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1v5m0 12v5M1 12h5m12 0h5M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button><button id="theme" title="Switch theme" aria-label="Switch theme"><svg class="dayIcon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" style="fill:#ffc747"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.22 4.22l2.12 2.12m11.32 11.32 2.12 2.12M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg><svg class="nightIcon" aria-hidden="true" viewBox="0 0 24 24"><path style="fill:currentColor" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button id="account"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21v-2q0-5 8-5t8 5v2"/></svg><span id="accountName">Sign in</span></button></div>
+</header>
+<main id="atlas">
+<div id="stage"><div id="map" aria-label="Map of selected period"></div><div id="mask" hidden><div id="refmap"></div></div><div id="pair" hidden><b id="leftdate"></b><b id="rightdate"></b><input type="range" id="divider" aria-label="Compare maps" min="0" max="100" value="50"></div></div>
+
+<div class="toolbar">
+ <button id="menu" title="Map settings" aria-label="Map settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+ <label class="pill"><input type="checkbox" id="heat" checked> Heat</label>
+ <button id="fit">Fit</button><button id="expand" aria-label="Expand map">⛶</button>
+</div>
+<button id="data"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Open data</button>
+<section id="settings" class="panel" hidden>
+ <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Map settings</h2>
+ <div class="row"><label>Group by <select id="unit"><option value="month">Month</option><option value="year">Year</option></select></label><label>Event type <select id="type"></select></label></div>
+ <label><input type="checkbox" id="osm" checked> OpenStreetMap (OSM)</label>
+ <label><input type="checkbox" id="dots" checked> Points</label>
+ <p id="hint">Report dates use UTC. Empty periods mean no records in the file. OSM streets requests tiles for the visible area.</p>
+ <button id="sample">Ankara sample</button>
+ <button id="load">＋ Open GeoJSON</button><input id="file" type="file" accept=".json,.geojson" hidden>
+ <details><summary>How to use your DiDE export</summary><p>Extract events.geojson from your profile ZIP and open the file here. We use created_at, event_type and point coordinates. Optional district or zone labels enable the area table. The app reads up to 5 MiB and 20,000 rows locally. It skips invalid dates, non-points and locations outside Web Mercator. Use ISO dates or timestamps with an explicit offset. Keep street tiles off for sensitive files.</p></details>
+
+</section>
+<section id="exports" class="panel" hidden><h2>Open data</h2><button id="geo">Ankara · GeoJSON</button><button id="csv">↓ Save trend CSV</button><p>Only the public sample contains coordinates. CSV contains counts.</p></section>
+<aside id="results" class="panel" hidden><div class="head">Period comparison</div>
+<label>Compare with <select id="base"></select></label>
+<div class="numbers"><div><b id="current"></b><span id="nowLabel"></span></div><div><b id="previous"></b><span id="baseLabel"></span></div><div><b id="change"></b>Change <span id="percent"></span></div></div>
+<h2>Change by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th id="colBase"></th><th id="colNow"></th><th>Δ</th></tr></thead><tbody id="zones"></tbody></table></div>
+<p id="insight"></p>
+</aside>
+<section id="position" class="panel" hidden><h2>Collect a private test point</h2><div id="field"><p>On HTTPS or localhost you can save a dated observation to this device. The app never sends it to DiDE. Keep the file private.</p><select id="kind"><option>Noise</option><option>Water</option><option>Waste</option><option>Air</option></select> <button id="gps">Use my location</button> <button id="save" hidden>Save point</button><p id="fix" role="status"></p></div>
+</section>
+<div id="notice" role="status" hidden></div>
+<section class="dock">
+ <div class="docktop"><h1><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 6v6l4 2"/></svg>Environmental Time Machine</h1><span id="info" role="status">Loading…</span>
+ <button id="wcOpen" title="Ankara WC" aria-label="Ankara WC">WC</button>
+ <button id="fold" aria-expanded="true" aria-label="Timeline">⌄</button></div>
+ <div id="track">
+ <div class="transport"><button id="play">▶ Play</button><button id="back" aria-label="Previous period">←</button><button id="next" aria-label="Next period">→</button>
+<select id="speed" aria-label="Playback speed"><option value="2000">0.5×</option><option value="1000" selected>1×</option><option value="500">2×</option></select>
+<strong id="when"></strong>
+ <div class="legend" aria-live="off"><span id="legNow"></span><span id="legBase"></span><span id="density">Low <i></i> High density</span></div>
+</div>
+ <div id="bars" aria-label="Report counts by period"></div><input type="range" min="0" id="slider" aria-label="Selected period"><div id="limits"></div>
+
+ </div>
+</section>
+</main>
+<dialog id="auth">
+ <button id="dismiss" aria-label="Close">×</button>
+ <h2>DiDE · Time Machine</h2>
+ <p id="authNote"></p>
+ <form id="credentials">
+ <div class="tabs"><button type="button" id="signIn">Sign in</button><button type="button" id="signup">Register</button></div>
+ <label>Username<input name="name" id="username" required pattern="[a-zA-Z0-9_]{3,24}" autocomplete="username" maxlength="24"></label>
+ <small>3–24 characters · A–Z, 0–9, _</small>
+ <label>Password<input id="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></label>
+ <small id="loginHint">8–128 characters</small>
+ <div id="signupExtras" hidden><div id="ruleList"></div><label><span id="repeatLabel"></span><input type="password" autocomplete="new-password" id="repeatEntry" maxlength="128" aria-describedby="repeatStatus"></label><small id="repeatStatus" role="status"></small></div>
+ <button type="submit" id="submit">Sign in</button></form>
+ <div id="profile" hidden><button id="savePrefs">Save language, theme and OSM</button><button id="logout">Sign out</button></div>
+ <a href="/" id="native" hidden>DiDE · Sign in / Register</a>
+ <p role="status" id="message"></p>
+</dialog><dialog id="wcView" aria-labelledby="wcTitle">
+ <div class="wcHead"><div><b id="wcTitle"></b><small>DiDE · Utku Keklik · 2220674058</small></div><button id="wcClose">×</button></div>
+ <div class="wcFilters"><select id="wcFilter"></select><button id="wcFit"></button><label><input type="checkbox" id="wcTiles"> OSM</label></div>
+ <div id="wcCaption" role="status"></div>
+ <div id="wcMap"></div>
+ <div class="wcFoot"><div id="wcNote"></div><a href="./wc.geojson" download="Ankara-WC.geojson">↓ GeoJSON</a></div>
+</dialog>
+
+</body></html>
