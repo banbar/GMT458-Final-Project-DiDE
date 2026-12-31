@@ -3550,7 +3550,32 @@ async function ensureDbSqlHelpers() {
                                      ON public.agrees (event_id, agreed_user_id) WHERE agree_removed_date IS NULL`);
   await run('agrees idx user',    `CREATE INDEX IF NOT EXISTS agrees_user_idx ON public.agrees (agreed_user_id) WHERE agree_removed_date IS NULL`);
   await run('agrees idx event',   `CREATE INDEX IF NOT EXISTS agrees_event_idx ON public.agrees (event_id)`);
+// ===== event_feedback: community verification (correct / incorrect / improved) + comment =====
 
+  await run('create event_feedback', `
+    CREATE TABLE IF NOT EXISTS public.event_feedback (
+      feedback_id  serial PRIMARY KEY,
+      event_id     integer NOT NULL
+                   REFERENCES public.event(event_id) ON UPDATE CASCADE ON DELETE CASCADE,
+      user_id      integer NOT NULL,
+      username     text,
+      status       text NOT NULL CHECK (status IN ('correct', 'incorrect', 'improved')),
+      comment      text,
+      created_at   timestamptz NOT NULL DEFAULT now()
+    )`);
+  await run('event_feedback add photo_url', `ALTER TABLE public.event_feedback ADD COLUMN IF NOT EXISTS photo_url text`);
+  await run('event_feedback fix status check', `
+    DO $$ BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE conrelid = 'public.event_feedback'::regclass
+           AND conname = 'event_feedback_status_check'
+      ) THEN
+        ALTER TABLE public.event_feedback DROP CONSTRAINT event_feedback_status_check;
+      END IF;
+      ALTER TABLE public.event_feedback ADD CONSTRAINT event_feedback_status_check
+        CHECK (status IN ('correct', 'incorrect', 'improved'));
+    END $$;`);
   // Eski event.agreed_ids verisini agrees tablosuna taşı ve sütunu SİL (tek seferlik, idempotent).
   // Eski yapıda kişi başı katılım tarihi tutulmadığı için agree_date olarak gönderinin
   // son katılım tarihi (yoksa oluşturulma tarihi) kullanılır.
@@ -4783,10 +4808,23 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
                  WHERE a.event_id = o.event_id
                    AND a.agreed_user_id = $3::int
                    AND a.agree_removed_date IS NULL) AS i_agreed,
-        ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(',\n        ')}${POLYGON_PKS.length > 0 ? ',' : ''}
-        ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
+        ${POLYGON_PKS.map(p => `o."${p.safeName}"`).join(', ') + (POLYGON_PKS.length > 0 ? ',' : '')}
+        ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine,
+        COALESCE(fb.total_votes, 0)::int AS feedback_total,
+        CASE WHEN COALESCE(fb.total_votes, 0) > 0
+             THEN ROUND(((COALESCE(fb.correct_cnt, 0) + COALESCE(fb.improved_cnt, 0))::numeric / fb.total_votes) * 100)::int
+             ELSE NULL
+        END AS trust_score
       FROM event o
       LEFT JOIN event_type l ON l.event_type_id = o.event_type
+      LEFT JOIN (
+        SELECT event_id,
+               COUNT(*)::int AS total_votes,
+               COUNT(*) FILTER (WHERE status = 'correct')::int AS correct_cnt,
+               COUNT(*) FILTER (WHERE status = 'improved')::int AS improved_cnt
+          FROM public.event_feedback
+         GROUP BY event_id
+      ) fb ON fb.event_id = o.event_id
       WHERE COALESCE(o.active, true) = true
       ORDER BY o.event_id DESC
       `,
@@ -5033,6 +5071,136 @@ app.post('/api/event/:id/agree', requireAuth, async (req, res) => {
     try { await client.query('ROLLBACK'); } catch {}
     console.error('POST /api/event/:id/agree error:', e);
     res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
+  } finally {
+    client.release();
+  }
+});
+
+/* =============== Community Verification (correct / incorrect / improved) + Comment =============== */
+// GET /api/event/:id/feedback — Returns verification votes, trust score, and comments for an event.
+app.get('/api/event/:id/feedback', tryAuth, async (req, res) => {
+  const id = +req.params.id;
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'invalid_id', message: getErrorMessage(req, 'gecersiz_id') });
+  }
+  try {
+    const { rows } = await pool.query(
+      `SELECT feedback_id, event_id, user_id, username, status, comment, photo_url, created_at
+         FROM public.event_feedback
+        WHERE event_id = $1
+        ORDER BY created_at DESC`,
+      [id]
+    );
+
+    let correct = 0, incorrect = 0, improved = 0;
+    for (const r of rows) {
+      if (r.status === 'correct') correct++;
+      else if (r.status === 'incorrect') incorrect++;
+      else if (r.status === 'improved') improved++;
+    }
+    const total = correct + incorrect + improved;
+    const trustScore = total > 0 ? Math.round(((correct + improved) / total) * 100) : null;
+
+    res.json({
+      ok: true,
+      event_id: id,
+      counts: { correct, incorrect, improved, total },
+      trust_score: trustScore,
+      feedbacks: rows.map(r => ({
+        feedback_id: r.feedback_id,
+        username: req.user ? (r.username || 'user') : 'User',
+        status: r.status,
+        comment: r.comment,
+        photo_url: r.photo_url || null,
+        created_at: r.created_at
+      }))
+    });
+  } catch (e) {
+    console.error('GET /api/event/:id/feedback error:', e);
+    res.status(500).json({ error: 'database_error', message: getErrorMessage(req, 'veritabani_hatasi') });
+  }
+});
+
+// POST /api/event/:id/feedback — Inserts or updates the authenticated user's vote, optional comment, and optional improved photo.
+app.post('/api/event/:id/feedback', requireAuth, async (req, res) => {
+  const id = +req.params.id;
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'invalid_id', message: getErrorMessage(req, 'gecersiz_id') });
+  }
+  const status = String(req.body?.status || '').trim().toLowerCase();
+  if (!['correct', 'incorrect', 'improved'].includes(status)) {
+    return res.status(400).json({ error: 'invalid_status', message: 'Status must be correct, incorrect, or improved.' });
+  }
+  const commentRaw = String(req.body?.comment || '').trim();
+  const comment = commentRaw ? commentRaw.slice(0, 500) : null;
+
+  const photoIncoming = req.body?.photo_url ?? req.body?.photo_urls ?? null;
+  const photos = status === 'improved' ? normalizeIncomingToUrlArray(photoIncoming, 'photo') : [];
+  const photoUrl = photos[0] || null;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const chk = await client.query(
+      `SELECT event_id, created_by_id FROM public.event WHERE event_id = $1 AND COALESCE(active, true) = true FOR UPDATE`,
+      [id]
+    );
+    if (!chk.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'not_found', message: getErrorMessage(req, 'bulunamadi') });
+    }
+
+    await client.query(
+      `INSERT INTO public.event_feedback (event_id, user_id, username, status, comment, photo_url, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now())
+       ON CONFLICT (event_id, user_id)
+       DO UPDATE SET status = EXCLUDED.status,
+                     comment = COALESCE(EXCLUDED.comment, public.event_feedback.comment),
+                     photo_url = COALESCE(EXCLUDED.photo_url, public.event_feedback.photo_url),
+                     username = EXCLUDED.username,
+                     created_at = now()`,
+      [id, req.user.id, req.user.username, status, comment, photoUrl]
+    );
+
+    const incRes = await client.query(
+      `SELECT COUNT(*)::int AS c FROM public.event_feedback WHERE event_id = $1 AND status = 'incorrect'`,
+      [id]
+    );
+    const incorrectCount = incRes.rows[0]?.c || 0;
+    let autoDeleted = false;
+
+    if (incorrectCount >= 5) {
+      await client.query(
+        `UPDATE public.event
+            SET active = false,
+                deactivated_by_name = 'system_feedback',
+                deactivated_by_role_name = 'system',
+                deactivated_at = now()
+          WHERE event_id = $1 AND COALESCE(active, true) = true`,
+        [id]
+      );
+      autoDeleted = true;
+    }
+
+    await client.query('COMMIT');
+
+    if (autoDeleted && chk.rows[0].created_by_id != null) {
+      try { await recomputeUserStats(chk.rows[0].created_by_id); } catch {}
+    }
+
+    res.json({
+      ok: true,
+      event_id: id,
+      status,
+      comment,
+      photo_url: photoUrl,
+      incorrect_count: incorrectCount,
+      auto_deleted: autoDeleted
+    });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch {}
+    console.error('POST /api/event/:id/feedback error:', e);
+    res.status(500).json({ error: 'database_error', message: getErrorMessage(req, 'veritabani_hatasi') });
   } finally {
     client.release();
   }
