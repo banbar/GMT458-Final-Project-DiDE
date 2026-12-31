@@ -97,10 +97,12 @@ Uygulama 40 isteğin tamamını **%0.00 hata** ve ortalama **274 ms** yanıt sü
 ---
 
 ## 6. CI/CD (GitHub Actions)
+## 6. CI/CD (GitHub Actions)
 
-*(GitHub Actions workflow dosyası eklendikten sonra kısa açıklama ve ekran görüntüsü buraya eklenecektir.)*
+Projede sürekli entegrasyon ve dağıtım (CI/CD) süreçlerini otomatikleştirmek için `.github/workflows/ci.yml` dosyası eklendi. Her `push` ve `pull request` işleminde GitHub Actions otomatik olarak Node.js bağımlılıklarını kurmakta ve Docker imajının sorunsuz derlendiğini (`docker build`) doğrulamaktadır.
 
----
+![GitHub Actions CI/CD](images/ss/github_actions.png)
+*Şekil 13: GitHub Actions CI/CD iş akışının başarıyla tamamlanması.*
 
 ## 7. Yapay Zeka (AI) Kullanım Raporu
 
