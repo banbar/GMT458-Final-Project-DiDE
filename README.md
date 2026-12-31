@@ -1,127 +1,153 @@
-# GMT 458 - Web GIS Final Projesi: DiDE (Digital Detectives of Environment)
+# GMT 458 - Web GIS Final Project: DiDE (Digital Detectives of Environment)
 
-Bu proje, **DiDE (Digital Detectives of Environment)** katılımcı CBS uygulamasının yeni bir özellikle geliştirilmesi, Docker ile paketlenmesi, Render üzerinde HTTPS ile canlıya alınması ve JMeter ile yük testinin yapılmasını içerir.
+This project is an extension of the **DiDE (Digital Detectives of Environment)** Participatory GIS web application. In this project, I added a new community verification feature, packaged the app with Docker, deployed it to Render with HTTPS, ran load tests with Apache JMeter, and set up GitHub Actions CI/CD.
 
-- **Canlı Uygulama (HTTPS):** https://gmt458-final-project-dide-9h66.onrender.com
-
----
-
-## 1. Kurulum ve Mevcut Yapı
-
-Uygulama önce yerel bilgisayarda (`http://localhost:3000`) çalıştırıldı. Yönetici (Supervisor) panelinden temel olay türleri (*bank, çöp kutusu, geri dönüşüm kutusu, sigara izmariti, sigara içme alanı, mama kabı*) eklendi.
-
-![Yerel Harita](images/ss/01.jpg)
-*Şekil 1: Uygulamanın yerel sunucudaki harita görünümü.*
-
-![Yönetici Paneli](images/ss/figure1.png)
-*Şekil 2: Yönetici panelinin ilk (boş) hali.*
-
-![Olay Türleri](images/ss/figure2.png)
-*Şekil 3: Tanımlanan olay türleri listesi.*
+- **Live Application (HTTPS):** https://gmt458-final-project-dide-9h66.onrender.com
+- **Pull Request:** https://github.com/banbar/GMT458-Final-Project-DiDE/pull/22
 
 ---
 
-## 2. Yapılan Katkı: Topluluk Doğrulama ve Geri Bildirim Sistemi
+## 1. Local Setup and Existing System
 
-### Neden Eklendi?
-Katılımcı CBS (VGI) uygulamalarında kullanıcıların girdiği verilerin doğruluğunu ve güncelliğini korumak zordur. Hatalı girilen veya sonradan çözülen sorunlar haritada kaldığında uygulamanın güvenilirliği azalır. Literatürde gönüllü coğrafi verilerin kalitesini artırmak için topluluk tabanlı doğrulama yöntemlerinin etkili olduğu belirtilmektedir (Goodchild & Li, 2012; Senaratne vd., 2017). Bu nedenle DiDE'ye **Doğrulama (Verification)** modülü eklendi.
+First, I ran the DiDE application on my local computer (`http://localhost:3000`). Then, I logged in as a supervisor and added basic event types in the Administration Panel. These event types are: *bench, bin, recycling bin, butt, smoking area,* and *feeding bowl*.
 
-### Neler Yapıldı?
-- **Durum Oylaması:** Kullanıcılar haritadaki bir noktaya tıklayıp **Correct (Doğru)**, **Incorrect (Hatalı)** veya **Improved (İyileştirildi)** oyu verebilir. `Improved` seçildiğinde kanıt fotoğrafı yükleme alanı açılır.
-- **Yorum ve Güven Skoru (`trust_score`):** Kullanıcılar isteğe bağlı yorum bırakabilir. Oylara göre otomatik güven skoru hesaplanır ve haritadaki işaretçiler renk değiştirir (**Yeşil:** yüksek güven, **Sarı:** orta/kararsız, **Kırmızı:** düşük güven).
-- **Otomatik Moderasyon:** Bir nokta toplam **5 adet `Incorrect`** oyu aldığında sistem tarafından otomatik olarak pasifleştirilir ve haritadan kaldırılır.
-- **API Uç Noktaları:**
-  - `GET /api/event/:id/feedback`: Olayın oy sayılarını, yorumlarını ve `trust_score` değerini döndürür.
-  - `POST /api/event/:id/feedback`: Giriş yapmış kullanıcının oyunu ve yorumunu kaydeder.
+![Local Map View](images/ss/01.jpg)
+*Figure 1: Local DiDE map interface running on `localhost:3000`.*
 
-![Feedback API](images/ss/02-feedback.png)
-*Şekil 4: `GET /api/event/1/feedback` API yanıtı.*
+![Empty Admin Panel](images/ss/figure1.png)
+*Figure 2: Administration Panel before adding event types.*
 
-![Renkli İşaretçiler](images/ss/figure9.png)
-*Şekil 5: Oylara göre haritada renk değiştiren işaretçiler.*
-
-![Doğrulama Arayüzü](images/ss/figure10.png)
-*Şekil 6: Doğrulama penceresi, yorumlar ve `%50` güven skoru.*
-
-![Fotoğraf Yükleme](images/ss/figure13.png)
-*Şekil 7: `Improved` seçildiğinde açılan fotoğraf yükleme alanı.*
-
-![Sentetik Oy Testi](images/ss/figure14.png)
-*Şekil 8: 5 `Incorrect` oy kuralını test etmek için pgAdmin üzerinden 4 sentetik oy eklenmesi.*
-
-![Otomatik Kaldırma](images/ss/figure16.jpg)
-*Şekil 9: 4 `Incorrect` oyu sonrası görünüm (sol) ve 5. oy ile noktanın haritadan kaldırılması (sağ).*
+![Event Types List](images/ss/figure2.png)
+*Figure 3: Event types added in the Administration Panel.*
 
 ---
 
-## 3. Docker Paketleme
+## 2. Contribution: Community Verification and Feedback System
 
-Uygulamanın her ortamda aynı şekilde çalışması için `Dockerfile` ve `.dockerignore` eklendi. Ayrıca `docker compose up -d` komutuyla OSRM rotalama konteynerleri (`prepare`, `foot`, `bike`, `car`) çalıştırıldı.
+### Why Did I Add This Feature?
+In Volunteered Geographic Information (VGI) apps, users add data to the map. Sometimes, users enter wrong locations or old problems are already fixed. If wrong data stays on the map, people stop trusting the app.
 
-![Docker Çalıştırma](images/ss/figure4.png)
-*Şekil 10: Docker sürüm kontrolü ve konteynerlerin başlatılması.*
+Academic studies show that community verification helps improve VGI data quality (Goodchild & Li, 2012; Senaratne et al., 2017). Because of this, I built a **Verification and Trust Score** module for DiDE.
+
+### What Did I Build?
+- **One-Click Voting:** Users can click a point on the map and vote:
+  - **Correct:** The problem is really there.
+  - **Incorrect:** The location is wrong or there is no problem.
+  - **Improved:** The problem is fixed. When a user selects `Improved`, a photo upload field opens for proof.
+- **Optional Comments:** Users can write a short comment with their vote.
+- **Trust Score (`trust_score`) and Marker Colors:** The system calculates a percentage trust score from the votes. Map markers change color automatically:
+  - **Green:** High trust
+  - **Yellow:** Medium trust
+  - **Red:** Low trust
+- **Automatic Moderation (5 Incorrect Votes Rule):** If an event gets **5 `Incorrect` votes**, the system automatically disables it and removes it from the map.
+- **New API Endpoints:**
+  - `GET /api/event/:id/feedback`: Returns vote counts, comments, and `trust_score` as JSON.
+  - `POST /api/event/:id/feedback`: Saves or updates the logged-in user's vote and comment.
+
+### Feature and Test Screenshots
+
+![Feedback API Response](images/ss/02-feedback.png)
+*Figure 4: JSON response from `GET /api/event/1/feedback`.*
+
+![Colored Map Markers](images/ss/figure9.png)
+*Figure 5: Map markers changing color (green and red) based on user votes.*
+
+![Verification Popup](images/ss/figure10.png)
+*Figure 6: Verification popup showing votes, comments, 50% trust score, and yellow marker.*
+
+![Improved Photo Upload](images/ss/figure13.png)
+*Figure 7: Photo upload field that appears when `Improved` is selected.*
+
+![SQL Synthetic Vote Test](images/ss/figure14.png)
+*Figure 8: Adding 4 synthetic `incorrect` votes in pgAdmin to test the 5-vote removal rule.*
+
+![Auto Removal Before and After](images/ss/figure16.jpg)
+*Figure 9: Left shows 4 `Incorrect` votes (Trust: 20%). Right shows the point removed from the map after the 5th `Incorrect` vote.*
 
 ---
 
-## 4. Buluta Dağıtım (Render), Veritabanı Aktarımı ve HTTPS
+## 3. Docker Packaging
 
-- Uygulama **Render** üzerinde canlıya alındı ve ücretsiz **PostgreSQL 18 (Frankfurt)** veritabanı (`dide-db`) oluşturuldu.
-- Yerel PostGIS veritabanı `pg_dump` ile yedeklenip `psql` ile Render veritabanına aktarıldı.
-- Render'ın otomatik SSL sertifikası sayesinde site **HTTPS** üzerinden güvenli şekilde çalışmaktadır.
+To make the application easy to run on any computer or server, I added a `Dockerfile` and a `.dockerignore` file. I also used `docker compose up -d` to start the OSRM routing containers (`dide-osrm-prepare`, `foot`, `bike`, and `car`).
 
-![Canlı Site](images/ss/figure19.png)
-*Şekil 11: HTTPS bağlantısı ve aktarılan noktalarla canlı DiDE haritası.*
+![Docker Compose Up](images/ss/figure4.png)
+*Figure 10: Docker version check and OSRM containers running with `docker compose up -d`.*
 
 ---
 
-## 5. Performans Testi (Apache JMeter)
+## 4. Cloud Deployment (Render), Database Migration, and HTTPS
 
-Canlı uygulamanın yük altındaki performansını ölçmek için **Apache JMeter 5.6.3** kullanıldı.
+- I deployed the web application to **Render**.
+- I created a free **PostgreSQL 18** database (`dide-db`, Frankfurt region) on Render.
+- I exported my local PostGIS database using `pg_dump` and imported it into the Render database using `psql`.
+- Render provides an automatic SSL/TLS certificate. Because of this, the live site works securely over **HTTPS**.
 
-- **Hedef:** `https://gmt458-final-project-dide-9h66.onrender.com/` (`GET`)
-- **Ayarlar:** 20 sanal kullanıcı, 5 saniye ramp-up, 2 döngü (Toplam 40 istek)
+![Live Site HTTPS](images/ss/figure19.png)
+*Figure 11: Live DiDE map on Render with HTTPS and migrated database points.*
 
-| Metrik | Sonuç |
+---
+
+## 5. Performance and Load Testing (Apache JMeter)
+
+I used **Apache JMeter 5.6.3** to test how the live application handles multiple users at the same time.
+
+- **Target URL:** `https://gmt458-final-project-dide-9h66.onrender.com/` (`GET`)
+- **Test Settings:** 20 virtual users (Threads), 5 seconds ramp-up, 2 loops (40 total requests)
+
+| Metric | Result |
 | :--- | :--- |
-| Toplam İstek (`# Samples`) | 40 |
-| Hata Oranı (`Error %`) | 0.00% |
-| Ortalama Yanıt (`Average`) | 274 ms |
-| En Düşük / En Yüksek (`Min` / `Max`) | 86 ms / 2201 ms |
-| İşlem Hacmi (`Throughput`) | 5.7/sec |
+| Total Requests (`# Samples`) | 40 |
+| Error Rate (`Error %`) | 0.00% |
+| Average Response Time (`Average`) | 274 ms |
+| Minimum Response Time (`Min`) | 86 ms |
+| Maximum Response Time (`Max`) | 2201 ms |
+| Throughput | 5.7 requests/sec |
 
-Uygulama 40 isteğin tamamını **%0.00 hata** ve ortalama **274 ms** yanıt süresiyle karşıladı. En yüksek sürenin (`2201 ms`) görülmesi, ücretsiz Render sunucusunun ilk istekteki uyanma gecikmesinden kaynaklanmaktadır.
+The app handled all 40 requests with **0.00% error** and an average response time of **274 ms**. The maximum time (`2201 ms`) happened because the free Render server needs a short wake-up time on the first request.
 
-![JMeter Sonuçları](images/ss/figure23.png)
-*Şekil 12: Apache JMeter Summary Report sonuç tablosu.*
+![JMeter Summary Report](images/ss/figure23.png)
+*Figure 12: Apache JMeter Summary Report results.*
 
 ---
 
 ## 6. CI/CD (GitHub Actions)
-## 6. CI/CD (GitHub Actions)
 
-Projede sürekli entegrasyon ve dağıtım (CI/CD) süreçlerini otomatikleştirmek için `.github/workflows/ci.yml` dosyası eklendi. Her `push` ve `pull request` işleminde GitHub Actions otomatik olarak Node.js bağımlılıklarını kurmakta ve Docker imajının sorunsuz derlendiğini (`docker build`) doğrulamaktadır.
+I added a GitHub Actions workflow file at `.github/workflows/ci.yml`. On every `push` and `pull request`, GitHub Actions automatically:
+1. Checks out the repository code.
+2. Sets up Node.js 20 and runs `npm install`.
+3. Builds the Docker image (`docker build -t dide-app:ci .`) to verify there are no build errors.
 
 ![GitHub Actions CI/CD](images/ss/github_actions.png)
-*Şekil 13: GitHub Actions CI/CD iş akışının başarıyla tamamlanması.*
-
-## 7. Yapay Zeka (AI) Kullanım Raporu
-
-### Nasıl Kullanıldı ve Neler Öğrenildi?
-Yapay zeka (Gemini); mevcut DiDE kod yapısını anlamak, doğrulama modülünü planlamak, Docker/Render dağıtımını yapmak ve JMeter testini kurmak için kullanıldı. Bu süreçte bir Web GIS uygulamasının yerelden buluta nasıl taşındığı, PostGIS yedeğinin nasıl aktarıldığı ve yük testlerinin nasıl yorumlandığı öğrenildi.
-
-### Karşılaşılan Hatalar ve Çözümleri
-1. **Veritabanı Şifre Hatası (`auth_failed`):** Render ayarlarına `PGPASSWORD` girilirken `1` ve `l` karakterleri karıştı. Şifre Render panelinden doğrudan kopyalanarak düzeltildi.
-2. **Eksik Tablo Hatası (`relation "public.event" does not exist`):** İlk deploy sonrası bulut veritabanı boştu. Yerel veritabanı `pg_dump` / `psql` ile aktarılarak çözüldü.
-3. **`pg_dump` Tanınmama Hatası:** PostgreSQL Windows PATH'e ekli değildi. Komut doğrudan `C:\Program Files\PostgreSQL\*\bin\pg_dump.exe` yoluyla çalıştırıldı.
-
-### Örnek Promptlar
-- *"DiDE projesine kullanıcıların noktaları Doğru, Hatalı, İyileştirildi olarak oylayabileceği ve güven skoru hesaplayan bir sistem nasıl eklerim?"*
-- *"Yerel PostgreSQL veritabanımı Render'daki veritabanına nasıl aktarırım?"*
-- *"Apache JMeter ile canlıya aldığım siteye 20 kullanıcıyla nasıl yük testi yaparım?"*
+*Figure 13: GitHub Actions CI/CD pipeline passing successfully.*
 
 ---
 
-## 8. Kaynakça (Scopus)
+## 7. AI Usage Report
+
+### How I Used AI and What I Learned
+I used Gemini as a helper during this project. It helped me understand the existing DiDE code, plan the verification module, configure Docker and Render, and set up JMeter and GitHub Actions. Through this process, I learned how to move a Web GIS app from local to cloud, migrate a PostGIS database, and run load tests.
+
+### Errors I Faced and How I Fixed Them
+1. **Database Password Error (`28P01 - auth_failed`):** On Render, I mixed up the number `1` and the letter `l` in `PGPASSWORD`. I fixed it by copying the password directly from the Render dashboard.
+2. **Missing Table Error (`relation "public.event" does not exist`):** The cloud database was empty after the first deploy. I fixed it by exporting my local database with `pg_dump` and importing it with `psql`.
+3. **`pg_dump` Not Found in PowerShell:** PostgreSQL was not in my Windows PATH. I fixed it by running the full path: `C:\Program Files\PostgreSQL\*\bin\pg_dump.exe`.
+
+### Sample Prompts Used
+- *"How can I add a community verification system to DiDE where users vote Correct, Incorrect, or Improved and calculate a trust score?"*
+- *"How do I migrate my local PostgreSQL database to Render PostgreSQL?"*
+- *"How can I run a load test with 20 users on my live website using Apache JMeter?"*
+
+---
+
+## 8. References (Scopus)
 
 - Goodchild, M. F., & Li, L. (2012). Assuring the quality of volunteered geographic information. *Spatial Statistics*, 1, 110–120. https://doi.org/10.1016/j.spasta.2012.03.002
 - Senaratne, H., Mobasheri, A., Ali, A. L., Capineri, C., & Haklay, M. (2017). A review of volunteered geographic information quality assessment methods. *International Journal of Geographical Information Science*, 31(1), 139–167. https://doi.org/10.1080/13658816.2016.1189556
+
+---
+
+## 9. Pull Request
+
+All changes were developed in the `2220674006-dide-extension` branch and submitted to the main repository (`banbar/GMT458-Final-Project-DiDE`, `main` branch) via Pull Request:
+
+- **PR #22:** https://github.com/banbar/GMT458-Final-Project-DiDE/pull/22
