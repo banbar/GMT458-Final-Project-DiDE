@@ -4800,11 +4800,23 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
+function getTrustColor(evt, fallbackColor) {
+  const score = evt?.trust_score;
+  if (score === null || score === undefined || Number.isNaN(Number(score))) {
+    return fallbackColor;
+  }
+  const n = Number(score);
+  if (n >= 70) return '#16a34a'; // Yeşil (en güvenilir)
+  if (n >= 40) return '#eab308'; // Sarı (orta / şüpheli)
+  return '#dc2626';                // Kırmızı (güvenilmez)
+}
+
 function iconForEvent(evt){
   const forceBlue = (window.FORCE_BLUE_MARKERS === true);
 
   const mine = forceBlue ? false : !!evt.is_mine;
-  const color = mine ? COLOR_MINE : COLOR_OTHER;
+  const baseColor = mine ? COLOR_MINE : COLOR_OTHER;
+  const color = getTrustColor(evt, baseColor);
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
   const hasVideos = Array.isArray(evt.video_urls) && evt.video_urls.length > 0;
@@ -6965,6 +6977,159 @@ function clearMarkersLayerSafe(){
   try { markersLayer?.clearLayers(); } catch {}
 }
 
+async function refreshFeedbackPanel(eventId, hostEl) {
+  if (!hostEl) return;
+  try {
+    const r = await fetch(`/api/event/${eventId}/feedback`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const counts = d.counts || { correct: 0, incorrect: 0, improved: 0 };
+    const trust = d.trust_score;
+    const list = Array.isArray(d.feedbacks) ? d.feedbacks : [];
+
+    const badge = hostEl.querySelector('[data-fb-trust]');
+    if (badge) {
+      badge.textContent = trust == null ? 'Trust: —' : `Trust: ${trust}%`;
+      badge.style.background = trust == null ? '#e5e7eb' : (trust >= 70 ? '#dcfce7' : (trust >= 40 ? '#fef9c3' : '#fee2e2'));
+      badge.style.color = trust == null ? '#374151' : (trust >= 70 ? '#166534' : (trust >= 40 ? '#854d0e' : '#991b1b'));
+    }
+
+    const cCorrect = hostEl.querySelector('[data-fb-cnt="correct"]');
+    const cIncorrect = hostEl.querySelector('[data-fb-cnt="incorrect"]');
+    const cImproved = hostEl.querySelector('[data-fb-cnt="improved"]');
+    if (cCorrect) cCorrect.textContent = counts.correct || 0;
+    if (cIncorrect) cIncorrect.textContent = counts.incorrect || 0;
+    if (cImproved) cImproved.textContent = counts.improved || 0;
+
+    const listEl = hostEl.querySelector('[data-fb-list]');
+    if (listEl) {
+      listEl.innerHTML = list.map(fb => {
+        const photoHtml = fb.photo_url
+          ? `<div style="margin-top:4px;"><img src="${escapeHtml(fb.photo_url)}" alt="after" style="max-width:160px;max-height:110px;border-radius:6px;cursor:pointer;display:block;" onclick="openLightboxImage('${escapeHtml(fb.photo_url)}')" /></div>`
+          : '';
+        const commentHtml = fb.comment ? `<div style="margin-top:2px;">${escapeHtml(fb.comment)}</div>` : '';
+        return `<div style="padding:6px 8px;border-radius:8px;background:#f3f4f6;margin-top:6px;font-size:12px;">
+          <b>${escapeHtml(fb.status)}</b> · ${escapeHtml(fb.username || 'User')}
+          ${commentHtml}
+          ${photoHtml}
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    console.warn('[feedback] refresh error:', e);
+  }
+}
+
+function attachFeedbackPanel(content, evt) {
+  if (!content || !evt || !evt.event_id) return;
+  if (content.querySelector('[data-fb-panel]')) return;
+
+  const wrap = document.createElement('div');
+  wrap.setAttribute('data-fb-panel', '1');
+  wrap.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid #e5e7eb;';
+  wrap.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <b style="font-size:12px;">Verification</b>
+      <span data-fb-trust style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e5e7eb;">Trust: —</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+      <button type="button" data-fb-status="correct" class="btn ghost" style="padding:5px 4px;font-size:11px;">Correct (<span data-fb-cnt="correct">0</span>)</button>
+      <button type="button" data-fb-status="incorrect" class="btn ghost" style="padding:5px 4px;font-size:11px;">Incorrect (<span data-fb-cnt="incorrect">0</span>)</button>
+      <button type="button" data-fb-status="improved" class="btn ghost" style="padding:5px 4px;font-size:11px;">Improved (<span data-fb-cnt="improved">0</span>)</button>
+    </div>
+    <div data-fb-photo-wrap style="display:none;margin-top:6px;">
+      <input type="file" accept="image/*" data-fb-photo style="width:100%;font-size:11px;" />
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px;">
+      <input type="text" data-fb-comment placeholder="Optional comment..." style="flex:1;padding:5px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:12px;" />
+      <button type="button" data-fb-send class="btn" style="padding:5px 10px;font-size:12px;">Send</button>
+    </div>
+    <div data-fb-list></div>
+  `;
+
+  let selectedStatus = null;
+  const photoWrap = wrap.querySelector('[data-fb-photo-wrap]');
+  const photoInput = wrap.querySelector('[data-fb-photo]');
+  const commentInput = wrap.querySelector('[data-fb-comment]');
+  const sendBtn = wrap.querySelector('[data-fb-send]');
+
+  wrap.querySelectorAll('[data-fb-status]').forEach(btn => {
+    btn.onclick = (evClick) => {
+      evClick.preventDefault();
+      evClick.stopPropagation();
+      selectedStatus = btn.getAttribute('data-fb-status');
+      wrap.querySelectorAll('[data-fb-status]').forEach(b => {
+        const active = b === btn;
+        b.style.background = active ? (selectedStatus === 'correct' ? '#16a34a' : (selectedStatus === 'incorrect' ? '#dc2626' : '#2563eb')) : '';
+        b.style.color = active ? '#fff' : '';
+      });
+      photoWrap.style.display = selectedStatus === 'improved' ? 'block' : 'none';
+    };
+  });
+
+  sendBtn.onclick = async (evClick) => {
+    evClick.preventDefault();
+    evClick.stopPropagation();
+    if (!currentUser) { toast('Giriş yapmalısın.', 'error'); return; }
+    if (!selectedStatus) { toast('Önce Correct, Incorrect veya Improved seç.', 'error'); return; }
+
+    sendBtn.disabled = true;
+    try {
+      let photoUrl = null;
+      const file = selectedStatus === 'improved' && photoInput && photoInput.files ? photoInput.files[0] : null;
+      if (file) {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        photoUrl = await uploadDataUrl('/api/upload/photo', dataUrl);
+      }
+
+      const resp = await fetch(`/api/event/${evt.event_id}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: selectedStatus,
+          comment: (commentInput.value || '').trim() || null,
+          photo_url: photoUrl
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        toast(data.message || data.error || 'Kaydedilemedi', 'error');
+        return;
+      }
+
+      if (data.auto_deleted) {
+        try { map.closePopup(); } catch {}
+        toast('5 hatalı oy nedeniyle olay kaldırıldı.', 'info', 4000);
+        await Promise.all([
+          typeof loadExistingEvents === 'function' ? loadExistingEvents({ publicMode: !currentUser }) : Promise.resolve(),
+          typeof refreshAdminEvents === 'function' ? refreshAdminEvents() : Promise.resolve()
+        ]);
+        return;
+      }
+
+      commentInput.value = '';
+      if (photoInput) photoInput.value = '';
+      toast('Kaydedildi', 'success');
+      await Promise.all([
+        typeof loadExistingEvents === 'function' ? loadExistingEvents({ publicMode: !currentUser }) : Promise.resolve(),
+        refreshFeedbackPanel(evt.event_id, wrap)
+      ]);
+    } catch (err) {
+      toast((err && err.message) || 'Hata oluştu', 'error');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  };
+
+  content.appendChild(wrap);
+  refreshFeedbackPanel(evt.event_id, wrap);
+}
+
 function addEventMarkerToLayer(e){
   const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
@@ -7034,9 +7199,11 @@ function addEventMarkerToLayer(e){
   addSolverCloseButton(btnRow, e, { publicMode: false });
 
   addRouteButtonsToPopup(content, e);
+  attachFeedbackPanel(content, e);
   m.bindPopup(content);
   m.on('popupopen', () => populateEventMedia(content, e));
 }
+
 
 function syncMapWithFilteredEvents(){
   if (!map || !markersLayer) return;
@@ -11349,8 +11516,7 @@ function addLikeControl(container, evt, opts = {}) {
     wrap.appendChild(count);
     wrap.appendChild(label);
     container.appendChild(wrap);
-    return;
-  }
+  } else {
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -11449,6 +11615,10 @@ function addLikeControl(container, evt, opts = {}) {
   };
 
   container.appendChild(wrap);
+  }
+  // === Community Verification (Correct / Incorrect / Improved + Comment) ===
+
+  
 }
 
 // Beğeni değişince tablo state'lerindeki ilgili event kaydını günceller (varsa)
@@ -11650,6 +11820,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
 
   // Rotalama butonları (yaya / bisiklet / araç) — salt-okunur profil haritasında yok
   if (!readOnly) addRouteButtonsToPopup(content, evt);
+  if (!readOnly) attachFeedbackPanel(content, evt);
 
   marker.setPopupContent(content);
   populateEventMedia(content, evt);
