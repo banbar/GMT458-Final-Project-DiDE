@@ -17,7 +17,7 @@ const translations={
  'On HTTPS or localhost you can save a dated observation to this device. The app never sends it to DiDE. Keep the file private.':'HTTPS veya localhost üzerinde tarihli bir gözlemi cihazınıza kaydedebilirsiniz. Uygulama veriyi DiDE’ye göndermez. Dosyayı gizli tutun.'
 };
 Object.assign(translations,{
- 'Analysis':'Analiz','Map settings':'Harita ayarları','Open data':'Açık veri','Switch theme':'Tema değiştir','Sign in':'Giriş','Register':'Kayıt ol','Username':'Kullanıcı adı','Password':'Parola','Sign out':'Oturumu kapat','Save language, theme and OSM':'Dil, tema ve OSM seçimini kaydet','3–24 characters · A–Z, 0–9, _':'3–24 karakter · A–Z, 0–9, _','12–128 characters':'12–128 karakter','Only the public sample contains coordinates. CSV contains counts.':'Koordinatlar yalnızca örnek veri indirmesinde yer alır. CSV dosyası dönem sayılarını içerir.','DiDE · Sign in / Register':'DiDE · Giriş / Kayıt ol'
+ 'Analysis':'Analiz','Map settings':'Harita ayarları','Open data':'Açık veri','Switch theme':'Tema değiştir','Sign in':'Giriş','Register':'Kayıt ol','Username':'Kullanıcı adı','Password':'Parola','Sign out':'Oturumu kapat','Save language, theme and OSM':'Dil, tema ve OSM seçimini kaydet','3–24 characters · A–Z, 0–9, _':'3–24 karakter · A–Z, 0–9, _','8–128 characters':'8–128 karakter','Only the public sample contains coordinates. CSV contains counts.':'Koordinatlar yalnızca örnek veri indirmesinde yer alır. CSV dosyası dönem sayılarını içerir.','DiDE · Sign in / Register':'DiDE · Giriş / Kayıt ol'
 });
 const area=name=>trMode?({West:'Batı',North:'Kuzey',Centre:'Merkez',South:'Güney',East:'Doğu'})[name]||name:name;
 const original=[];
@@ -227,7 +227,34 @@ function notice(msg){
  noteTimer=setTimeout(()=>el('notice').hidden=true,4200);
 }
 let username=null,mode='login',native=false;
+function registrationRules(value){
+ return [value.length>=8 && value.length<=24,/[A-Z]/.test(value),/[a-z]/.test(value),/[0-9]/.test(value),/^[a-zA-Z0-9]+$/.test(value)];
+}
+function checkRegistration(){
+ const signingUp=mode==='signup';
+ const input=el('password'),repeat=el('repeatEntry');
+ el('signupExtras').hidden=!signingUp;
+ input.parentElement.nextElementSibling.hidden=signingUp;
+ input.maxLength=repeat.maxLength=signingUp?24:128;
+ el('password').setAttribute('aria-describedby',signingUp?'ruleList':'loginHint');
+ repeat.disabled=!signingUp;
+ repeat.required=signingUp;
+ text('repeatLabel',t('Confirm password','Parolayı tekrarla'));
+ const labels=trMode?['8–24 karakter','Büyük harf','Küçük harf','Rakam','Yalnızca A–Z, a–z ve 0–9']:['8–24 characters','Uppercase letter','Lowercase letter','Number','Only A–Z, a–z and 0–9'];
+ const flags=registrationRules(input.value);
+ el('ruleList').replaceChildren(...labels.map((label,i)=>{
+  const item=document.createElement('span');
+  item.className=flags[i]?'met':'';
+  item.textContent=(flags[i]?'✓ ':'○ ')+label;
+  return item;
+ }));
+ const same=input.value===repeat.value;
+ text('repeatStatus',repeat.value?(same?t('✓ Passwords match','✓ Parolalar eşleşiyor'):t('Passwords do not match.','Parolalar eşleşmiyor.')):'');
+ return !signingUp||(flags.every(Boolean)&&same);
+}
+el('credentials').addEventListener('input',()=>{text('message','');checkRegistration()});
 function refreshUI(){
+ checkRegistration();
  for(const [id,label] of [['stats','Period comparison'],['swipe','Split'],['menu','Map settings'],['locate','Collect a private test point'],['theme','Switch theme']]){
   el(id).title=localized(label);el(id).setAttribute('aria-label',localized(label));
  }
@@ -265,7 +292,8 @@ function applyProfile(result){
  refreshUI();
 }
 const messages={
- taken:['Username already taken.','Kullanıcı adı alınmış.'],
+ taken:['This username already exists. Try another one or sign in.','Bu kullanıcı adı zaten var. Başka bir ad seçin veya giriş yapın.'],
+ weak:['Please meet all requirements.','Lütfen tüm koşulları da sağlayın.'],
  denied:['Invalid login details.','Giriş bilgileri hatalı.'],
  wait:['Try again in a few minutes.','Birkaç dakika sonra tekrar deneyin.'],
  login:['Sign in again.','Yeniden giriş yapın.'],
@@ -279,10 +307,15 @@ el('account').onclick=()=>{closePanels();stop();text('message','');refreshUI();e
 el('dismiss').onclick=()=>el('auth').close();
 el('auth').onclose=()=>el('credentials').reset();
 for(const id of ['signIn','signup'])el(id).onclick=()=>{
- mode=id==='signup'?'signup':'login';text('message','');el('password').value='';refreshUI();
+ mode=id==='signup'?'signup':'login';text('message','');el('password').value='';el('repeatEntry').value='';refreshUI();
 };
 el('credentials').onsubmit=async e=>{
- e.preventDefault();el('submit').disabled=true;
+ e.preventDefault();
+ if(!checkRegistration()){
+  if(!registrationRules(el('password').value).every(Boolean)){problem(new Error('weak'));el('password').focus()}else el('repeatEntry').focus();
+  return;
+ }
+ el('submit').disabled=true;
  try{
   applyProfile(await api(mode,{name:el('username').value,password:el('password').value}));
   el('credentials').reset();el('auth').close();notice(t('Signed in · ','Giriş yapıldı · ')+username);

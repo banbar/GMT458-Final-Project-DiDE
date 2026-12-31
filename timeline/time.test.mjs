@@ -41,14 +41,18 @@ test('Demo signup, sign-in, preferences and logout',async()=>{
  const origin='http://127.0.0.1:'+server.address().port;
  let cookie='';
  const call=(path,body,site=origin)=>fetch(origin+'/timeline/account/'+path,{method:body?'POST':'GET',headers:{origin:site,cookie,'content-type':'application/json','x-timeline':'1'},body:JSON.stringify(body)});
- const data={name:'student',password:crypto.randomUUID()};
+ const data={name:'student',password:crypto.randomUUID().slice(0,5)+'Ii7'};
  try{
   assert.equal((await call('signup',data,'https://example.org')).status,403);
   assert.equal((await call('prefs',{})).status,401);
+  for(const value of ['Ii7'+'x'.repeat(4),'Ii7'+'x'.repeat(22),'a7'.repeat(9),'A7'.repeat(9),'Aa'.repeat(9),...['İ','ı','ş','Ж','!',' ','_','١'].map(c=>data.password+c)]){
+   assert.equal((await call('signup',{...data,password:value})).status,400);
+  }
+  assert.equal((await call('signup',{name:'limit24',password:data.password.repeat(3)})).status,200);
   const registration=await call('signup',data);
   assert.equal(registration.status,200);
   cookie=registration.headers.get('set-cookie').split(';')[0];
-  assert.equal((await call('signup',data)).status,409);
+  assert.equal((await call('signup',{...data,name:data.name.toUpperCase()})).status,409);
   const prefs={tr:true,dark:true,osm:false};
   assert.equal((await call('prefs',prefs)).status,200);
   await call('logout',{});

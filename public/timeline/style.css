@@ -163,3 +163,31 @@ h1{font-size:15px;gap:5px}h1 svg{width:17px}
  .wcHead b{font-size:17px}
 }
 @media(max-height:520px){#wcView{height:100dvh;overflow:auto}.wcHead small{display:none}.wcHead,.wcFilters,.wcFoot{padding:3px 10px}#wcMap{min-height:180px}}
+
+/* Day and night. Only the street tiles change, never the data layers. */
+body.light{--bg:#fff;--wash:#f6f9ff;--ink:#101e32;--line:#d5deea;background:#fff}
+body:not(.light){--bg:#0b1322;--wash:#17253a;--ink:#f4f8ff;--dim:#bccce4;--line:#31435c;--shadow:0 5px 22px #0006}
+body.light #theme{background:#fff8df;color:#b85b00;border:1px solid #edc36d}
+body:not(.light) #theme{background:#1a2d54;color:#c4ddff;border:1px solid #5772a8}
+body.light #theme .nightIcon,body:not(.light) #theme .dayIcon{display:none}
+#theme svg{width:23px;height:23px}
+body.light #map,body.light #refmap{background-color:#f5f9ff}
+body:not(.light) #map,body:not(.light) #refmap{background-color:#101c2c}
+body:not(.light) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.63) brightness(.93) contrast(.86)}
+body:not(.light) .leaflet-popup-content-wrapper,body:not(.light) .leaflet-popup-tip,
+body:not(.light) .leaflet-tooltip{background:#122139;color:#fff;border-color:#516885}
+body:not(.light) .leaflet-popup-content a{color:#a8d6ff}
+body:not(.light) .leaflet-control-attribution{background:#071121ed!important;color:#eff6ff!important}
+body:not(.light) .leaflet-control-attribution a{color:#badaff}
+body:not(.light) .leaflet-control-scale-line{background:#101c2c;color:white;text-shadow:none;border-color:#badaff}
+@media(prefers-reduced-motion:no-preference){.leaflet-tile-pane,header,.dock,.panel{transition:filter .2s,background-color .2s,color .2s}}
+#auth{max-height:94dvh;overflow:auto}
+#ruleList{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;background:var(--wash);color:var(--dim);font-size:12px;border-radius:10px}
+#ruleList .met{color:#62edc9;font-weight:650}
+.light #ruleList .met{color:#00624c}
+#repeatStatus{display:block;font-size:13px}
+#auth #message{font-weight:600;margin-bottom:0}
+#auth #message:empty{display:none}
+@media(max-width:380px){#auth{padding:16px}#ruleList{font-size:11px}}
+
+#ruleList span:last-child{grid-column:1/-1}

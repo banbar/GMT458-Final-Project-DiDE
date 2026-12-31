@@ -8,6 +8,9 @@ const derive = promisify(scrypt);
 const nonce = () => randomBytes(32).toString('hex');
 const digest = s => createHash('sha256').update(s).digest('hex');
 let storage, busy=0;
+function registrationRules(value){
+ return [value.length>=8 && value.length<=24,/[A-Z]/.test(value),/[a-z]/.test(value),/[0-9]/.test(value),/^[a-zA-Z0-9]+$/.test(value)];
+}
 const attempts=new Map();
 function database(){
  if(storage)return storage;
@@ -54,7 +57,8 @@ export async function account(req,res,route){
   }
   if(!['signup','login'].includes(route))return fail(404,'unknown');
   const name=String(data?.name||'').trim().toLowerCase(),password=data?.password;
-  if(!/^[a-z0-9_]{3,24}$/.test(name)||typeof password!=='string'||password.length<12||password.length>128)return fail(400,'invalid');
+  if(!/^[a-z0-9_]{3,24}$/.test(name)||typeof password!=='string'||password.length<8||password.length>128)return fail(400,'invalid');
+  if(route==='signup'&&!registrationRules(password).every(Boolean))return fail(400,'weak');
   for(const [k,a] of attempts)if(a.until<=Date.now())attempts.delete(k);
   const addr=req.socket.remoteAddress;
   for(const [k,max] of [['name:'+name,10],['ip:'+addr,80]]){
