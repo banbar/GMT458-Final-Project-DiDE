@@ -6968,7 +6968,15 @@ function clearMarkersLayerSafe(){
 function addEventMarkerToLayer(e){
   const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const existingMarker = markersLayer.getLayers().find(
+   marker => String(marker._dideEventId) === String(e.event_id)
+  );
+
+  if (existingMarker) return;
+
   const m = markerFor(e).addTo(markersLayer);
+  m._dideEventId = e.event_id;
+  m._dideCreatedAt = e.created_at;
 
   const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
   const creatorName = e.created_by_username ?? '';
@@ -11718,6 +11726,7 @@ async function loadExistingEvents(opts = {}) {
 
       const m = markerFor(e2);
       m._dideEventId = e2.event_id;   // tampon kayıtlarından marker'ı bulup açabilmek için
+      m._dideCreatedAt = e2.created_at;
       if (markersLayer) {
         m.addTo(markersLayer);
         addedMarkers++;
@@ -17955,4 +17964,213 @@ if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', () => { try { initProfileOverlay(); startSupervisorPolling(); } catch(e){ console.warn('initProfileOverlay', e); } });
 } else {
   try { initProfileOverlay(); startSupervisorPolling(); } catch(e){ console.warn('initProfileOverlay', e); }
+}
+
+/* ==================== TEMPORAL EVENT ANALYSIS ==================== */
+
+function initTemporalAnalysis() {
+  const panel = document.getElementById('temporal-panel');
+  const mapWrap = document.getElementById('map-wrap');
+  const closeBtn = document.getElementById('temporal-close');
+
+  if (!panel || !mapWrap || !closeBtn) return;
+  if (document.getElementById('temporal-toggle')) return;
+
+  const toggleBtn = document.createElement('button');
+
+  toggleBtn.id = 'temporal-toggle';
+  toggleBtn.type = 'button';
+  toggleBtn.textContent = '🕒';
+
+ function updateTemporalLanguage() {
+  toggleBtn.title = t('temporalTitle');
+  toggleBtn.setAttribute('aria-label', t('temporalTitle'));
+
+  document.getElementById('temporal-title').textContent = t('temporalTitle');
+  document.getElementById('temporal-reset').textContent = t('temporalReset');
+
+  const countLabel = document.getElementById('temporal-count');
+  const count = countLabel.textContent.match(/\d+/);
+
+  if (count) {
+    countLabel.textContent = t('temporalCount', {
+      count: Number(count[0])
+    });
+  }
+}
+
+window.addEventListener('languagechange', updateTemporalLanguage);
+window._i18nReady.then(updateTemporalLanguage);
+
+  toggleBtn.style.cssText = `
+    position: fixed;
+    top: 100px;
+    right: 30px;
+    z-index: 99999;
+    width: 42px;
+    height: 42px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 22px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  `;
+
+  mapWrap.appendChild(toggleBtn);
+
+  toggleBtn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+
+    if (!panel.hidden) {
+      updateTemporalSlider();
+    }
+  });
+
+  closeBtn.addEventListener('click', () => {
+    panel.hidden = true;
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener(
+    'DOMContentLoaded',
+    initTemporalAnalysis
+  );
+} else {
+  initTemporalAnalysis();
+}
+
+/* End Temporal Event Analysis */
+
+let temporalTimer = null;
+
+function updateTemporalSlider() {
+  const slider = document.getElementById('temporal-slider');
+  const dateLabel = document.getElementById('temporal-date');
+  const countLabel = document.getElementById('temporal-count');
+
+  const prevBtn = document.getElementById('temporal-prev');
+  const playBtn = document.getElementById('temporal-play');
+  const nextBtn = document.getElementById('temporal-next');
+  const resetBtn = document.getElementById('temporal-reset');
+
+  if (!slider || !dateLabel || !countLabel) return;
+
+  function stopPlayback() {
+    clearInterval(temporalTimer);
+    temporalTimer = null;
+    playBtn.textContent = '▶';
+  }
+
+  stopPlayback();
+
+  const dates = [...new Set(
+    Array.from(eventIndex.values())
+      .filter(e => e.created_at &&
+        Number.isFinite(Date.parse(e.created_at)))
+      .map(e => new Date(e.created_at).toISOString().slice(0, 10))
+  )].sort();
+
+  slider.min = 0;
+  slider.max = Math.max(0, dates.length - 1);
+  slider.value = slider.max;
+  slider.disabled = dates.length === 0;
+
+  function updateView() {
+    const selectedDate = dates[Number(slider.value)];
+    dateLabel.textContent = selectedDate || t('temporalNoEvents');
+    applyTemporalFilter(selectedDate);
+  }
+
+  slider.oninput = () => {
+    stopPlayback();
+    updateView();
+  };
+
+  prevBtn.onclick = () => {
+    stopPlayback();
+    slider.value = Math.max(0, Number(slider.value) - 1);
+    updateView();
+  };
+
+  nextBtn.onclick = () => {
+    stopPlayback();
+    slider.value = Math.min(
+      Number(slider.max),
+      Number(slider.value) + 1
+    );
+    updateView();
+  };
+
+  playBtn.onclick = () => {
+    if (temporalTimer !== null) {
+      stopPlayback();
+      return;
+    }
+
+    if (!dates.length) return;
+
+    if (Number(slider.value) >= Number(slider.max)) {
+      slider.value = 0;
+    }
+
+    updateView();
+    playBtn.textContent = '❚❚';
+
+    temporalTimer = setInterval(() => {
+      if (Number(slider.value) >= Number(slider.max)) {
+        stopPlayback();
+        return;
+      }
+
+      slider.value = Number(slider.value) + 1;
+      updateView();
+
+      if (Number(slider.value) >= Number(slider.max)) {
+        stopPlayback();
+      }
+    }, 1000);
+  };
+
+  resetBtn.onclick = () => {
+    stopPlayback();
+    slider.value = slider.max;
+    updateView();
+  };
+
+  updateView();
+}
+function applyTemporalFilter(selectedDate) {
+  if (!markersLayer) return;
+
+  const visibleMarkers = new Map();
+
+  __eventTypeGroups.forEach(grp => {
+    grp.markers.forEach(m => {
+      const timestamp = Date.parse(m._dideCreatedAt);
+
+      const markerDate = Number.isFinite(timestamp)
+        ? new Date(timestamp).toISOString().slice(0, 10)
+        : null;
+
+      const dateMatches = !selectedDate ||
+        (markerDate && markerDate <= selectedDate);
+
+      if (grp.visible && dateMatches) {
+        visibleMarkers.set(String(m._dideEventId), m);
+      }
+    });
+  });
+
+  markersLayer.clearLayers();
+
+  visibleMarkers.forEach(m => {
+    markersLayer.addLayer(m);
+  });
+
+  document.getElementById('temporal-count')
+  .textContent = t('temporalCount', {
+    count: visibleMarkers.size
+   });
 }
