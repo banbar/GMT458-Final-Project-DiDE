@@ -185,8 +185,7 @@ I used an AI coding assistant (Antigravity / Gemini) as a structured pair-progra
 
 ### Key AI Prompts Used
 - *"Bu dosyadaki PDF dönem sonu ödevim. Benim aklımdaki fikir kodu inceleyip güvenlik iyileştirmeleri yapmak: (A) Güvensiz dosya yükleme — içerikten doğrulama, format/boyut sınırı, güvenli kütüphane ile yeniden kodlama; (B) SQL injection ve veritabanı güvenliği; (C) HTTP güvenlik başlıkları — Helmet; (D) Yetkilendirme ve veri erişimi — rol ve kayıt sahipliği kontrolleri. Yönergeyi dikkate alarak değerlendirelim."*
-- *"Fork'ladığım repo `https://github.com/mervanozg/GMT458-Final-Project-DiDE`, öğrenci numaram `2210674022`. Kodu inceleyip gerçek güvenlik açıklarını tespit edelim ve düzeltmeleri + testleri uygulayalım."*
-- *"Render'da mevcut Rezit projem olduğu için ücretsiz kullanım hakkım/DB kotası nedeniyle deploy etmeden devam edelim; rapora da bunu ekleyip Docker, GitHub Actions CI/CD, JMeter performans testi ve Scopus referanslarıyla ödevi tamamlayalım."*
+
 
 ---
 
