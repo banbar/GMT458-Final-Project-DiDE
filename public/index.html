@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
   <link rel="stylesheet" href="/index.css" />
+  <link rel="stylesheet" href="/analytics.css" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Loading…</title>
@@ -362,6 +363,14 @@
         <button id="btn-use-location-header" class="icon-btn hidden" type="button" data-i18n-title="useMyLocation"
           onclick="if(window.geoFindMeWithPolygonFlow){geoFindMeWithPolygonFlow();}">
           <img src="/add-position.svg" alt="" onerror="this.onerror=null;this.src='/useposition.svg';" />
+        </button>
+        <button id="btn-heatmap-toggle" class="dide-analytics-btn" type="button" data-i18n-title="analyticsHeatmapBtn" title="Heatmap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c.5 4.5-3.5 6.5-3.5 10.5a4.5 4.5 0 0 0 9 0c0-2-1-4-2.5-5.5 0 2-1.5 3-2.5 3 .5-2.5 1.5-5.5-.5-8z"/></svg>
+          <span class="btn-label" data-i18n="analyticsHeatmapBtn">Heatmap</span>
+        </button>
+        <button id="btn-analytics-dashboard" class="dide-analytics-btn" type="button" data-i18n-title="analyticsDashboardBtn" title="Analytics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="1"/><rect x="12" y="6" width="3" height="11" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>
+          <span class="btn-label" data-i18n="analyticsDashboardBtn">Analytics</span>
         </button>
         <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Theme"></button>
         <span id="whoami" class="hidden"></span>
@@ -1357,6 +1366,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
   <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
   <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
@@ -1444,6 +1455,7 @@
 
   <script src="/i18n/main.js"></script>
   <script src="/app.js"></script>
+  <script src="/analytics.js"></script>
   
   <script>
     window.addEventListener('languagechange', function(e) {

@@ -16,6 +16,7 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const { createAnalyticsRouter } = require('./routes/analytics');
 
 
 const app = express();
@@ -8679,12 +8680,28 @@ async function ensureOlaylarSchema(){
     // Menü/ürün özelliği kaldırıldı → ilgili kolonlar açılışta düşürülür (varsa).
     try { await client.query(`ALTER TABLE public.companies DROP COLUMN IF EXISTS menu`); } catch (e) {}
     try { await client.query(`ALTER TABLE public.orders DROP COLUMN IF EXISTS items`); } catch (e) {}
+    // Spatial GiST & temporal indexes for Heatmap + Analytics Dashboard performance
+    if (String(process.env.DISABLE_SPATIAL_INDEX || 'false').toLowerCase() !== 'true') {
+      try { await client.query(`CREATE INDEX IF NOT EXISTS event_geom_gix ON public.event USING GIST (geom)`); } catch (e) {}
+      try { await client.query(`CREATE INDEX IF NOT EXISTS event_active_created_idx ON public.event (active, created_at DESC)`); } catch (e) {}
+    }
   } catch(e) {
     console.error('[SCHEMA] event_type column ekleme hatası:', e.message);
   } finally {
     client.release();
   }
 }
+
+// Mount Spatial Heatmap & Analytics Dashboard API
+app.use(
+  '/api',
+  createAnalyticsRouter({
+    pool,
+    tryAuth,
+    showGoodOnLogin: SHOW_GOOD_EVENTS_ON_LOGIN,
+    showBadOnLogin: SHOW_BAD_EVENTS_ON_LOGIN,
+  })
+);
 
 ensureOlaylarSchema().then(() => {
   // Rotalama (OSRM) konteynerlerini Docker açıksa otomatik başlat

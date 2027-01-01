@@ -1,0 +1,59 @@
+# One-command Docker Compose stack for peers and instructor testing
+# Usage: docker compose -f docker-compose.app.yml up --build
+
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: dide-postgis
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+      POSTGRES_USER: ${PGUSER:-dide_user}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - dide_pgdata:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./docs/initial_setup/5_demo_seed_hacettepe.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-dide_user} -d ${PGDATABASE:-dide_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/oguziliye/gmt458-final-project-dide:latest
+    container_name: dide-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-dide_db}
+      PGUSER: ${PGUSER:-dide_user}
+      restrictGNSS: ${restrictGNSS:-false}
+      OPEN_DATA: ${OPEN_DATA:-true}
+      DEFAULT_LANG: ${DEFAULT_LANG:-TR}
+      CASE_STUDY: ${CASE_STUDY:-Hacettepe}
+      EVENT_TYPE_VALIDITY_UNITS: ${EVENT_TYPE_VALIDITY_UNITS:-days;months;seconds}
+      OSRM_AUTOSTART: "false"
+      ANALYTICS_CACHE_TTL_MS: ${ANALYTICS_CACHE_TTL_MS:-15000}
+    volumes:
+      - dide_uploads:/app/public/uploads
+
+volumes:
+  dide_pgdata:
+  dide_uploads:

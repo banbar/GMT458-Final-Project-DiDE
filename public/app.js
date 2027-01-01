@@ -252,6 +252,7 @@ function createOrUpdateMapFromConfig() {
     if (!markersLayer) {
       markersLayer = makeMarkersLayer().addTo(map);
     }
+    window.__dideGetMap = () => ({ map, markersLayer });
     if (!__geomLayers.some(x => x.table === 'Events' && x.layer === markersLayer)) {
       __geomLayers.push({
         table: 'Events',

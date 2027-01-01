@@ -117,6 +117,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS agrees_event_user_active_uniq
   ON public.agrees (event_id, agreed_user_id) WHERE agree_removed_date IS NULL;
 CREATE INDEX IF NOT EXISTS agrees_user_idx  ON public.agrees (agreed_user_id) WHERE agree_removed_date IS NULL;
 CREATE INDEX IF NOT EXISTS agrees_event_idx ON public.agrees (event_id);
+CREATE INDEX IF NOT EXISTS event_geom_gix   ON public.event USING GIST (geom);
+CREATE INDEX IF NOT EXISTS event_active_created_idx ON public.event (active, created_at DESC);
 
 -- 3) Column defaults / type fixes (idempotent)
 ALTER TABLE public.event  ALTER COLUMN photo_urls SET DEFAULT '[]';

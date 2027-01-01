@@ -1,0 +1,35 @@
+# Render Blueprint for one-click cloud deployment with managed HTTPS (SSL)
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: dide-webgis-2220674003
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NODE_ENV
+        value: production
+      - key: restrictGNSS
+        value: "false"
+      - key: OPEN_DATA
+        value: "true"
+      - key: DEFAULT_LANG
+        value: TR
+      - key: CASE_STUDY
+        value: Hacettepe
+      - key: EVENT_TYPE_VALIDITY_UNITS
+        value: days;months;seconds
+      - key: OSRM_AUTOSTART
+        value: "false"
+      - key: ANALYTICS_CACHE_TTL_MS
+        value: "15000"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EMAIL_ENCRYPTION_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
