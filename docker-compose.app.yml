@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: dide-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-dide}
+      POSTGRES_USER: ${PGUSER:-dide_user}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-ChangeMe_StrongDbPass_2027}
+    volumes:
+      - dide_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-dide_user} -d ${PGDATABASE:-dide}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/mervanozg/gmt458-final-project-dide:latest
+    container_name: dide-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-dide_user}
+      PGPASSWORD: ${PGPASSWORD:-ChangeMe_StrongDbPass_2027}
+      PGDATABASE: ${PGDATABASE:-dide}
+      JWT_SECRET: ${JWT_SECRET:-ReplaceWith_AtLeast32Char_RandomJwtSecret_2027}
+      EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:-ReplaceWith_StrongEmailEncKey_2027_AbCdEf123456}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      CASE_STUDY: ${CASE_STUDY:-Hacettepe}
+      DEFAULT_LANG: ${DEFAULT_LANG:-TR}
+      restrictGNSS: ${restrictGNSS:-false}
+      OPEN_DATA: ${OPEN_DATA:-true}
+      EVENT_TYPE_VALIDITY_UNITS: ${EVENT_TYPE_VALIDITY_UNITS:-days;months}
+      OSRM_AUTOSTART: "false"
+    volumes:
+      - dide_uploads:/app/public/uploads
+
+volumes:
+  dide_pgdata:
+  dide_uploads:

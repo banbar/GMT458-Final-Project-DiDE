@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+.env
+.env.*
+!.env.example
+Artillery-Analysis
+qfield-DiDe
+osrm-data
+performance
+images
+tests
+*.log
+*.md

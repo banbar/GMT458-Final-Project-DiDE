@@ -8,7 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "generate-2fa": "node generate-2fa-secret.js",
-    "test": "echo \"No tests specified\" && exit 0",
+    "test": "node --test tests/security.test.js",
     "pw:install": "playwright install",
     "mobile:ios": "node scripts/mobile-run.js --platform=ios --url=http://localhost:3000",
     "mobile:android": "node scripts/mobile-run.js --platform=android --url=http://localhost:3000",
@@ -26,11 +26,14 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
     "nodemailer": "^9.0.5",
     "pg": "^8.16.3",
     "qrcode-terminal": "^0.12.0",
+    "sharp": "^0.35.6",
     "speakeasy": "^2.0.0"
   },
   "devDependencies": {

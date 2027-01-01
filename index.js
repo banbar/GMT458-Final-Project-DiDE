@@ -16,13 +16,38 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const {
+  MAX_PHOTO_BYTES,
+  MAX_VIDEO_BYTES,
+  ALLOWED_IMAGE_EXTS,
+  detectImageFormat,
+  generateSafeFilename,
+  validateAndSavePhotoBuffer,
+  applySafeUploadHeaders,
+  createHelmetMiddleware,
+  createRateLimiters,
+  isSupervisorOrAdmin,
+  canDeleteEvent,
+  getExportScopeForUser,
+  isValidCoordinate,
+  buildCorsOriginValidator,
+  validateJwtSecret,
+} = require('./security/hardening');
 
 
 const app = express();
+app.disable('x-powered-by');
 
 /* ===================== GENEL ===================== */
-const PORT = parseInt(process.env.PORT, 10);
+const PORT = parseInt(process.env.PORT, 10) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
+{
+  const jwtCheck = validateJwtSecret(JWT_SECRET);
+  if (!jwtCheck.valid) {
+    console.error(`\n[FATAL] ${jwtCheck.reason}\n        System cannot start. Exiting.\n`);
+    process.exit(1);
+  }
+}
 const JWT_EXPIRES = '7d';                          // hardcoded
 const ALLOWED_EMAIL_DOMAINS = (process.env.ALLOWED_EMAIL_DOMAIN || '')
   .split(';')
@@ -783,21 +808,24 @@ const MAIL_FROM = `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAI
 
 
 /* ===================== ORTA KATMANLAR ===================== */
+app.use(createHelmetMiddleware());
+
 app.use(
   cors({
-    origin: function (origin, cb) {
-      if (!origin) return cb(null, true);
-      const allowList = FRONTEND_ORIGIN.split(',').map((s) => s.trim());
-      if (allowList.includes(origin)) return cb(null, true);
-      return cb(new Error('CORS engellendi: ' + origin), false);
-    },
+    origin: buildCorsOriginValidator(FRONTEND_ORIGIN),
     credentials: true,
     optionsSuccessStatus: 204,
   })
 );
 
+const { authLimiter, uploadLimiter, apiLimiter } = createRateLimiters();
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/forgot', authLimiter);
+app.use('/api/upload', uploadLimiter);
+app.use('/api/', apiLimiter);
 
-app.use(express.json({ limit: '30mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(cookieParser());
 
 /* ===================== HIZ: JSON yanıtlarını sıkıştır (gzip) =====================
@@ -877,26 +905,45 @@ function isVideoMimetype(m) {
 }
 
 
+const PHOTO_MIME_WHITELIST = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']);
+
 function chooseExt(originalName, mimetype, kind /* 'photo'|'video' */) {
   let ext = path.extname(originalName || '').toLowerCase();
+  if (kind === 'photo') {
+    const allowedPhotoExts = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+    if (!allowedPhotoExts.has(ext)) {
+      const extByMime = mimeTypes.extension(mimetype || '');
+      ext = extByMime ? '.' + extByMime.toLowerCase() : '.jpg';
+      if (!allowedPhotoExts.has(ext)) ext = '.jpg';
+    }
+    return ext === '.jpeg' ? '.jpg' : ext;
+  }
   if (!ext) {
     const extByMime = mimeTypes.extension(mimetype || '');
     if (extByMime) ext = '.' + extByMime.toLowerCase();
   }
-  if (!ext) ext = kind === 'photo' ? '.jpg' : '.mp4';
-  if (kind === 'video' && !hasVideoExtension(ext)) ext = '.mp4';
+  if (!ext || !hasVideoExtension(ext)) ext = '.mp4';
   return ext;
 }
 function uniqueFileName(ext) {
-  return `${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`;
+  return generateSafeFilename(ext);
 }
 
+// Photos are buffered in memory first so magic bytes & sharp re-encoding run BEFORE writing to disk
+const uploadPhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 10 },
+  fileFilter: (_req, file, cb) => {
+    const mt = String(file.mimetype || '').toLowerCase();
+    if (PHOTO_MIME_WHITELIST.has(mt)) return cb(null, true);
+    return cb(new Error('Sadece JPEG, PNG, WebP veya GIF resim yükleyin'));
+  },
+});
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (req, file, cb) => {
-    const kind = req.path.includes('/photo') ? 'photo' : req.path.includes('/video') ? 'video' : 'photo';
-    const ext = chooseExt(file.originalname, file.mimetype, kind);
+  filename: (_req, file, cb) => {
+    const ext = chooseExt(file.originalname, file.mimetype, 'video');
     cb(null, uniqueFileName(ext));
   }
 });
@@ -904,28 +951,21 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 25 * 1024 * 1024, files: 10 },
-  fileFilter: (req, file, cb) => {
+  limits: { fileSize: MAX_VIDEO_BYTES, files: 10 },
+  fileFilter: (_req, file, cb) => {
     const mt = file.mimetype || '';
     const on = file.originalname || '';
-    const isImage = mt.startsWith('image/');
-    const isVideo = isVideoMimetype(mt) || hasVideoExtension(on);
-
-    if (req.path.includes('/photo')) {
-      return isImage ? cb(null, true) : cb(new Error('Sadece resim yükleyin'));
-    }
-    if (req.path.includes('/video')) {
-      return isVideo ? cb(null, true) : cb(new Error('Sadece video yükleyin'));
-    }
-    cb(null, false);
+    const isVideo = isVideoMimetype(mt) && hasVideoExtension(on);
+    return isVideo ? cb(null, true) : cb(new Error('Sadece desteklenen video formatlarını yükleyin'));
   },
 });
 
 app.get(/^\/uploads\/(.+)$/, (req, res) => {
   const rest = req.params[0] || '';
   const rel = path.posix.join('uploads', rest).replace(/^\/+/, ''); // uploads/...
-  const abs = path.join(PUBLIC_DIR, rel);
-  if (!abs.startsWith(UPLOAD_DIR)) {
+  const abs = path.resolve(PUBLIC_DIR, rel);
+  const resolvedUploadRoot = path.resolve(UPLOAD_DIR);
+  if (!abs.startsWith(resolvedUploadRoot + path.sep)) {
     return res.status(403).end();
   }
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
@@ -937,7 +977,7 @@ app.get(/^\/uploads\/(.+)$/, (req, res) => {
   const range = req.headers.range;
 
   res.setHeader('Accept-Ranges', 'bytes');
-  res.setHeader('Content-Type', mime);
+  applySafeUploadHeaders(res, abs, mime);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 
   if (range) {
@@ -1296,7 +1336,8 @@ app.post('/api/veri-tipi/wizard/create', mustAuth, mustSupervisor, async (req,re
     return res.json({ ok:true, created });
   }catch(e){
     try{ await client.query('ROLLBACK'); }catch{}
-    return res.status(500).json({ error:'sunucu_hatasi', detail: e.message });
+    console.error('[veri-tipi/wizard/create] error:', e);
+    return res.status(500).json({ error:'sunucu_hatasi' });
   }finally{
     client.release();
   }
@@ -1356,7 +1397,9 @@ app.get('/api/geo/:table', mustAuth, async (req,res)=>{
     const table = assertSafeIdent(req.params.table,'table');
     const geomTables = await listGeomTables();
     const hit = geomTables.find(x => x.table === table);
-    const gc = hit ? assertSafeIdent(hit.geomColumn,'column') : 'geom';
+    if(!hit) return res.status(404).json({ error:'tablo_bulunamadi' });
+    const gc = assertSafeIdent(hit.geomColumn,'column');
+    const isPrivileged = isSupervisorOrAdmin(req.user);
     const q = `
       SELECT jsonb_build_object(
         'type','FeatureCollection',
@@ -1367,8 +1410,11 @@ app.get('/api/geo/:table', mustAuth, async (req,res)=>{
         )), '[]'::jsonb)
       ) AS fc
       FROM public.${table} t
+      JOIN public.event_type o ON o.event_type_id = t.event_type
       WHERE t.${gc} IS NOT NULL
-        AND t.event_type IS NOT NULL;
+        AND t.event_type IS NOT NULL
+        AND o.active = TRUE
+        ${isPrivileged ? '' : 'AND o."public_" = TRUE'};
     `;
     const { rows } = await pool.query(q);
     return res.json(rows[0].fc);
@@ -1383,7 +1429,8 @@ app.get('/api/public/geo/:table', async (req,res)=>{
     const table = assertSafeIdent(req.params.table,'table');
     const geomTables = await listGeomTables();
     const hit = geomTables.find(x => x.table === table);
-    const gc = hit ? assertSafeIdent(hit.geomColumn,'column') : 'geom';
+    if(!hit) return res.status(404).json({ error:'tablo_bulunamadi' });
+    const gc = assertSafeIdent(hit.geomColumn,'column');
     const whereGoodBad = publicGoodBadWhere();
 
     const q = `
@@ -1424,8 +1471,9 @@ app.get('/api/raster-layers', (req, res) => {
 
 app.get(/^\/raster\/(.+)$/, (req, res) => {
   const fileName = req.params[0] || '';
-  const abs = path.join(RASTER_DIR, path.basename(fileName));
-  if (!abs.startsWith(RASTER_DIR)) {
+  const resolvedRasterRoot = path.resolve(RASTER_DIR);
+  const abs = path.resolve(RASTER_DIR, path.basename(fileName));
+  if (!abs.startsWith(resolvedRasterRoot + path.sep)) {
     return res.status(403).end();
   }
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
@@ -2632,16 +2680,25 @@ function saveDataUrlToUploads(dataUrl, kind /* 'photo'|'video' */) {
   const mime = (m[1] || '').toLowerCase();
   const buf = Buffer.from(m[2], 'base64');
 
-  const ext = (() => {
-    if (kind === 'photo') {
-      if (mime.includes('svg')) return '.svg';
-      if (mime.includes('png')) return '.png';
-      if (mime.includes('webp')) return '.webp';
-      if (mime.includes('gif')) return '.gif';
-      if (mime.includes('heic')) return '.heic';
-      if (mime.includes('heif')) return '.heif';
-      return '.jpg';
+  if (kind === 'photo') {
+    if (buf.length === 0 || buf.length > MAX_PHOTO_BYTES) {
+      throw new Error('gecersiz_dosya_boyutu');
     }
+    const detected = detectImageFormat(buf);
+    if (!detected) {
+      throw new Error('desteklenmeyen_resim_icerigi');
+    }
+    const ext = ALLOWED_IMAGE_EXTS[detected] || '.jpg';
+    const fname = generateSafeFilename(ext);
+    const fp = path.join(UPLOAD_DIR, fname);
+    fs.writeFileSync(fp, buf);
+    return `/uploads/${fname}`;
+  }
+
+  if (buf.length === 0 || buf.length > MAX_VIDEO_BYTES) {
+    throw new Error('gecersiz_dosya_boyutu');
+  }
+  const ext = (() => {
     if (mime.includes('mp4') || mime.includes('mpeg4')) return '.mp4';
     if (mime.includes('quicktime') || mime.includes('mov')) return '.mov';
     if (mime.includes('x-matroska') || mime.includes('mkv')) return '.mkv';
@@ -2656,7 +2713,7 @@ function saveDataUrlToUploads(dataUrl, kind /* 'photo'|'video' */) {
     return '.mp4';
   })();
 
-  const fname = `${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`;
+  const fname = generateSafeFilename(ext);
   const fp = path.join(UPLOAD_DIR, fname);
   fs.writeFileSync(fp, buf);
   return `/uploads/${fname}`;
@@ -6085,6 +6142,7 @@ app.get('/api/qfield/events', tryAuth, async (req, res) => {
       FROM event o
       LEFT JOIN event_type l ON l.event_type_id = o.event_type
       WHERE COALESCE(o.active,true)=true
+        ${isAnon ? 'AND COALESCE(l."public_", false) = true' : ''}
       ORDER BY o.event_id DESC
     `);
 
@@ -6351,33 +6409,35 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   if (latitude != null || longitude != null) {
     const lat = latitude != null ? parseFloat(latitude) : null;
     const lng = longitude != null ? parseFloat(longitude) : null;
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      fields.push(`geom=ST_SetSRID(ST_MakePoint(${lng},${lat}),4326)`);
+    if (!isValidCoordinate(lat, lng)) {
+      return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
+    }
+    fields.push(`geom=ST_SetSRID(ST_MakePoint($${idx++},$${idx++}),4326)`);
+    vals.push(lng, lat);
 
-      // Recalculate PK1/PK2 based on new position
-      if (POLYGON_TABLE && POLYGON_PKS.length > 0) {
-        try {
-          const polyTable = assertSafeIdent(POLYGON_TABLE, 'table');
-          const selectCols = POLYGON_PKS.map(p => p.safeName);
-          const polyQ = `SELECT ${selectCols.join(', ')} FROM public.${polyTable} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)) LIMIT 1`;
-          const polyR = await pool.query(polyQ, [lng, lat]);
-          if (polyR.rows.length > 0) {
-            for (const p of POLYGON_PKS) {
-              fields.push(`"${p.safeName}"=$${idx++}`);
-              if (p.type === 'integer') {
-                vals.push(parseInt(polyR.rows[0][p.safeName], 10));
-              } else {
-                vals.push(String(polyR.rows[0][p.safeName]));
-              }
-            }
-          } else {
-            for (const p of POLYGON_PKS) {
-              fields.push(`"${p.safeName}"=NULL`);
+    // Recalculate PK1/PK2 based on new position
+    if (POLYGON_TABLE && POLYGON_PKS.length > 0) {
+      try {
+        const polyTable = assertSafeIdent(POLYGON_TABLE, 'table');
+        const selectCols = POLYGON_PKS.map(p => p.safeName);
+        const polyQ = `SELECT ${selectCols.join(', ')} FROM public.${polyTable} WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)) LIMIT 1`;
+        const polyR = await pool.query(polyQ, [lng, lat]);
+        if (polyR.rows.length > 0) {
+          for (const p of POLYGON_PKS) {
+            fields.push(`"${p.safeName}"=$${idx++}`);
+            if (p.type === 'integer') {
+              vals.push(parseInt(polyR.rows[0][p.safeName], 10));
+            } else {
+              vals.push(String(polyR.rows[0][p.safeName]));
             }
           }
-        } catch (e) {
-          console.warn('[PATCH event] polygon PK recalc error:', e.message);
+        } else {
+          for (const p of POLYGON_PKS) {
+            fields.push(`"${p.safeName}"=NULL`);
+          }
         }
+      } catch (e) {
+        console.warn('[PATCH event] polygon PK recalc error:', e.message);
       }
     }
   }
@@ -6413,29 +6473,26 @@ app.delete('/api/event/:id', requireAuth, async (req, res) => {
   const id = +req.params.id;
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'gecersiz_id', message: getErrorMessage(req, 'gecersiz_id') });
 
-  // Solver (olay kapatan) kullanıcı YALNIZCA zamana bağlı olay türlerinden eklenen
-  // olayları kapatabilir. Diğer türlere erişimi engellenir.
-  if (req.user.role === 'user' && req.user.solver === true) {
-    try {
-      const chk = await pool.query(
-        `SELECT COALESCE(et.time_dependent, false) AS time_dependent
-           FROM event e
-           LEFT JOIN event_type et ON et.event_type_id = e.event_type
-          WHERE e.event_id = $1 AND COALESCE(e.active, true) = true`,
-        [id]
-      );
-      if (!chk.rowCount) {
-        return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
-      }
-      const td = chk.rows[0].time_dependent;
-      const isTd = (td === true || td === 'true' || td === 1);
-      if (!isTd) {
-        return res.status(403).json({ error: 'solver_only_time_dependent', message: getErrorMessage(req, 'solver_only_time_dependent') });
-      }
-    } catch (e) {
-      console.error('solver time-dependent check error:', e);
-      return res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
+  // Server-side authorization & ownership check (prevents IDOR deletion by other users/roles)
+  try {
+    const chk = await pool.query(
+      `SELECT e.event_id, e.created_by_id, e.created_by_name, COALESCE(et.time_dependent, false) AS time_dependent
+         FROM event e
+         LEFT JOIN event_type et ON et.event_type_id = e.event_type
+        WHERE e.event_id = $1 AND COALESCE(e.active, true) = true`,
+      [id]
+    );
+    if (!chk.rowCount) {
+      return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
     }
+    const authz = canDeleteEvent(req.user, chk.rows[0]);
+    if (!authz.allowed) {
+      const errCode = authz.code || 'yetkisiz';
+      return res.status(403).json({ error: errCode, message: getErrorMessage(req, errCode) });
+    }
+  } catch (e) {
+    console.error('delete event permission check error:', e);
+    return res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
   }
 
   const client = await pool.connect();
@@ -7333,6 +7390,11 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
 
 app.post('/api/export/geojson', requireAuth, async (req, res) => {
   try {
+    const scope = getExportScopeForUser(req.user);
+    if (!scope.allowed) {
+      return res.status(403).json({ error: 'yetkisiz', message: getErrorMessage(req, 'yetkisiz') });
+    }
+
     let eventIds = req.body?.eventIds || req.body?.events || [];
     
     
@@ -7370,6 +7432,12 @@ app.post('/api/export/geojson', requireAuth, async (req, res) => {
     const propColumns = allColumns.filter(c => !excludeFromProps.includes(c));
     
     const placeholders = validIds.map((_, i) => `$${i + 1}`).join(',');
+    const queryParams = [...validIds];
+    let ownerFilterSql = '';
+    if (scope.ownerOnly) {
+      queryParams.push(scope.ownerId);
+      ownerFilterSql = `AND o.created_by_id = $${queryParams.length}`;
+    }
     
     // Build SELECT with all columns + event_type join
     const selectCols = propColumns.map(c => `o."${c}"`).join(', ');
@@ -7384,12 +7452,16 @@ app.post('/api/export/geojson', requireAuth, async (req, res) => {
       LEFT JOIN event_type l ON l.event_type_id = o.event_type
       WHERE o.event_id IN (${placeholders})
         AND COALESCE(o.active, true) = true
+        ${ownerFilterSql}
       ORDER BY o.event_id DESC
     `;
     
-    const { rows } = await pool.query(query, validIds);
+    const { rows } = await pool.query(query, queryParams);
     
     if (rows.length === 0) {
+      if (scope.ownerOnly) {
+        return res.status(403).json({ error: 'yetkisiz', message: getErrorMessage(req, 'yetkisiz') });
+      }
       return res.status(404).json({ error: 'olay_yok', message: getErrorMessage(req, 'olay_yok') });
     }
     
@@ -7443,7 +7515,7 @@ app.post('/api/export/geojson', requireAuth, async (req, res) => {
     
   } catch (e) {
     console.error('GeoJSON export error:', e);
-    res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') + ': ' + e.message });
+    res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') });
   }
 });
 
@@ -8596,20 +8668,28 @@ app.post('/api/company/order', requireAuth, requireAnyRole(['company']), async (
 });
 
 /* ===================== Upload Uçları ===================== */
-app.post('/api/upload/photo', requireAuth, upload.array('files', 10), (req, res) => {
+app.post('/api/upload/photo', requireAuth, uploadPhoto.array('files', 10), async (req, res) => {
   try {
     if (req.files && req.files.length) {
-      const urls = (req.files || []).map((f) => `/uploads/${path.basename(f.path)}`);
+      const urls = [];
+      for (const f of req.files) {
+        const saved = await validateAndSavePhotoBuffer(f.buffer, UPLOAD_DIR);
+        urls.push(saved.url);
+      }
       return res.json({ ok: true, urls, url: urls[0] || null });
     }
     if (req.is('application/json') && req.body && req.body.dataUrl) {
-      const url = saveDataUrlToUploads(req.body.dataUrl, 'photo');
-      return res.json({ ok: true, urls: [url], url });
+      const m = String(req.body.dataUrl || '').match(/^data:(.*?);base64,(.*)$/);
+      if (!m) return res.status(400).json({ error: 'yukleme_hatasi', message: getErrorMessage(req, 'yukleme_hatasi') });
+      const buf = Buffer.from(m[2], 'base64');
+      const saved = await validateAndSavePhotoBuffer(buf, UPLOAD_DIR);
+      return res.json({ ok: true, urls: [saved.url], url: saved.url });
     }
     return res.status(400).json({ error: 'yukleme_hatasi', message: getErrorMessage(req, 'yukleme_hatasi') });
   } catch (e) {
-    console.error('upload photo error:', e);
-    res.status(400).json({ error: 'yukleme_hatasi', message: getErrorMessage(req, 'yukleme_hatasi') });
+    console.error('upload photo error:', e.message);
+    const sc = e.statusCode || 400;
+    res.status(sc).json({ error: 'yukleme_hatasi', message: getErrorMessage(req, 'yukleme_hatasi') });
   }
 });
 
@@ -8685,6 +8765,23 @@ async function ensureOlaylarSchema(){
     client.release();
   }
 }
+
+// Centralized error handler: never leak stack traces or internal DB details to clients
+app.use((err, req, res, next) => {
+  if (!err) return next();
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'dosya_cok_buyuk', message: 'File size limit exceeded.' });
+  }
+  if (err.name === 'MulterError') {
+    return res.status(400).json({ error: 'yukleme_hatasi', message: 'Invalid file upload.' });
+  }
+  const status = err.statusCode || err.status || 500;
+  if (status >= 500) {
+    console.error('[EXPRESS ERROR]', err);
+    return res.status(500).json({ error: 'sunucu_hatasi', message: 'Internal server error.' });
+  }
+  return res.status(status).json({ error: 'istek_hatasi', message: err.message || 'Bad request.' });
+});
 
 ensureOlaylarSchema().then(() => {
   // Rotalama (OSRM) konteynerlerini Docker açıksa otomatik başlat
