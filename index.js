@@ -1734,6 +1734,11 @@ async function ensureAggSpatialIndexes() {
       console.log('[GRID] Spatial index created on event(geom).');
     }
   } catch (e) { console.warn('[GRID] event geom index:', e.message); }
+    // ST_DWithin(geom::geography, ...) cannot use the plain geom index,
+  // so the "nearby records" search needs its own geography index.
+  try {
+    await pool.query(`CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography))`);
+  } catch (e) { console.warn('[GRID] event geography index:', e.message); }
   if (POLYGON_TABLE && POLYGON_PKS.length) {
     try {
       const t = assertSafeIdent(POLYGON_TABLE, 'table');
