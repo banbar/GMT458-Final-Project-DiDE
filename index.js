@@ -16,6 +16,10 @@ const speakeasy = require('speakeasy');
 const fs = require('fs');
 const multer = require('multer');
 const mimeTypes = require('mime-types');
+const { createOgcRouter } = require('./routes/ogc');
+const { createTilesRouter } = require('./routes/tiles');
+const { createOfflineSyncRouter } = require('./routes/offlineSync');
+const { createGeofenceRouter } = require('./routes/geofence');
 
 
 const app = express();
@@ -787,8 +791,9 @@ app.use(
   cors({
     origin: function (origin, cb) {
       if (!origin) return cb(null, true);
+      if (!FRONTEND_ORIGIN || FRONTEND_ORIGIN === '*') return cb(null, true);
       const allowList = FRONTEND_ORIGIN.split(',').map((s) => s.trim());
-      if (allowList.includes(origin)) return cb(null, true);
+      if (allowList.includes(origin) || allowList.includes('*')) return cb(null, true);
       return cb(new Error('CORS engellendi: ' + origin), false);
     },
     credentials: true,
@@ -8631,6 +8636,56 @@ app.post('/api/upload/video', requireAuth, upload.array('files', 10), (req, res)
 });
 
 
+/* ===================== OGC API - Features, PostGIS MVT & Offline PWA Sync ===================== */
+const ogcModule = createOgcRouter({
+  pool,
+  listGeomTables,
+  assertSafeIdent,
+  publicGoodBadWhere,
+});
+const tilesModule = createTilesRouter({
+  pool,
+  listGeomTables,
+  assertSafeIdent,
+  publicGoodBadWhere,
+});
+function invalidateOgcAndTileCaches() {
+  try { ogcModule.invalidateCache(); } catch {}
+  try { tilesModule.invalidateCache(); } catch {}
+}
+const offlineSyncModule = createOfflineSyncRouter({
+  pool,
+  requireAuth,
+  normalizeDirection,
+  restrictGNSS: RESTRICT_GNSS,
+  saveDataUrlToUploads,
+  recomputeUserStats,
+  onDataChanged: invalidateOgcAndTileCaches,
+});
+const geofenceModule = createGeofenceRouter({
+  pool,
+  publicGoodBadWhere,
+});
+
+// Automatically invalidate OGC & MVT caches whenever events or event types are mutated
+app.use((req, res, next) => {
+  if (
+    req.method !== 'GET' &&
+    req.method !== 'HEAD' &&
+    /^\/api\/(submit_olay|event\/|admin\/event|import\/geojson|veri-tipi)/.test(req.path)
+  ) {
+    res.on('finish', () => {
+      if (res.statusCode < 400) invalidateOgcAndTileCaches();
+    });
+  }
+  next();
+});
+
+app.use(ogcModule.router);
+app.use(tilesModule.router);
+app.use(offlineSyncModule.router);
+app.use(geofenceModule.router);
+
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('select 1');
@@ -8684,6 +8739,9 @@ async function ensureOlaylarSchema(){
   } finally {
     client.release();
   }
+  await tilesModule.ensureTileIndexes();
+  await offlineSyncModule.ensureOfflineSchema();
+  await geofenceModule.ensureGeofenceSchema();
 }
 
 ensureOlaylarSchema().then(() => {

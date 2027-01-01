@@ -1,0 +1,181 @@
+name: DiDE CI/CD — Test, PostGIS MVT Smoke, Docker & Render Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "2210674066-*"
+  pull_request:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  unit-and-postgis-integration:
+    name: Unit Tests & Live PostGIS Integration
+    runs-on: ubuntu-latest
+
+    services:
+      postgis:
+        image: postgis/postgis:15-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: dide_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check backend and frontend modules
+        run: |
+          node --check index.js
+          node --check routes/ogc.js
+          node --check routes/tiles.js
+          node --check routes/offlineSync.js
+          node --check routes/geofence.js
+          node --check services/openapiSpec.js
+          node --check scripts/bootstrap-db.js
+          node --check public/sw.js
+          node --check public/js/offline-pwa.js
+          node --check public/js/ogc-mvt-panel.js
+          node --check public/js/geofence-panel.js
+
+      - name: Run automated unit & HTTP tests
+        run: npm test
+
+      - name: Bootstrap live PostGIS DB & run end-to-end OGC/MVT/PWA smoke test
+        env:
+          PORT: 3000
+          CORS_ORIGIN: http://127.0.0.1:3000
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: dide_ci
+          CASE_STUDY: Hacettepe
+          DEFAULT_LANG: EN
+          MAP_INITIAL_LAT: 39.8700
+          MAP_INITIAL_LNG: 32.7340
+          MAP_INITIAL_ZOOM: 15
+          restrictGNSS: "false"
+          OPEN_DATA: "true"
+          OSRM_AUTOSTART: "false"
+          EVENT_TYPE_VALIDITY_UNITS: days;months;seconds
+          AUTO_BOOTSTRAP_DB: "true"
+          AUTO_SEED_DEMO: "true"
+        run: |
+          export JWT_SECRET="ephemeral-ci-$(openssl rand -hex 12)"
+          export EMAIL_ENCRYPTION_KEY="CiKey$(openssl rand -hex 18)99"
+          node scripts/bootstrap-db.js
+          node index.js > /tmp/dide.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null 2>&1; then
+              echo "DiDE server is healthy."
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:3000/health | grep -q "OK"
+          curl -fsS http://127.0.0.1:3000/api/ogc | grep -q "conformance"
+          curl -fsS http://127.0.0.1:3000/api/ogc/conformance | grep -q "ogcapi-features-1"
+          curl -fsS "http://127.0.0.1:3000/api/ogc/collections/events/items?bbox=32.72,39.86,32.75,39.88&limit=10" | grep -q "FeatureCollection"
+          curl -fsS http://127.0.0.1:3000/api/tiles/events/tilejson.json | grep -q '"tilejson":"3.0.0"'
+          curl -fsS http://127.0.0.1:3000/api/docs | grep -q "SwaggerUIBundle"
+          curl -fsS http://127.0.0.1:3000/manifest.json | grep -q "standalone"
+          curl -fsS http://127.0.0.1:3000/sw.js | grep -q "dide-shell-v2"
+          curl -fsS http://127.0.0.1:3000/api/geofences | grep -q "Beytepe"
+          curl -fsS http://127.0.0.1:3000/api/geofences/1/georss.xml | grep -q "georss:point"
+
+          # Verify real PostGIS ST_AsMVT tile generation (MISS -> HIT)
+          STATUS1=$(curl -sS -o /tmp/tile1.mvt -D /tmp/h1.txt -w "%{http_code}" "http://127.0.0.1:3000/api/tiles/events/12/2420/1552.mvt")
+          STATUS2=$(curl -sS -o /tmp/tile2.mvt -D /tmp/h2.txt -w "%{http_code}" "http://127.0.0.1:3000/api/tiles/events/12/2420/1552.mvt")
+          echo "MVT HTTP statuses: first=$STATUS1 second=$STATUS2"
+          test "$STATUS1" -eq 200
+          test "$STATUS2" -eq 200
+          grep -qi "x-tile-cache: MISS" /tmp/h1.txt
+          grep -qi "x-tile-cache: HIT" /tmp/h2.txt
+          test -s /tmp/tile1.mvt
+          echo "All live PostGIS OGC/MVT/PWA smoke checks passed!"
+
+  docker-build-and-publish:
+    name: Build & Publish Docker Image (GHCR)
+    runs-on: ubuntu-latest
+    needs: unit-and-postgis-integration
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-render:
+    name: Continuous Deployment to Render (HTTPS)
+    runs-on: ubuntu-latest
+    needs: docker-build-and-publish
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Trigger Render Deploy Hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set yet; skipping Render webhook trigger."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Render HTTPS deployment triggered successfully."

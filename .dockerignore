@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+npm-debug.log
+.env
+osrm-data
+Artillery-Analysis
+qfield-DiDe
+case_study/Milano
+images
+performance
+tests
+*.md
