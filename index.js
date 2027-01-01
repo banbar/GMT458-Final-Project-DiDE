@@ -237,6 +237,27 @@ if (BUFFER_RADIUS_RAW !== '') {
   BUFFER_RADIUS = parsedBuf;
 }
 
+// ==================== TEKRAR KAYIT TESPİTİ ====================
+//   DUPLICATE_FALLBACK_M=10      -> doğruluğu bilinmeyen kayıtlarda kullanılan sabit eşik (metre)
+//   DUPLICATE_MAX_ACCURACY_M=50  -> doğruluk bundan kötüyse karar verilmez ("belirsiz")
+// Boşsa varsayılanlar kullanılır; yazıldıysa pozitif sayı olmak zorundadır.
+const { DEFAULTS: DUPLICATE_DEFAULTS, classifyPair, searchRadiusM, combineMeasurements, CANDIDATES_SQL } = require('./duplicate_detection');
+function positiveNumberFromEnv(name, fallback) {
+  const raw = String(process.env[name] ?? '').trim();
+  if (raw === '') return fallback;
+  const n = Number(raw);
+  if (Number.isFinite(n) && n > 0) return n;
+  console.error(`\n[FATAL] ${name} is invalid in your .env file.`);
+  console.error(`        It must be a positive number in METERS, or left empty (default ${fallback}).`);
+  console.error(`        Current value: "${raw}".`);
+  console.error(`        System cannot start. Exiting.\n`);
+  process.exit(1);
+}
+const DUPLICATE_OPTS = {
+  fallbackM: positiveNumberFromEnv('DUPLICATE_FALLBACK_M', DUPLICATE_DEFAULTS.fallbackM),
+  maxAccuracyM: positiveNumberFromEnv('DUPLICATE_MAX_ACCURACY_M', DUPLICATE_DEFAULTS.maxAccuracyM)
+};
+
 // ==================== ROTALAMA (OSRM) ====================
 // Rotalama, Docker ile ayağa kalkan üç OSRM servisinden okunur (yaya / bisiklet / araç).
 // Adresler .env'den gelir; tarayıcıya ASLA açılmaz, istekler sunucu üzerinden proxy'lenir.
@@ -475,6 +496,17 @@ function normalizeDirection(raw) {
   d = Math.round(d * 10) / 10;
   if (d >= 360) d = 0;
   return d;
+}
+
+/* Konum belirsizliği: istemciden gelen { location_source, location_accuracy } doğrulanır.
+     - 'gps'    → coords.accuracy (metre, güven yarıçapı); geçersiz ya da <= 0 ise NULL
+     - 'manual' → haritadan seçilmiş / elle yazılmış konum; doğruluk her zaman NULL (0 yazılmaz)
+     - diğer    → ikisi de NULL ("bilinmiyor") */
+function normalizeLocationMeta(body) {
+  const source = ['gps', 'manual'].includes(body?.location_source) ? body.location_source : null;
+  const raw = body?.location_accuracy;
+  const n = (source === 'gps' && raw != null && raw !== '') ? Number(raw) : NaN;
+  return { source, accuracy: (Number.isFinite(n) && n > 0) ? Math.round(n * 100) / 100 || null : null };
 }
 
 // İsim veritabanına kullanıcının yazdığı haliyle (baş/son boşluklar silinerek) kaydedilir.
@@ -1723,7 +1755,8 @@ function _sendCachedJson(req, res, key, build) {
 async function ensureAggSpatialIndexes() {
   const hasGist = async (tbl) => {
     const r = await pool.query(
-      `SELECT 1 FROM pg_indexes WHERE schemaname='public' AND lower(tablename)=lower($1) AND indexdef ILIKE '%USING gist%' LIMIT 1`,
+      `SELECT 1 FROM pg_indexes WHERE schemaname='public' AND lower(tablename)=lower($1) AND indexdef ILIKE '%USING gist%'
+          AND indexdef NOT ILIKE '%geography%' LIMIT 1`,
       [tbl]
     );
     return r.rowCount > 0;
@@ -3052,6 +3085,7 @@ const EVENT_OWN_COLUMNS = new Set([
   'deactivated_by_name', 'deactivated_by_role_name', 'deactivated_by_id', 'deactivated_at',
   'created_at', 'updated_by_name', 'updated_by_role_name', 'updated_by_id', 'updated_at',
   'photo_urls', 'video_urls', 'num_agrees', 'last_agreed_date', 'direction',
+  'location_accuracy', 'location_source',
   // eski sürüm sütunları
   'photo', 'video', 'photo_url', 'video_url', 'num_likes', 'liked_ids', 'agreed_ids',
   'event_type_name', 'event_type_good', 'event_type_name_translations', 'public_', 'p_id'
@@ -3453,6 +3487,11 @@ async function ensureDbSqlHelpers() {
   //                    (NULL when the event type is not time-dependent).
   await run('event_type add time_dependent',       `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS time_dependent boolean DEFAULT false`);
   await run('event_type add valid_time',           `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS valid_time double precision`);
+  // duplicate_check: TRUE  = sabit nesne (çöp kutusu, bank) → aynı nesnenin tekrar bildirimi kontrol edilir,
+  //                  FALSE = tekrarlanabilir (izmarit) → hiçbir kontrol yapılmaz (varsayılan, mevcut akış).
+  await run('event_type add duplicate_check',      `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS duplicate_check boolean NOT NULL DEFAULT false`);
+  // icon_key: haritadaki simge → public/icons/events/<icon_key>.svg (NULL = mevcut standart simge)
+  await run('event_type add icon_key',             `ALTER TABLE public.event_type ADD COLUMN IF NOT EXISTS icon_key text`);
 
   // last_agreed_date: zamana bağlı olayların ömrü BU tarihten itibaren sayılır.
   //  - Olay eklendiğinde created_at ile aynı değeri alır.
@@ -3474,6 +3513,23 @@ async function ensureDbSqlHelpers() {
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_direction_range_chk') THEN
         ALTER TABLE public.event ADD CONSTRAINT event_direction_range_chk
           CHECK (direction IS NULL OR (direction >= 0 AND direction < 360));
+      END IF;
+    END $$;`);
+
+  // Konum belirsizliği:
+  //  - location_accuracy: GPS doğruluk yarıçapı (coords.accuracy, metre). NULL = bilinmiyor.
+  //  - location_source: 'gps' | 'manual' (haritadan seçildi). NULL = bilinmiyor (eski kayıtlar).
+  await run('event add location_accuracy', `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_accuracy double precision`);
+  await run('event add location_source',   `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS location_source text`);
+  await run('event location checks', `
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_source_chk') THEN
+        ALTER TABLE public.event ADD CONSTRAINT event_location_source_chk
+          CHECK (location_source IS NULL OR location_source IN ('gps', 'manual'));
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_location_accuracy_chk') THEN
+        ALTER TABLE public.event ADD CONSTRAINT event_location_accuracy_chk CHECK (
+          location_accuracy IS NULL OR (location_accuracy > 0 AND location_source IS NOT DISTINCT FROM 'gps'));
       END IF;
     END $$;`);
   await run('event backfill last_agreed_date',     `UPDATE public.event SET last_agreed_date = created_at WHERE last_agreed_date IS NULL AND created_at IS NOT NULL`);
@@ -3550,6 +3606,35 @@ async function ensureDbSqlHelpers() {
                                      ON public.agrees (event_id, agreed_user_id) WHERE agree_removed_date IS NULL`);
   await run('agrees idx user',    `CREATE INDEX IF NOT EXISTS agrees_user_idx ON public.agrees (agreed_user_id) WHERE agree_removed_date IS NULL`);
   await run('agrees idx event',   `CREATE INDEX IF NOT EXISTS agrees_event_idx ON public.agrees (event_id)`);
+
+  // Aynı nesnenin konum ölçümleri ve supervisor'ın şüpheli çift kararları (tekrar kayıt tespiti)
+  await run('create event_measurement', `
+    CREATE TABLE IF NOT EXISTS public.event_measurement (
+      measurement_id    integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      event_id          integer NOT NULL REFERENCES public.event(event_id) ON UPDATE CASCADE ON DELETE CASCADE,
+      geom              geometry(Point,4326) NOT NULL,
+      location_accuracy double precision CHECK (location_accuracy IS NULL OR location_accuracy > 0),
+      location_source   text CHECK (location_source IS NULL OR location_source IN ('gps', 'manual')),
+      photo_urls        text NOT NULL DEFAULT '[]',
+      added_by_id       integer,
+      added_by_name     text,
+      created_at        timestamptz NOT NULL DEFAULT now()
+    )`);
+  await run('event_measurement idx', `CREATE INDEX IF NOT EXISTS event_measurement_event_idx ON public.event_measurement (event_id)`);
+  // Metre cinsinden yakınlık sorguları geom::geography kullanır; geometry indeksi bu sorgularda işe yaramaz
+  // (ölçüm: evaluation/results/index.md)
+  await run('event geography idx', `CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography))`);
+  await run('create event_duplicate_review', `
+    CREATE TABLE IF NOT EXISTS public.event_duplicate_review (
+      event_id_a       integer NOT NULL REFERENCES public.event(event_id) ON UPDATE CASCADE ON DELETE CASCADE,
+      event_id_b       integer NOT NULL REFERENCES public.event(event_id) ON UPDATE CASCADE ON DELETE CASCADE,
+      decision         text NOT NULL CHECK (decision IN ('merged', 'rejected')),
+      reviewed_by_id   integer,
+      reviewed_by_name text,
+      reviewed_at      timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (event_id_a, event_id_b),
+      CHECK (event_id_a < event_id_b)
+    )`);
 
   // Eski event.agreed_ids verisini agrees tablosuna taşı ve sütunu SİL (tek seferlik, idempotent).
   // Eski yapıda kişi başı katılım tarihi tutulmadığı için agree_date olarak gönderinin
@@ -4723,7 +4808,7 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
     const r = await pool.query(`
       SELECT event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_id, created_by_name,
              is_point, is_line, is_polygon,
-             COALESCE(time_dependent, false) AS time_dependent, valid_time
+             COALESCE(time_dependent, false) AS time_dependent, valid_time, duplicate_check, icon_key
       FROM event_type 
       WHERE COALESCE(active,true)=true 
       ORDER BY event_type_id
@@ -4768,8 +4853,11 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         l."public_"      AS event_type_public,
         COALESCE(l.time_dependent, false) AS event_type_time_dependent,
         l.valid_time          AS event_type_valid_time,
+        l.icon_key,
         o.description,
         o.direction,
+        o.location_accuracy,
+        o.location_source,
         o.created_by_id              AS created_by_id,
         o.created_by_name            AS created_by_username,
         o.created_by_role_name       AS created_by_role_name,
@@ -5239,10 +5327,12 @@ app.get('/api/me/posts', requireAuth, async (req, res) => {
     const r = await pool.query(
       `SELECT
          o.event_id, o.latitude, o.longitude,
+         o.location_accuracy, o.location_source,
          o.event_type AS event_type_id,
          l.event_type_name AS event_type_name,
         l.event_type_name_translations AS event_type_name_translations,
          COALESCE(l.time_dependent,false) AS event_type_time_dependent,
+         l.icon_key,
          o.description,
          o.created_at,
          o.deactivated_at,
@@ -5327,7 +5417,9 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
               o.video_urls,
               COALESCE(o.num_agrees, 0)      AS num_agrees,
               o.last_agreed_date             AS last_agreed_date,
-              o.direction                    AS direction${pkSelect}
+              o.direction                    AS direction,
+              o.location_accuracy,
+              o.location_source${pkSelect}
          FROM event o
          LEFT JOIN event_type l ON l.event_type_id = o.event_type
         WHERE o.created_by_id = $1
@@ -5384,6 +5476,8 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
           num_agrees: r.num_agrees,
           last_agreed_date: r.last_agreed_date ?? null,                     // son katılım tarihi
           direction: r.direction != null ? Number(r.direction) : null,   // derece, kuzeyden saat yönünde
+          location_accuracy: r.location_accuracy ?? null,   // metre (GPS); null = bilinmiyor
+          location_source: r.location_source ?? null,       // 'gps' | 'manual'; null = bilinmiyor
           // Aggregation layer PK sütunları (gizlilik kapalıyken sonda; açıkken konum alanlarının yerinde)
           ...Object.fromEntries(pkCols.map((p, i) => [p.name, r[`__pk_${i}`] ?? null]))
         }
@@ -6168,6 +6262,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // İstemci: fotoğraf çekildiyse FOTOĞRAFIN ÇEKİLDİĞİ ANDAKİ yön (ve konum) gönderilir;
     // fotoğraf yoksa konum butonuna basıldığı andaki yön gönderilir.
     const direction = RESTRICT_GNSS ? normalizeDirection(req.body?.direction) : null;
+    const locMeta = normalizeLocationMeta(req.body);
     const lat = parseFloat(latitude), lng = parseFloat(longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng))
       return res.status(400).json({ error: 'gecersiz_koordinat', message: getErrorMessage(req, 'gecersiz_koordinat') });
@@ -6210,7 +6305,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 11; // next placeholder index after $10 (direction)
+    let pkIdx = 13; // next placeholder index after $12 (location_source)
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6244,14 +6339,24 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction,
+                         location_accuracy, location_source${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11, $12${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction,
+       locMeta.accuracy, locMeta.source, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
+
+    // Sabit nesne türlerinde ilk ölçüm de saklanır (kayıt başarısını etkilemez; eksikse sonradan tamamlanır)
+    if (olayTuruId != null) {
+      try {
+        const ty = await pool.query('SELECT duplicate_check FROM public.event_type WHERE event_type_id=$1', [olayTuruId]);
+        if (ty.rows[0]?.duplicate_check === true) await ensureFirstMeasurement(pool, event_id);
+      } catch (e) { console.error('[submit_olay] first measurement error:', e.message); }
+    }
 
     const pId = p_id === '' || p_id == null ? null : parseInt(p_id, 10);
     if (Number.isInteger(pId)) await pool.query('INSERT INTO kayit (p_id, event_id) VALUES ($1,$2)', [pId, event_id]);
@@ -6259,7 +6364,8 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     // Yeni olay eklendi → ekleyen kullanıcının istatistiklerini güncelle
     try { await recomputeUserStats(req.user.id); } catch {}
 
-    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction });
+    res.json({ success: true, event_id, photo_urls: photoUrls, video_urls: videoUrls, direction,
+               location_accuracy: locMeta.accuracy, location_source: locMeta.source });
   } catch (e) {
     console.error('submit_olay error:', e);
     res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
@@ -6272,10 +6378,11 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
   // Olayda zaten kayıtlı medya (MULTIMEDIA=false kuralı için)
   let existingPhotos = [], existingVideos = [];
+  let existingLat = null, existingLng = null;
   // Permission check: find who created this event
   try {
     const ownerCheck = await pool.query(
-      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
+      `SELECT created_by_id, created_by_name, created_by_role_name, photo_urls, video_urls, latitude, longitude FROM event WHERE event_id=$1 AND COALESCE(active,true)=true`,
       [id]
     );
     if (!ownerCheck.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
@@ -6283,6 +6390,7 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
     const evt = ownerCheck.rows[0];
     existingPhotos = parseJsonText(evt.photo_urls);
     existingVideos = parseJsonText(evt.video_urls);
+    existingLat = evt.latitude; existingLng = evt.longitude;
     const isMine = (evt.created_by_id === req.user.id) || (evt.created_by_name === req.user.username);
     const evtRole = evt.created_by_role_name || '';
 
@@ -6312,6 +6420,16 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 
   if (latitude != null) { fields.push(`latitude=$${idx++}`); vals.push(parseFloat(latitude)); }
   if (longitude != null) { fields.push(`longitude=$${idx++}`); vals.push(parseFloat(longitude)); }
+
+  // Konum DEĞİŞTİYSE eski ölçümün doğruluğu artık geçerli değildir: yeni konumun bilgisi yazılır
+  // (yoksa NULL). Konum aynı kaldıysa (ör. yalnızca açıklama güncellendi) doğruluğa dokunulmaz.
+  const locationChanged = (latitude != null && parseFloat(latitude) !== existingLat) ||
+                          (longitude != null && parseFloat(longitude) !== existingLng);
+  if (locationChanged) {
+    const locMeta = normalizeLocationMeta(req.body);
+    fields.push(`location_accuracy=$${idx++}`); vals.push(locMeta.accuracy);
+    fields.push(`location_source=$${idx++}`);   vals.push(locMeta.source);
+  }
 
   if (req.body?.photo_urls !== undefined || req.body?.photo !== undefined || req.body?.photo_attachments !== undefined) {
     const photoIncoming = req.body?.photo_urls ?? req.body?.photo ?? req.body?.photo_attachments ?? [];
@@ -6396,6 +6514,17 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
     const r = await pool.query(q, vals);
     if (!r.rowCount) return res.status(404).json({ error: 'bulunamadi', message: getErrorMessage(req, 'bulunamadi') });
 
+    // Konum elle düzeltildiyse olayın kendi (ilk) ölçümü de yeni konumla değiştirilir
+    if (locationChanged) {
+      await pool.query(
+        `UPDATE public.event_measurement m
+            SET geom = e.geom, location_accuracy = e.location_accuracy, location_source = e.location_source
+           FROM public.event e
+          WHERE e.event_id = $1 AND e.geom IS NOT NULL
+            AND m.measurement_id = (SELECT MIN(measurement_id) FROM public.event_measurement WHERE event_id = $1)`,
+        [id]
+      );
+    }
 
     res.json({
       ok: true,
@@ -6480,6 +6609,284 @@ app.delete('/api/event/:id', requireAuth, async (req, res) => {
 
 /* ===================== Admin / Supervisor ===================== */
 const adminOnly = [requireAuth, requireAnyRole(['admin', 'supervisor'])];
+
+/* ===================== Tekrar kayıt tespiti (konum belirsizliği) =====================
+   Kural ve formüller: duplicate_detection.js. Yalnızca event_type.duplicate_check = true olan
+   (sabit nesne) türlerde çalışır. Sistem kendiliğinden BİRLEŞTİRMEZ ve kaydı ENGELLEMEZ:
+   kararı kullanıcı ("Aynı" / "Farklı") ya da supervisor verir. */
+const roundOrNull = (v, digits = 1) => (v == null ? null : Number(Number(v).toFixed(digits)));
+
+// Yeni (henüz kaydedilmemiş) konumun çevresindeki aynı türden aktif kayıtlar, sınıflandırılmış olarak
+async function findDuplicateCandidates(typeId, lng, lat, accuracy) {
+  const { rows } = await pool.query(
+    CANDIDATES_SQL,
+    [typeId, lng, lat, searchRadiusM(accuracy, DUPLICATE_OPTS)]
+  );
+  return rows.map(r => ({ ...r, ...classifyPair(r.d, accuracy, r.location_accuracy, DUPLICATE_OPTS) }));
+}
+
+// POST /api/duplicates/check – form gönderilmeden önce sorulur; hiçbir şey yazmaz.
+//   status: 'skipped' (tekrarlanabilir tür) | 'none' | 'suspect' | 'uncertain'
+app.post('/api/duplicates/check', requireAuth, async (req, res) => {
+  try {
+    const typeId = parseInt(req.body?.event_type, 10);
+    const lat = parseFloat(req.body?.latitude), lng = parseFloat(req.body?.longitude);
+    if (!Number.isInteger(typeId) || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
+    }
+    const ty = await pool.query('SELECT duplicate_check FROM public.event_type WHERE event_type_id=$1', [typeId]);
+    if (ty.rows[0]?.duplicate_check !== true) return res.json({ status: 'skipped', candidates: [] });
+
+    const { accuracy } = normalizeLocationMeta(req.body);
+    const found = await findDuplicateCandidates(typeId, lng, lat, accuracy);
+    const suspects = found.filter(c => c.status === 'suspect').slice(0, 5);
+    const status = suspects.length ? 'suspect' : (found.some(c => c.status === 'uncertain') ? 'uncertain' : 'none');
+    res.json({
+      status,
+      candidates: suspects.map(c => ({
+        event_id: c.event_id,
+        description: c.description,
+        photo_urls: parseJsonText(c.photo_urls),
+        created_at: c.created_at,
+        created_by_name: c.created_by_name,
+        location_accuracy: c.location_accuracy,
+        location_source: c.location_source,
+        distance_m: roundOrNull(c.d),
+        threshold_m: roundOrNull(c.thresholdM)
+      }))
+    });
+  } catch (e) {
+    console.error('[duplicates/check] error:', e.message);
+    res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') });
+  }
+});
+
+// Olayın kendi konumu ilk ölçüm olarak saklanır (zaten ölçümü varsa dokunulmaz)
+async function ensureFirstMeasurement(db, eventId) {
+  await db.query(
+    `INSERT INTO public.event_measurement
+       (event_id, geom, location_accuracy, location_source, photo_urls, added_by_id, added_by_name, created_at)
+     SELECT e.event_id, e.geom, e.location_accuracy, e.location_source, e.photo_urls,
+            e.created_by_id, e.created_by_name, COALESCE(e.created_at, now())
+       FROM public.event e
+      WHERE e.event_id = $1 AND e.geom IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM public.event_measurement m WHERE m.event_id = e.event_id)`,
+    [eventId]
+  );
+}
+
+// Ölçümlerden konumu yeniden hesaplar; olayın konumunu (ve varsa grid PK'larını) günceller.
+// Doğruluğu bilinen GPS ölçümü yoksa olayın konumu değişmez.
+async function recomputeEventLocation(db, eventId) {
+  const { rows } = await db.query(
+    `SELECT ST_Y(geom) AS lat, ST_X(geom) AS lng, location_accuracy AS accuracy, location_source AS source
+       FROM public.event_measurement WHERE event_id = $1`,
+    [eventId]
+  );
+  const c = combineMeasurements(rows);
+  if (!c) return null;
+  const sets = [], vals = [eventId, c.lat, c.lng, c.accuracy];
+  if (POLYGON_TABLE && POLYGON_PKS.length) {
+    const polyTable = assertSafeIdent(POLYGON_TABLE, 'table');
+    const cell = await db.query(
+      `SELECT ${POLYGON_PKS.map(p => p.safeName).join(', ')} FROM public.${polyTable}
+        WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)) LIMIT 1`,
+      [c.lng, c.lat]
+    );
+    for (const p of POLYGON_PKS) {
+      const v = cell.rows[0]?.[p.safeName];
+      vals.push(v == null ? null : (p.type === 'integer' ? parseInt(v, 10) : String(v)));
+      sets.push(`, "${p.safeName}" = $${vals.length}`);
+    }
+  }
+  await db.query(
+    `UPDATE public.event
+        SET latitude = $2::float8, longitude = $3::float8,
+            geom = ST_SetSRID(ST_MakePoint($3::float8, $2::float8), 4326),
+            location_accuracy = $4, location_source = 'gps'${sets.join('')}
+      WHERE event_id = $1`,
+    vals
+  );
+  return c;
+}
+
+const mergeUrlLists = (a, b) => [...new Set([...parseJsonText(a), ...(Array.isArray(b) ? b : parseJsonText(b))])];
+
+async function inTransaction(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+const httpError = (status, code) => Object.assign(new Error(code), { httpStatus: status, code });
+function sendDuplicateError(req, res, e, where) {
+  if (e.httpStatus) return res.status(e.httpStatus).json({ error: e.code, message: getErrorMessage(req, e.code) });
+  console.error(`[${where}] error:`, e.message);
+  res.status(500).json({ error: 'veritabani_hatasi', message: getErrorMessage(req, 'veritabani_hatasi') });
+}
+
+// POST /api/event/:id/measurement – kullanıcı "Aynı" dedi: yeni olay açılmaz, ölçüm ve medya mevcut olaya eklenir
+app.post('/api/event/:id/measurement', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role === 'user' && req.user.solver === true) throw httpError(403, 'solver_cannot_add');
+    const id = +req.params.id;
+    const lat = parseFloat(req.body?.latitude), lng = parseFloat(req.body?.longitude);
+    if (!Number.isInteger(id) || !Number.isFinite(lat) || !Number.isFinite(lng)) throw httpError(400, 'gecersiz_istek');
+    if (BOUNDARY_MODE === 'file' && !(await isInsideBoundary(lng, lat))) throw httpError(403, 'outside_boundary');
+
+    const meta = normalizeLocationMeta(req.body);
+    const photos = normalizeIncomingToUrlArray(req.body?.photo_urls, 'photo');
+    const videos = normalizeIncomingToUrlArray(req.body?.video_urls, 'video');
+    if (mediaLimitExceeded(photos) || mediaLimitExceeded(videos)) throw httpError(400, 'single_media_only');
+
+    const out = await inTransaction(async (db) => {
+      const ev = await db.query(
+        `SELECT e.photo_urls, e.video_urls, e.location_accuracy, et.duplicate_check,
+                ST_Distance(e.geom::geography, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography) AS d
+           FROM public.event e JOIN public.event_type et ON et.event_type_id = e.event_type
+          WHERE e.event_id = $1 AND COALESCE(e.active, true) = true
+            FOR UPDATE OF e`,
+        [id, lng, lat]
+      );
+      if (!ev.rowCount) throw httpError(404, 'bulunamadi');
+      const e = ev.rows[0];
+      // İstemciye güvenilmez: uzaktaki bir ölçüm olayın konumunu kaydıramasın
+      if (e.duplicate_check !== true || e.d == null ||
+          classifyPair(e.d, meta.accuracy, e.location_accuracy, DUPLICATE_OPTS).status !== 'suspect') {
+        throw httpError(409, 'duplicate_not_candidate');
+      }
+      await ensureFirstMeasurement(db, id);
+      await db.query(
+        `INSERT INTO public.event_measurement
+           (event_id, geom, location_accuracy, location_source, photo_urls, added_by_id, added_by_name)
+         VALUES ($1, ST_SetSRID(ST_MakePoint($2, $3), 4326), $4, $5, $6, $7, $8)`,
+        [id, lng, lat, meta.accuracy, meta.source, toJsonText(photos), req.user.id, req.user.username]
+      );
+      if (photos.length || videos.length) {
+        await db.query('UPDATE public.event SET photo_urls=$2, video_urls=$3 WHERE event_id=$1',
+          [id, toJsonText(mergeUrlLists(e.photo_urls, photos)), toJsonText(mergeUrlLists(e.video_urls, videos))]);
+      }
+      await recomputeEventLocation(db, id);
+      const now = await db.query(
+        `SELECT latitude, longitude, location_accuracy, location_source,
+                (SELECT COUNT(*)::int FROM public.event_measurement m WHERE m.event_id = e.event_id) AS measurements
+           FROM public.event e WHERE event_id = $1`, [id]);
+      return now.rows[0];
+    });
+    res.json({ success: true, event_id: id, ...out });
+  } catch (e) {
+    sendDuplicateError(req, res, e, 'event/measurement');
+  }
+});
+
+// GET /api/admin/duplicates – supervisor için şüpheli çiftler ("Farklı" denenler listeden düşer).
+// Koşul, classifyPair'in 'suspect' koşulunun SQL karşılığıdır (test: test/api.test.js).
+app.get('/api/admin/duplicates', adminOnly, async (req, res) => {
+  try {
+    const cols = (p) => ['event_id', 'description', 'photo_urls', 'created_at', 'created_by_name', 'location_accuracy', 'location_source']
+      .map(c => `${p}.${c} AS ${p}_${c}`).join(', ');
+    const { rows } = await pool.query(
+      `SELECT et.event_type_name, et.event_type_name_translations, ${cols('a')}, ${cols('b')}, x.d, x.threshold
+         FROM public.event_type et
+         JOIN public.event a ON a.event_type = et.event_type_id AND COALESCE(a.active, true) = true
+         JOIN public.event b ON b.event_type = a.event_type AND b.event_id > a.event_id AND COALESCE(b.active, true) = true
+                            AND ST_DWithin(a.geom::geography, b.geom::geography, $1)
+         CROSS JOIN LATERAL (
+           SELECT ST_Distance(a.geom::geography, b.geom::geography) AS d,
+                  CASE WHEN a.location_accuracy IS NULL OR b.location_accuracy IS NULL THEN $2::float8
+                       ELSE sqrt(a.location_accuracy ^ 2 + b.location_accuracy ^ 2) END AS threshold
+         ) x
+        WHERE et.duplicate_check
+          AND GREATEST(a.location_accuracy, b.location_accuracy, 0) <= $3
+          AND x.d <= x.threshold
+          AND NOT EXISTS (SELECT 1 FROM public.event_duplicate_review r
+                           WHERE r.event_id_a = a.event_id AND r.event_id_b = b.event_id)
+        ORDER BY x.d / x.threshold, a.event_id, b.event_id
+        LIMIT 200`,
+      [searchRadiusM(null, DUPLICATE_OPTS), DUPLICATE_OPTS.fallbackM, DUPLICATE_OPTS.maxAccuracyM]
+    );
+    const side = (r, p) => ({
+      event_id: r[`${p}_event_id`], description: r[`${p}_description`], photo_urls: parseJsonText(r[`${p}_photo_urls`]),
+      created_at: r[`${p}_created_at`], created_by_name: r[`${p}_created_by_name`],
+      location_accuracy: r[`${p}_location_accuracy`], location_source: r[`${p}_location_source`]
+    });
+    res.json({ pairs: rows.map(r => ({
+      event_type_name: r.event_type_name, event_type_name_translations: r.event_type_name_translations,
+      a: side(r, 'a'), b: side(r, 'b'), distance_m: roundOrNull(r.d), threshold_m: roundOrNull(r.threshold)
+    })) });
+  } catch (e) {
+    sendDuplicateError(req, res, e, 'admin/duplicates');
+  }
+});
+
+// POST /api/admin/duplicates/review { event_id_a, event_id_b, decision: 'merged' | 'rejected' }
+//   merged   → ESKİ kayıt (küçük id) kalır, ölçümler ve medya ona eklenir; diğeri SİLİNMEZ, pasif yapılır
+//   rejected → çift bir daha listelenmez; kayıtlara dokunulmaz
+app.post('/api/admin/duplicates/review', adminOnly, async (req, res) => {
+  try {
+    const x = Number(req.body?.event_id_a), y = Number(req.body?.event_id_b), decision = req.body?.decision;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x === y || !['merged', 'rejected'].includes(decision)) {
+      throw httpError(400, 'gecersiz_istek');
+    }
+    const keep = Math.min(x, y), drop = Math.max(x, y);
+    const dropOwner = await inTransaction(async (db) => {
+      const { rows } = await db.query(
+        `SELECT e.event_id, e.event_type, e.photo_urls, e.video_urls, e.created_by_id, et.duplicate_check
+           FROM public.event e JOIN public.event_type et ON et.event_type_id = e.event_type
+          WHERE e.event_id IN ($1, $2) AND COALESCE(e.active, true) = true
+          ORDER BY e.event_id FOR UPDATE OF e`,
+        [keep, drop]
+      );
+      if (rows.length !== 2) throw httpError(404, 'bulunamadi');
+      const [k, d] = rows;
+      if (k.event_type !== d.event_type || k.duplicate_check !== true) throw httpError(409, 'duplicate_not_candidate');
+
+      await db.query(
+        `INSERT INTO public.event_duplicate_review (event_id_a, event_id_b, decision, reviewed_by_id, reviewed_by_name)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (event_id_a, event_id_b)
+         DO UPDATE SET decision = EXCLUDED.decision, reviewed_by_id = EXCLUDED.reviewed_by_id,
+                       reviewed_by_name = EXCLUDED.reviewed_by_name, reviewed_at = now()`,
+        [keep, drop, decision, req.user.id, req.user.username]
+      );
+      if (decision === 'rejected') return null;
+
+      await ensureFirstMeasurement(db, keep);
+      await ensureFirstMeasurement(db, drop);
+      await db.query(
+        `INSERT INTO public.event_measurement
+           (event_id, geom, location_accuracy, location_source, photo_urls, added_by_id, added_by_name, created_at)
+         SELECT $1, geom, location_accuracy, location_source, photo_urls, added_by_id, added_by_name, created_at
+           FROM public.event_measurement WHERE event_id = $2`,
+        [keep, drop]
+      );
+      await db.query('UPDATE public.event SET photo_urls=$2, video_urls=$3 WHERE event_id=$1',
+        [keep, toJsonText(mergeUrlLists(k.photo_urls, d.photo_urls)), toJsonText(mergeUrlLists(k.video_urls, d.video_urls))]);
+      await recomputeEventLocation(db, keep);
+      await db.query(
+        `UPDATE public.event
+            SET active=false, deactivated_by_name=$2, deactivated_by_role_name=$3, deactivated_by_id=$4, deactivated_at=now()
+          WHERE event_id=$1`,
+        [drop, req.user.username, req.user.role, req.user.id]
+      );
+      return d.created_by_id;
+    });
+    // Pasifleştirme, supervisor'ın mevcut "sil" işlemiyle aynı puan kuralına uyar
+    if (dropOwner != null) { try { await recomputeUserStats(dropOwner); } catch {} }
+    res.json({ ok: true, decision, kept_event_id: decision === 'merged' ? keep : null });
+  } catch (e) {
+    sendDuplicateError(req, res, e, 'admin/duplicates/review');
+  }
+});
+
 // Shared duplicate check used by both the validation endpoint and create endpoint.
 // Returns null when the name is free, otherwise an { status, error } describing which
 // of the three distinct error situations occurred.
@@ -6552,11 +6959,23 @@ app.post('/api/admin/event_types/validate', adminOnly, async (req, res) => {
   }
 });
 
+// Olay türü simgeleri: public/icons/events/<anahtar>.svg (public/app.js → EVENT_ICON_KEYS ile aynı)
+const EVENT_ICON_KEYS = ['trash-bin', 'recycling-bin', 'bench', 'smoking-area'];
+// '' / null → NULL (standart simge); listede olmayan değer → undefined (geçersiz)
+const parseIconKey = (v) => (v == null || v === '') ? null : (EVENT_ICON_KEYS.includes(v) ? v : undefined);
+
 app.post('/api/admin/event_types', adminOnly, async (req, res) => {
   const event_type_name = norm(req.body?.event_type_name);
   // İngilizce çeviri ZORUNLU (otomatik çeviri yok)
   const translation = norm(req.body?.event_type_name_translations);
   const isPublic = req.body?.["public"] === true || req.body?.["public"] === 'true';
+
+  // Sabit nesne (true) / tekrarlanabilir (false, varsayılan)
+  const duplicateCheck = req.body?.duplicate_check === true || req.body?.duplicate_check === 'true';
+  const iconKey = parseIconKey(req.body?.icon_key);
+  if (iconKey === undefined) {
+    return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
+  }
 
   // time-dependency inputs
   const timeDependent = req.body?.time_dependent === true || req.body?.time_dependent === 'true';
@@ -6578,10 +6997,10 @@ app.post('/api/admin/event_types', adminOnly, async (req, res) => {
     }
 
     const r = await pool.query(
-      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations)
-       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time`,
-      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation]
+      `INSERT INTO event_type (event_type_name, active, "public_", created_by_name, created_by_role_name, created_by_id, time_dependent, valid_time, event_type_name_translations, duplicate_check, icon_key)
+       VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_by_name, created_by_id, created_at, time_dependent, valid_time, duplicate_check, icon_key`,
+      [event_type_name, isPublic, req.user.username, req.user.role, req.user.id, timeDependent, validTime, translation, duplicateCheck, iconKey]
     );
     res.json({ ok: true, created: r.rows[0] });
   } catch (e) {
@@ -6594,11 +7013,14 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
   const id = +req.params.id;
   const event_type_name = norm(req.body?.event_type_name);
   const isPublic = req.body?.["public"];
+  const duplicateCheck = req.body?.duplicate_check;   // gönderilmediyse değiştirilmez
+  const hasIcon = req.body?.icon_key !== undefined;   // gönderilmediyse değiştirilmez; null / '' → simge kaldırılır
+  const iconKey = parseIconKey(req.body?.icon_key);
   // Çeviri gönderildiyse (ya da ad değiştiriliyorsa) boş OLAMAZ
   const hasTranslation = req.body && Object.prototype.hasOwnProperty.call(req.body, 'event_type_name_translations');
   const translation = hasTranslation ? norm(req.body.event_type_name_translations) : null;
   
-  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && !hasTranslation)) {
+  if (!Number.isInteger(id) || (!event_type_name && isPublic === undefined && duplicateCheck === undefined && !hasIcon && !hasTranslation) || iconKey === undefined) {
     return res.status(400).json({ error: 'gecersiz_istek', message: getErrorMessage(req, 'gecersiz_istek') });
   }
   if ((event_type_name || hasTranslation) && !translation) {
@@ -6651,6 +7073,16 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
       values.push(isPublic === true || isPublic === 'true');
     }
     
+    if (duplicateCheck !== undefined) {
+      updates.push(`duplicate_check = $${paramIndex++}`);
+      values.push(duplicateCheck === true || duplicateCheck === 'true');
+    }
+    
+    if (hasIcon) {
+      updates.push(`icon_key = $${paramIndex++}`);
+      values.push(iconKey);
+    }
+    
     if (updates.length === 0) {
       return res.status(400).json({ error: 'alan_yok', message: getErrorMessage(req, 'alan_yok') });
     }
@@ -6658,7 +7090,7 @@ app.patch('/api/admin/event_type/:id', adminOnly, async (req, res) => {
     updates.push(`created_at = NOW()`);
     values.push(id);
     
-    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at`;
+    const sql = `UPDATE event_type SET ${updates.join(', ')} WHERE event_type_id = $${paramIndex} RETURNING event_type_id, event_type_name, event_type_name_translations, "public_" AS "public", created_at, duplicate_check, icon_key`;
     const r = await pool.query(sql, values);
     
     res.json({ ok: true, message: 'Olay türü güncellendi', updated: r.rows[0] });
@@ -7201,7 +7633,8 @@ app.delete('/api/admin/users/:id/hard', adminOnly, async (req, res) => {
    events.geojson sütunları (bu sırayla):
      event_id, latitude, longitude, event_type (tür ADI), description, created_by_name,
      created_by_id, created_at, photo_urls, video_urls, [aggregation layer PK sütunları],
-     updated_by_name, updated_by_id, updated_at, num_agrees, last_agreed_date, direction */
+     updated_by_name, updated_by_id, updated_at, num_agrees, last_agreed_date, direction,
+     location_accuracy, location_source */
 app.post('/api/admin/events/export', adminOnly, async (req, res) => {
   try {
     // İsteğe bağlı olay ID listesi (tablodaki filtre). Boş/verilmemişse TÜM aktif olaylar.
@@ -7235,7 +7668,9 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
               o.updated_at,
               COALESCE(o.num_agrees, 0)      AS num_agrees,
               o.last_agreed_date,
-              o.direction
+              o.direction,
+              o.location_accuracy,
+              o.location_source
          FROM public.event o
          LEFT JOIN public.event_type l ON l.event_type_id = o.event_type
         WHERE COALESCE(o.active, true) = true
@@ -7285,7 +7720,9 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
         updated_at: r.updated_at ?? null,
         num_agrees: r.num_agrees,
         last_agreed_date: r.last_agreed_date ?? null,
-        direction: r.direction != null ? Number(r.direction) : null   // derece, kuzeyden saat yönünde
+        direction: r.direction != null ? Number(r.direction) : null,  // derece, kuzeyden saat yönünde
+        location_accuracy: r.location_accuracy ?? null,     // metre (GPS); null = bilinmiyor
+        location_source: r.location_source ?? null          // 'gps' | 'manual'; null = bilinmiyor
       });
       return {
         type: 'Feature',

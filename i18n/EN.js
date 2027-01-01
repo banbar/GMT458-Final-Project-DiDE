@@ -738,5 +738,49 @@ window.i18nLangs.en = {
     pfColTypeCount: 'Events of type',
     pfColEventCount: 'Total events',
     pfColActiveCount: 'Active',
-    pfColClosedCount: 'Closed'
+    pfColClosedCount: 'Closed',
+
+    // Konum belirsizliği
+    accuracyLabel: 'Accuracy',
+    accuracyGps: '±{{m}} m (GPS)',
+    accuracyManual: 'selected manually',
+    accuracyUnknown: 'unknown',
+
+    // Olay türü: sabit nesne / tekrarlanabilir (duplicate_check)
+    objectKindColumn: 'Object Kind',
+    objectKindQuestion: 'What kind of object does this event type report?',
+    objectKindFixed: 'Fixed object',
+    objectKindRepeatable: 'Repeatable',
+    objectKindFixedHint: 'Fixed object (e.g. bin, bench)',
+    objectKindRepeatableHint: 'Repeatable (e.g. cigarette butts)',
+
+    // Map icon of the event type (icon_key)
+    iconQuestion: 'Map icon',
+    iconNone: 'No icon',
+    iconTrashBin: 'Trash bin',
+    iconRecyclingBin: 'Recycling bin',
+    iconBench: 'Bench',
+    iconSmokingArea: 'Smoking area',
+
+    // Üst üste binen kayıtların listesi (kümeye tıklayınca)
+    clusterListTitle: '{{n}} records here',
+
+    // Tekrar kayıt tespiti
+    dupTab: 'Possible Duplicates',
+    dupListInfo: 'Based on their location accuracy, these record pairs may be the same object. Records are merged only when you decide so.',
+    dupTitle: 'This may be the same object',
+    dupQuestion: 'Is the object you are reporting one of these records?',
+    dupSameNote: '“Same” does not create a new record: your location measurement and photo are added to that record, and your description is not saved.',
+    dupSame: 'Same',
+    dupDifferentNew: 'Different, add as a new record',
+    dupDistance: 'Distance: {{m}} m',
+    dupUncertain: 'The location accuracy is too low for the duplicate check to decide (uncertain). Your report is being added as a new event.',
+    dupMeasurementAdded: 'Your measurement was added to the existing record (#{{id}})',
+    dupPairDistance: 'distance {{d}} m, threshold {{limit}} m',
+    dupMerge: 'Merge',
+    dupReject: 'Different',
+    dupMergeConfirm: 'Merge record #{{drop}} into #{{keep}}? #{{drop}} is not deleted, only deactivated.',
+    dupMerged: 'Records merged',
+    dupRejected: 'Pair marked as different',
+    duplicate_not_candidate: 'This record is no longer a candidate for the same object. Please submit again.'
 };

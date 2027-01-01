@@ -738,5 +738,49 @@ window.i18nLangs.tr = {
     pfColTypeCount: 'Türdeki olay',
     pfColEventCount: 'Toplam olay',
     pfColActiveCount: 'Aktif',
-    pfColClosedCount: 'Kapatılan'
+    pfColClosedCount: 'Kapatılan',
+
+    // Konum belirsizliği
+    accuracyLabel: 'Doğruluk',
+    accuracyGps: '±{{m}} m (GPS)',
+    accuracyManual: 'elle seçildi',
+    accuracyUnknown: 'bilinmiyor',
+
+    // Olay türü: sabit nesne / tekrarlanabilir (duplicate_check)
+    objectKindColumn: 'Nesne Türü',
+    objectKindQuestion: 'Bu olay türü ne tür bir nesneyi bildiriyor?',
+    objectKindFixed: 'Sabit nesne',
+    objectKindRepeatable: 'Tekrarlanabilir',
+    objectKindFixedHint: 'Sabit nesne (ör. çöp kutusu, bank)',
+    objectKindRepeatableHint: 'Tekrarlanabilir (ör. izmarit)',
+
+    // Olay türünün haritadaki simgesi (icon_key)
+    iconQuestion: 'Haritadaki simge',
+    iconNone: 'Simge yok',
+    iconTrashBin: 'Çöp kutusu',
+    iconRecyclingBin: 'Geri dönüşüm kutusu',
+    iconBench: 'Bank',
+    iconSmokingArea: 'Sigara içme alanı',
+
+    // Üst üste binen kayıtların listesi (kümeye tıklayınca)
+    clusterListTitle: 'Burada {{n}} kayıt var',
+
+    // Tekrar kayıt tespiti
+    dupTab: 'Olası Tekrarlar',
+    dupListInfo: 'Bu kayıt çiftleri, konum doğruluklarına göre aynı nesne olabilir. Birleştirme yalnızca sizin kararınızla yapılır.',
+    dupTitle: 'Bu aynı nesne olabilir',
+    dupQuestion: 'Bildirdiğiniz nesne aşağıdaki kayıtlardan biri mi?',
+    dupSameNote: '“Aynı” derseniz yeni kayıt açılmaz: konum ölçümünüz ve fotoğrafınız o kayda eklenir, yazdığınız açıklama kaydedilmez.',
+    dupSame: 'Aynı',
+    dupDifferentNew: 'Farklı, yeni kayıt olarak ekle',
+    dupDistance: 'Mesafe: {{m}} m',
+    dupUncertain: 'Konum doğruluğu düşük olduğu için tekrar kontrolü sonuç vermedi (belirsiz). Kaydınız yeni olay olarak ekleniyor.',
+    dupMeasurementAdded: 'Ölçümünüz mevcut kayda eklendi (#{{id}})',
+    dupPairDistance: 'mesafe {{d}} m, eşik {{limit}} m',
+    dupMerge: 'Birleştir',
+    dupReject: 'Farklı',
+    dupMergeConfirm: '#{{drop}} numaralı kayıt #{{keep}} ile birleştirilsin mi? #{{drop}} silinmez, pasif yapılır.',
+    dupMerged: 'Kayıtlar birleştirildi',
+    dupRejected: 'Çift “farklı” olarak işaretlendi',
+    duplicate_not_candidate: 'Bu kayıt artık aynı nesne adayı değil. Lütfen yeniden gönderin.'
 };

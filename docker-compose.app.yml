@@ -1,0 +1,48 @@
+# Application + PostGIS:  docker compose -f docker-compose.app.yml up -d --build
+# Values come from .env (see .env.example). Routing (OSRM) stays in docker-compose.yml.
+name: dide-app
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: ${PGUSER:?PGUSER is not set in .env}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD is not set in .env}
+      POSTGRES_DB: ${PGDATABASE:?PGDATABASE is not set in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # runs once, when the database is created
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20_tables.sql:ro
+    healthcheck:
+      # the server listens on TCP only after the first-run scripts have finished
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      labels:
+        # Set by CI/CD: GitHub Container Registry uses it to link the image to the repository
+        org.opencontainers.image.source: ${IMAGE_SOURCE:-}
+    image: dide-app
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PORT: "3000"
+      OSRM_AUTOSTART: "false"
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  uploads:

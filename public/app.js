@@ -507,8 +507,44 @@ function maybeShowPostIntervalNotice(){
 let photoUrls = [];
 let videoUrls = [];
 // Fotoğrafın çekildiği andaki yön / konum (restrictGNSS=true, yeni gönderi) — bkz. beginPhotoShot()
-const __photoShots = new Map();      // fotoğraf url → { dir, lat, lng }
-let __gpsAddLatLng = null;           // konum butonuyla alınan konum { lat, lng }
+const __photoShots = new Map();      // fotoğraf url → { dir, lat, lng, accuracy }
+let __gpsAddLatLng = null;           // formu açan konum { lat, lng, source, accuracy }
+
+/* Konum belirsizliği: formdaki koordinatın NEREDEN geldiği, koordinatın kendisiyle birlikte
+   tutulur. Gönderirken koordinat bu kayıtla birebir aynı değilse (ör. kutuya elle yazıldıysa)
+   konum 'manual' sayılır; böylece bir ölçümün doğruluğu başka bir noktaya yazılamaz. */
+let __locMeta = null;                // { lat, lng, source: 'gps' | 'manual', accuracy (m) | null }
+function setLocationMeta(lat, lng, source, accuracy){
+  const ok = source === 'gps' && Number.isFinite(accuracy) && accuracy > 0;
+  __locMeta = { lat: Number(lat), lng: Number(lng), source, accuracy: ok ? accuracy : null };
+}
+function locationMetaFor(lat, lng){
+  return (__locMeta && __locMeta.lat === Number(lat) && __locMeta.lng === Number(lng))
+    ? { source: __locMeta.source, accuracy: __locMeta.accuracy }
+    : { source: 'manual', accuracy: null };
+}
+
+// Pop-up satırı: "Doğruluk: ±12 m (GPS)" / "elle seçildi" / "bilinmiyor" (eski kayıtlar)
+function locationAccuracyHtml(evt){
+  const acc = Number(evt.location_accuracy);
+  let txt = t('accuracyUnknown');
+  if (evt.location_source === 'manual') txt = t('accuracyManual');
+  else if (evt.location_source === 'gps' && acc > 0) txt = t('accuracyGps', { m: acc < 10 ? Math.round(acc * 10) / 10 : Math.round(acc) });
+  return `<div class="popup-meta"><b>${t('accuracyLabel')}:</b> ${escapeHtml(txt)}</div>`;
+}
+
+// Kayda tıklanınca (pop-up açıkken) belirsizlik dairesi; pop-up kapanınca kaldırılır
+function bindUncertaintyCircle(marker, evt){
+  let circle = null;
+  const clear = () => { if (circle) { try { circle.remove(); } catch {} circle = null; } };
+  marker.on('popupopen', (e) => {
+    clear();
+    const acc = Number(evt.location_accuracy);
+    const m = e.popup && e.popup._map;
+    if (m && evt.location_source === 'gps' && acc > 0) circle = L.circle(marker.getLatLng(), _accuracyCircleOpts(acc)).addTo(m);
+  });
+  marker.on('popupclose', clear);
+}
 let lastSelectedEventType = '';
 
 /* === Theme === */
@@ -1209,7 +1245,7 @@ function renderLayerList(mapInstance, layers, listId){
   });
 }
 
-// Bir olay türüne ait noktaları haritada göster/gizle (küme katmanı üzerinde)
+// Bir olay türüne ait noktaları haritada göster/gizle (işaret katmanı üzerinde)
 function toggleEventTypeMarkers(typeId, visible){
   const grp = __eventTypeGroups.get(String(typeId));
   if (!grp || !markersLayer) return;
@@ -2142,6 +2178,7 @@ function gridStartAdd(){
     if (mapEl && recordsOpen) mapEl.classList.remove('blur-background');
     return;
   }
+  setLocationMeta(ll.lat, ll.lng, 'manual');
   openEventFormDirectly(ll.lat, ll.lng);
 }
 (function wireGridPrompt(){
@@ -2426,7 +2463,7 @@ function ensureBufferNearbyTitle(){
   return el;
 }
 
-/* Kaydın marker'ını bulur, gerekirse kümeyi açıp yakınlaştırır ve pop-up'ını (+ butonuyla) açar */
+/* Kaydın marker'ını bulur, yakınlaştırır ve pop-up'ını (+ butonuyla) açar */
 function openEventMarkerById(eventId){
   if (!map || !markersLayer) return false;
   // Tematik harita: yalnızca tampon içindeki noktalar haritada; marker oradan açılır
@@ -2448,8 +2485,7 @@ function openEventMarkerById(eventId){
     setTimeout(() => focusLikeButtonInPopup(mk), 260);
   };
   try {
-    if (typeof markersLayer.zoomToShowLayer === 'function') markersLayer.zoomToShowLayer(mk, open);
-    else { map.setView(mk.getLatLng(), Math.max(map.getZoom(), 18)); setTimeout(open, 250); }
+    map.setView(mk.getLatLng(), Math.max(map.getZoom(), 18)); setTimeout(open, 250);
   } catch { open(); }
   return true;
 }
@@ -3820,7 +3856,7 @@ function openEventFormDirectly(lat, lng) {
   if (latEl) latEl.value = String(lat);
   if (lngEl) lngEl.value = String(lng);
   // Konum butonuyla alınan konum saklanır; formda çekilmiş fotoğraf varsa onun konumu geçerlidir
-  __gpsAddLatLng = { lat: Number(lat), lng: Number(lng) };
+  __gpsAddLatLng = { lat: Number(lat), lng: Number(lng), ...locationMetaFor(lat, lng) };
   try { refreshPhotoShotLocation(); } catch {}
 
   if (currentUser && currentUser.role === 'user') {
@@ -4527,14 +4563,97 @@ function wireVeriTipiUI(){
 /* ----------------- Map ----------------- */
 const WORLD_BOUNDS = L.latLngBounds([-85, -180], [85, 180]);
 
+const OVERLAP_LIST_ZOOM = 16;   // bu zoom ve üstünde üst üste binen simgelere tıklanınca kayıt listesi açılır
+const OVERLAP_PX = 20;          // noktaları bundan yakın olan simgeler (genişlik 40 px) üst üste binmiş sayılır
+
+// Kümeleme yok: her kayıt kendi noktasında, kendi simgesiyle çizilir
 function makeMarkersLayer() {
-  if (L.markerClusterGroup) {
-    return L.markerClusterGroup({
-      spiderfyOnEveryZoom: false,
-      chunkedLoading: true
-    });
-  }
   return L.layerGroup();
+}
+
+// Haritada görünen ve noktası bu marker'a OVERLAP_PX'ten yakın olan kayıtlar (kendisi dahil)
+function overlappingMarkers(marker, m) {
+  const p = m.latLngToLayerPoint(marker.getLatLng()), out = [];
+  m.eachLayer(l => {
+    if (l._dideEvent && l.getLatLng && m.latLngToLayerPoint(l.getLatLng()).distanceTo(p) <= OVERLAP_PX) out.push(l);
+  });
+  return out;
+}
+
+// Tıklama / Enter: tek kayıtsa pop-up'ı; üst üste binenlerde uzaktan yakınlaşır, yakından listeyi açar
+function onEventMarkerOpen(e) {
+  const m = this._map;
+  if (!m) return;
+  const near = overlappingMarkers(this, m);
+  if (near.length < 2) { L.Marker.prototype._openPopup.call(this, e); return; }
+  L.DomEvent.stop(e);
+  if (m._animatingZoom) return;   // çift tık: yakınlaşma sürerken ikinci tık
+  if (m.getZoom() >= OVERLAP_LIST_ZOOM) { openClusterList(near, m); return; }
+  const b = L.latLngBounds(near.map(l => l.getLatLng()));
+  m.setView(b.getCenter(), Math.min(Math.max(m.getBoundsZoom(b), m.getZoom() + 1), 18));
+}
+
+/* Üst üste binen kayıtların listesi ("Burada N kayıt var"). Satır seçilince o kaydın normal pop-up'ı açılır. */
+let __clusterListClose = null;
+function openClusterList(markers, m) {
+  const modal = qs('#cluster-modal'), list = qs('#cluster-list');
+  if (!modal || !list) return;
+  __clusterListClose?.();
+  const rows = markers.filter(mk => mk._dideEvent)
+    .sort((a, b) => new Date(b._dideEvent.created_at) - new Date(a._dideEvent.created_at));
+  const opener = document.activeElement;
+
+  qs('#cluster-title').textContent = t('clusterListTitle', { n: rows.length });
+  list.innerHTML = rows.map((mk, i) => {
+    const e = mk._dideEvent;
+    const photo = Array.isArray(e.photo_urls) && e.photo_urls[0];
+    return `<button type="button" class="cluster-row" data-i="${i}">
+      <span class="cluster-icon" aria-hidden="true">${mk.options.icon.options.html}</span>
+      <span class="cluster-info"><b>${escapeHtml(etName(e, '-'))}</b><span>${escapeHtml(formatDate(e.created_at))}</span></span>
+      ${photo ? `<img class="cluster-photo" src="${escapeHtml(normalizeUploadUrl(photo))}" alt="${t('photo')}" loading="lazy" onerror="this.remove()">` : ''}
+    </button>`;
+  }).join('');
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    __clusterListClose = null;
+    closeModal(modal);
+  };
+  const cancel = () => {
+    close();
+    (opener && opener.isConnected && opener !== document.body ? opener : m.getContainer()).focus({ preventScroll: true });
+  };
+  // capture: Escape yalnızca listeyi kapatır (altındaki profil penceresini değil); Tab pencerede kalır
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); return; }
+    if (ev.key !== 'Tab') return;
+    const btns = [...modal.querySelectorAll('button')];
+    const edge = ev.shiftKey ? btns[0] : btns[btns.length - 1];
+    if (document.activeElement === edge || !modal.contains(document.activeElement)) {
+      ev.preventDefault();
+      (ev.shiftKey ? btns[btns.length - 1] : btns[0]).focus();
+    }
+  };
+  list.querySelectorAll('.cluster-row').forEach(b => {
+    b.onclick = (ev) => {
+      if (ev.detail > 1) return;   // kümeye çift tıklamanın ikinci tıkı satır seçmesin
+      close();
+      m.getContainer().focus({ preventScroll: true });
+      openMarkerPopup(rows[Number(b.dataset.i)], m);
+    };
+  });
+  qs('#cluster-close').onclick = cancel;
+  document.addEventListener('keydown', onKey, true);
+  __clusterListClose = close;
+  showModal(modal);
+  list.scrollTop = 0;
+  list.querySelector('.cluster-row')?.focus();
+}
+
+// Marker o sırada haritadan kaldırılmışsa pop-up doğrudan haritada açılır.
+function openMarkerPopup(marker, m) {
+  if (m.hasLayer(marker)) marker.openPopup();
+  else marker.getPopup()?.setLatLng(marker.getLatLng()).openOn(m);
 }
 
 let map = null;
@@ -4800,11 +4919,34 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
+// Olay türü simgeleri: public/icons/events/<anahtar>.svg → ad çevirisi (index.js → EVENT_ICON_KEYS ile aynı)
+const EVENT_ICON_KEYS = {
+  'trash-bin': 'iconTrashBin',
+  'recycling-bin': 'iconRecyclingBin',
+  'bench': 'iconBench',
+  'smoking-area': 'iconSmokingArea'
+};
+const hasEventIcon = (key) => typeof key === 'string' && Object.hasOwn(EVENT_ICON_KEYS, key);
+
+// 40x48 iğne, ucu (20,47). mine: kullanıcının kendi kaydı → iğne başının çevresinde yeşil halka
+function eventTypeIcon(key, mine){
+  const ring = mine
+    ? `<svg class="event-pin-ring" width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="19" r="19.5" fill="none" stroke="${COLOR_MINE}" stroke-width="4"/></svg>`
+    : '';
+  return L.divIcon({
+    className: '',
+    html: `<div class="event-pin">${ring}<img src="/icons/events/${key}.svg" width="40" height="48" alt="" draggable="false"></div>`,
+    iconSize: [40, 48], iconAnchor: [20, 47], popupAnchor: [0, -44]
+  });
+}
+
 function iconForEvent(evt){
   const forceBlue = (window.FORCE_BLUE_MARKERS === true);
 
   const mine = forceBlue ? false : !!evt.is_mine;
   const color = mine ? COLOR_MINE : COLOR_OTHER;
+
+  if (hasEventIcon(evt.icon_key)) return eventTypeIcon(evt.icon_key, mine);
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
   const hasVideos = Array.isArray(evt.video_urls) && evt.video_urls.length > 0;
@@ -4816,7 +4958,10 @@ function iconForEvent(evt){
 }
 
 function markerFor(e){
-  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  const m = L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  m._dideEvent = e;                    // üst üste binen kayıtların listesi için
+  m._openPopup = onEventMarkerOpen;    // bindPopup() tıklamayı buna bağlar
+  return m;
 }
 
 let __lightbox = null;
@@ -6991,6 +7136,7 @@ function addEventMarkerToLayer(e){
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+    ${locationAccuracyHtml(e)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7036,6 +7182,7 @@ function addEventMarkerToLayer(e){
   addRouteButtonsToPopup(content, e);
   m.bindPopup(content);
   m.on('popupopen', () => populateEventMedia(content, e));
+  bindUncertaintyCircle(m, e);
 }
 
 function syncMapWithFilteredEvents(){
@@ -7140,7 +7287,7 @@ function syncEventsMapWithFilteredEvents(){
   list.forEach(e=>{
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat,lng], { icon: iconForEvent(e) }).addTo(eventsMarkersLayer);
+    const m = markerFor(e).addTo(eventsMarkersLayer);
     
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';
@@ -7163,6 +7310,7 @@ function syncEventsMapWithFilteredEvents(){
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7206,6 +7354,7 @@ function syncEventsMapWithFilteredEvents(){
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
 
@@ -7519,7 +7668,7 @@ function syncRegionsEventMarkers() {
   allEvents.forEach(e => {
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat, lng], { icon: iconForEvent(e) });
+    const m = markerFor(e);
 
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';
@@ -7542,6 +7691,7 @@ function syncRegionsEventMarkers() {
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7585,6 +7735,7 @@ function syncRegionsEventMarkers() {
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
     regionsMarkersLayer.addLayer(m);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
@@ -7722,7 +7873,7 @@ function syncEventsMapWithSelection() {
   selected.forEach(e => {
     const lat = parseFloat(e.latitude), lng = parseFloat(e.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const m = L.marker([lat, lng], { icon: iconForEvent(e) }).addTo(eventsMarkersLayer);
+    const m = markerFor(e).addTo(eventsMarkersLayer);
 
     const turHtml = e.event_type_name ? `<b>${t('type')}:</b> ${escapeHtml(etName(e))}<br>` : '';
     const creatorName = e.created_by_username ?? '';
@@ -7745,6 +7896,7 @@ function syncEventsMapWithSelection() {
       </div>
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
+      ${locationAccuracyHtml(e)}
       ${mediaHtml}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
@@ -7788,6 +7940,7 @@ function syncEventsMapWithSelection() {
     addRouteButtonsToPopup(content, e);
     m.bindPopup(content);
     m.on('popupopen', () => populateEventMedia(content, e));
+    bindUncertaintyCircle(m, e);
     bounds.push([lat, lng]);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
@@ -7807,7 +7960,7 @@ function renderTypeTableRows(data) {
   tb.innerHTML = '';
   
   if (data.length === 0) {
-    tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">${t('noRecordsFound')}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);">${t('noRecordsFound')}</td></tr>`;
     return;
   }
   
@@ -7829,7 +7982,7 @@ function renderTypeTableRows(data) {
     const goodText = (t.public === true || t.public === 'true' || t.public === 1) ? window.t('beneficial') : window.t('notBeneficial');
     
     const updateBtn = canUpdate 
-      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" style="margin-right:4px;">${window.t('update')}</button>`
+      ? `<button class="btn ghost" data-update-type="${t.event_type_id}" data-type-name="${escapeHtml(t.event_type_name)}" data-type-translation="${escapeHtml(t.event_type_name_translations || '')}" data-type-public="${t.public === true || t.public === 'true' || t.public === 1 ? 'true' : 'false'}" data-type-dup="${t.duplicate_check === true}" data-type-icon="${escapeHtml(t.icon_key || '')}" style="margin-right:4px;">${window.t('update')}</button>`
       : `<button class="btn ghost" disabled title="${window.t('noPermission')}" style="margin-right:4px;">${window.t('update')}</button>`;
     
     const deleteBtn = canDelete 
@@ -7851,6 +8004,7 @@ function renderTypeTableRows(data) {
       <td>${goodText}</td>
       <td>${escapeHtml(t.created_by_name || '-')}</td>
       <td>${escapeHtml(tdText)}</td>
+      <td>${window.t(t.duplicate_check === true ? 'objectKindFixed' : 'objectKindRepeatable')}</td>
       <td>${updateBtn}${deleteBtn}</td>
     `;
     tb.appendChild(tr);
@@ -7882,13 +8036,35 @@ function renderTypeTableRows(data) {
       const currentName = b.getAttribute('data-type-name');
       const currentPublic = b.getAttribute('data-type-public') === 'true';
       const currentTranslation = b.getAttribute('data-type-translation') || '';
-      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation);
+      const currentDup = b.getAttribute('data-type-dup') === 'true';
+      const currentIcon = b.getAttribute('data-type-icon') || '';
+      openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup, currentIcon);
     };
   });
 }
 
 /* ==================== EVENT TYPE UPDATE MODAL ==================== */
-function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation) {
+// Simge seçimi (event_type.icon_key): "Simge yok" + EVENT_ICON_KEYS; '' = simge yok
+function buildIconPicker(id){
+  const box = qs('#' + id);
+  if (!box) return;
+  const option = (key, i18nKey, img) => `
+    <label class="icon-option">
+      <input type="radio" name="${id}" value="${key}"${key ? '' : ' checked'} />
+      ${img}<span data-i18n="${i18nKey}">${escapeHtml(t(i18nKey))}</span>
+    </label>`;
+  box.innerHTML = option('', 'iconNone', '') + Object.entries(EVENT_ICON_KEYS).map(([key, i18nKey]) =>
+    option(key, i18nKey, `<img src="/icons/events/${key}.svg" width="30" height="36" alt="">`)).join('');
+}
+const getPickedIcon = (id) => qs(`#${id} input:checked`)?.value || '';
+function setPickedIcon(id, key){
+  const el = qs(`#${id} input[value="${hasEventIcon(key) ? key : ''}"]`);
+  if (el) el.checked = true;
+}
+buildIconPicker('new-type-icon');
+buildIconPicker('update-type-icon');
+
+function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslation, currentDup, currentIcon) {
   const modal = qs('#update-type-modal');
   const input = qs('#update-type-input');
   // Tür adının İngilizce çevirisi: güncellemede de BOŞ bırakılamaz
@@ -7915,6 +8091,11 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
   const isGood = (currentPublic === true || currentPublic === 'true' || currentPublic === 1);
   if (goodRadioYes) goodRadioYes.checked = isGood;
   if (goodRadioNo) goodRadioNo.checked = !isGood;
+  // Sabit nesne / tekrarlanabilir (event_type.duplicate_check)
+  const dupYes = qs('#update-type-dup-yes'), dupNo = qs('#update-type-dup-no');
+  if (dupYes) dupYes.checked = !!currentDup;
+  if (dupNo) dupNo.checked = !currentDup;
+  setPickedIcon('update-type-icon', currentIcon);
   showModal(modal);
 
   const newSaveBtn = saveBtn.cloneNode(true);
@@ -7926,6 +8107,8 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     const newName = input.value.trim();
     const newTranslation = trInput ? trInput.value.trim() : currentTranslation;
     const newGood = goodRadioYes ? goodRadioYes.checked : false;
+    const newDup = dupYes ? dupYes.checked : !!currentDup;
+    const newIcon = getPickedIcon('update-type-icon');
     
     if (!newName) {
       input.classList.add('input-error');
@@ -7940,7 +8123,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
     
     const goodChanged = (newGood !== (currentPublic === true || currentPublic === 'true' || currentPublic === 1));
     
-    if (newName === currentName && newTranslation === currentTranslation && !goodChanged) {
+    if (newName === currentName && newTranslation === currentTranslation && !goodChanged && newDup === !!currentDup && newIcon === (currentIcon || '')) {
       toast(t('noChanges'), 'error');
       closeModal(modal);
       return;
@@ -7951,7 +8134,7 @@ function openUpdateTypeModal(typeId, currentName, currentPublic, currentTranslat
       const resp = await fetch('/api/admin/event_type/' + typeId, {
         method: 'PATCH',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood})
+        body: JSON.stringify({event_type_name: newName, event_type_name_translations: newTranslation, "public": newGood, duplicate_check: newDup, icon_key: newIcon || null})
       });
       const data = await resp.json().catch(() => ({}));
       
@@ -8282,6 +8465,7 @@ async function loadOlayTypes() {
         // Dil değişince seçenek metni yeniden yazılabilsin diye özgün ad + çeviri saklanır
         opt.dataset.nameOrig = o.event_type_name || '';
         opt.dataset.nameEn = o.event_type_name_translations || '';
+        if (o.duplicate_check === true) opt.dataset.duplicateCheck = 'true';   // sabit nesne
         const isTd = isTdOf(o);
         if (isTd) {
           // Time-dependent event types: shown in a distinct color with a small clock logo.
@@ -9813,6 +9997,7 @@ function initTabs() {
           renderTable(tableKey);
         }
       } catch {}
+      if (targetTab === 'duplicates-tab') loadDuplicatePairs();
       if (targetTab === 'companies-tab') { try { loadCompanies(); } catch {} }
       if (targetTab === 'newsletter-tab') { try { loadNewsletters(); } catch {} }
     });
@@ -9893,7 +10078,7 @@ qs('#btn-add-type')?.addEventListener('click', async () => {
     }
 
     // No errors → first ask for the English translation, then the time-dependent wizard.
-    __tdFlow = { name, translation: '', isPublic: good, timeDependent: false, returnModal: null };
+    __tdFlow = { name, translation: '', isPublic: good, duplicateCheck: !!qs('#new-type-dup-yes')?.checked, iconKey: getPickedIcon('new-type-icon'), timeDependent: false, returnModal: null };
     openTrStepModal();
   } catch (e) {
     console.error('Type validate error:', e);
@@ -10110,6 +10295,8 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     event_type_name: __tdFlow.name,
     event_type_name_translations: __tdFlow.translation,
     "public": __tdFlow.isPublic,
+    duplicate_check: !!__tdFlow.duplicateCheck,
+    icon_key: __tdFlow.iconKey || null,
     time_dependent: !!timeDependent,
     valid_time: timeDependent ? validTimeDays : null
   };
@@ -10134,6 +10321,9 @@ async function finalizeEventTypeCreate(timeDependent, validTimeDays) {
     const goodNo = qs('#new-type-good-no');
     if (goodYes) goodYes.checked = true;
     if (goodNo) goodNo.checked = false;
+    const dupNo = qs('#new-type-dup-no');
+    if (dupNo) dupNo.checked = true;   // varsayılan: tekrarlanabilir
+    setPickedIcon('new-type-icon', '');
 
     closeAllTdModals();
     // Show the success popup immediately (blue) so it is not lost behind reloads.
@@ -11599,6 +11789,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
     </div>
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
+    ${locationAccuracyHtml(evt)}
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && evt.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(evt.updated_by_name)}(${escapeHtml(evt.updated_by_role_name || '')})</div>` : ''}
@@ -11750,6 +11941,7 @@ async function loadExistingEvents(opts = {}) {
         </div>
         ${turHtml}
         <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
+        ${locationAccuracyHtml(e2)}
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
         ${!publicMode && e2.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e2.updated_by_name)}(${escapeHtml(e2.updated_by_role_name || '')})</div>` : ''}
@@ -11796,6 +11988,7 @@ async function loadExistingEvents(opts = {}) {
       m.on('popupopen', () => {
       recreatePopupContent(e2, m);
       });
+      bindUncertaintyCircle(m, e2);
     });
 
     try { 
@@ -11817,6 +12010,7 @@ async function loadExistingEvents(opts = {}) {
 
 function beginEdit(evt){
   editingEventId = evt.event_id;
+  __locMeta = null;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
   const lat = qs('#lat');
@@ -11893,6 +12087,7 @@ function beginEdit(evt){
 
 function resetEdit(){
   editingEventId = null;
+  __locMeta = null;
   hide(qs('#edit-hint')); 
   hide(qs('#cancel-edit-btn')); 
   const eid = qs('#edit-id'); 
@@ -11944,6 +12139,102 @@ function resetEdit(){
   document.querySelectorAll('.header-back-btn, .card-back-btn').forEach(btn => btn.remove());
 }
 
+/* ==================== TEKRAR KAYIT TESPİTİ ==================== */
+
+// Kayıt özeti kartı: fotoğraf, açıklama, mesafe (varsa), doğruluk, ekleyen ve tarih
+function dupRecordHtml(rec, buttonHtml = ''){
+  const photo = (rec.photo_urls || [])[0];
+  return `<div class="dup-card">
+    ${photo ? `<img src="${escapeHtml(normalizeUploadUrl(photo))}" alt="${t('photo')}" />` : ''}
+    <div class="dup-info">
+      <div><b>#${rec.event_id}</b> ${escapeHtml(rec.description || '')}</div>
+      ${rec.distance_m != null ? `<div>${t('dupDistance', { m: rec.distance_m })}</div>` : ''}
+      ${locationAccuracyHtml(rec)}
+      <div>${escapeHtml(rec.created_by_name || '-')} · ${escapeHtml(formatDate(rec.created_at))}</div>
+    </div>
+    ${buttonHtml}
+  </div>`;
+}
+
+// Kullanıcıya sorar. Sonuç: seçilen event_id ("Aynı") | 'different' ("Farklı") | null (vazgeçildi)
+function askSameOrDifferent(candidates){
+  return new Promise(resolve => {
+    const modal = qs('#dup-modal'), list = qs('#dup-candidates');
+    const done = (answer) => { closeModal(modal); resolve(answer); };
+    list.innerHTML = candidates.map(c =>
+      dupRecordHtml(c, `<button type="button" class="btn primary" data-dup-same="${c.event_id}">${t('dupSame')}</button>`)).join('');
+    list.querySelectorAll('[data-dup-same]').forEach(b => { b.onclick = () => done(Number(b.dataset.dupSame)); });
+    qs('#dup-different').onclick = () => done('different');
+    qs('#dup-cancel').onclick = () => done(null);
+    showModal(modal);
+  });
+}
+
+// Yeni kayıt gönderilmeden önce çalışır. Kontrol yapılamazsa kayıt ENGELLENMEZ ('different' döner).
+async function checkDuplicatesBeforeSubmit(payload){
+  const opt = qs('#event_type')?.selectedOptions?.[0];
+  if (opt?.dataset.duplicateCheck !== 'true') return 'different';   // tekrarlanabilir tür: kontrol yok
+  try {
+    const { event_type, latitude, longitude, location_source, location_accuracy } = payload;
+    const r = await fetch('/api/duplicates/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type, latitude, longitude, location_source, location_accuracy })
+    });
+    const d = await r.json();
+    if (d.status === 'uncertain') toast(t('dupUncertain'), 'info', 6000);
+    if (d.status === 'suspect') return await askSameOrDifferent(d.candidates);
+  } catch (e) {
+    console.warn('[duplicates] check failed:', e);
+  }
+  return 'different';
+}
+
+// Supervisor: şüpheli çiftler listesi
+async function loadDuplicatePairs(){
+  const box = qs('#dup-pairs');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/admin/duplicates');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || r.status);
+    box.innerHTML = d.pairs.length ? '' : `<p style="color:var(--muted);">${t('noRecordsFound')}</p>`;
+    d.pairs.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'dup-pair';
+      el.innerHTML = `<b>${escapeHtml(etName(p))}</b> — ${t('dupPairDistance', { d: p.distance_m, limit: p.threshold_m })}
+        <div class="dup-pair-cards">${dupRecordHtml(p.a)}${dupRecordHtml(p.b)}</div>
+        <button type="button" class="btn primary" data-decision="merged">${t('dupMerge')}</button>
+        <button type="button" class="btn ghost" data-decision="rejected">${t('dupReject')}</button>`;
+      el.querySelectorAll('[data-decision]').forEach(b => { b.onclick = () => reviewDuplicatePair(p, b.dataset.decision, el); });
+      box.appendChild(el);
+    });
+  } catch (e) {
+    box.textContent = t('operationError') + ': ' + e.message;
+  }
+}
+
+async function reviewDuplicatePair(pair, decision, el){
+  if (decision === 'merged' && !confirm(t('dupMergeConfirm', { keep: pair.a.event_id, drop: pair.b.event_id }))) return;
+  const btns = el.querySelectorAll('button');
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const r = await fetch('/api/admin/duplicates/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_id_a: pair.a.event_id, event_id_b: pair.b.event_id, decision })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || d.error || r.status);
+    toast(t(decision === 'merged' ? 'dupMerged' : 'dupRejected'), 'success');
+    await loadDuplicatePairs();
+    if (decision === 'merged') await Promise.all([loadExistingEvents(), refreshAdminEvents()]);
+  } catch (e) {
+    toast(t('operationError') + ': ' + e.message, 'error', 4000);
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
 async function submitOlay(){
   const errEl = qs('#error-message'); 
   clearError(errEl);
@@ -11962,6 +12253,11 @@ async function submitOlay(){
     photo_urls: Array.isArray(photoUrls) ? photoUrls : (photoUrls ? [photoUrls] : []),
     video_urls: Array.isArray(videoUrls) ? videoUrls : (videoUrls ? [videoUrls] : []),
   };
+
+  // Konumun kaynağı ve doğruluğu (güncellemede konum değişmediyse sunucu bunları yok sayar)
+  const locMeta = locationMetaFor(payload.latitude, payload.longitude);
+  payload.location_source = locMeta.source;
+  payload.location_accuracy = locMeta.accuracy;
 
   // restrictGNSS=true ve YENİ gönderi:
   //   - fotoğraf çekildiyse FOTOĞRAFIN ÇEKİLDİĞİ ANDAKİ yön gönderilir (enlem/boylam da o
@@ -12011,7 +12307,10 @@ async function submitOlay(){
       if (!r.ok) throw new Error(d.message || d.error || r.status);
       toast(t('eventUpdated', {id: editedEventId}), 'success');
     } else {
-      r = await fetch('/api/submit_olay', { 
+      const answer = await checkDuplicatesBeforeSubmit(payload);
+      if (answer === null) return;                       // vazgeçildi: form açık kalır
+      const isSame = answer !== 'different';
+      r = await fetch(isSame ? `/api/event/${answer}/measurement` : '/api/submit_olay', { 
         method:'POST', 
         headers:{'Content-Type':'application/json'}, 
         body:JSON.stringify(payload) 
@@ -12025,7 +12324,8 @@ async function submitOlay(){
         }
         throw new Error(d.message || d.error || r.status);
       }
-      toast(t('eventAdded', {id: d.event_id}), 'success');
+      toast(t(isSame ? 'dupMeasurementAdded' : 'eventAdded', {id: d.event_id}), 'success');
+      if (isSame) { payload.latitude = d.latitude; payload.longitude = d.longitude; }   // haritada mevcut kayda git
       __gpsAddDirection = null;   // yön bu gönderiye kaydedildi; sonrakinde yeniden alınır
       clearPhotoShots();
     }
@@ -12126,7 +12426,8 @@ function geoFindMeStart() {
   requestOrientationFromGesture();
   navigator.geolocation.getCurrentPosition(
     (position) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);
       captureGpsAddDirection();   // konum butonuyla eklenen gönderinin yönü
       const latEl = qs('#lat');
       const lngEl = qs('#lng');
@@ -12170,7 +12471,8 @@ function geoFindMeWithPolygonFlow() {
   requestOrientationFromGesture();
   navigator.geolocation.getCurrentPosition(
     (position) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);
       // Konum alındığı andaki yön (koninin baktığı yön) bu gönderinin yönü olarak saklanır
       captureGpsAddDirection();
 
@@ -12870,6 +13172,7 @@ function startLiveLocation(){
   liveWatchId = navigator.geolocation.watchPosition(
     (position) => {
       const { latitude, longitude, accuracy } = position.coords;
+      setLocationMeta(latitude, longitude, 'gps', accuracy);   // forma yazılan ölçümün doğruluğu
 
       const latEl = qs('#lat');
       const lngEl = qs('#lng');
@@ -13144,7 +13447,7 @@ function photoShotEnabled(){
 // Fotoğraf çekildiği AN çağrılır: yön hemen okunur, konum hemen istenir.
 function beginPhotoShot(){
   if (!photoShotEnabled()) return null;
-  const shot = { dir: currentHeadingDeg(), lat: null, lng: null };
+  const shot = { dir: currentHeadingDeg(), lat: null, lng: null, accuracy: null };
   shot.ready = new Promise((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(shot); } };
@@ -13153,8 +13456,9 @@ function beginPhotoShot(){
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (done) return;
-          const { latitude, longitude } = pos.coords;
-          if (Number.isFinite(latitude) && Number.isFinite(longitude)) { shot.lat = latitude; shot.lng = longitude; }
+          const { latitude, longitude, accuracy } = pos.coords;
+          // Doğruluk, konumla AYNI ölçümden alınır
+          if (Number.isFinite(latitude) && Number.isFinite(longitude)) { shot.lat = latitude; shot.lng = longitude; shot.accuracy = accuracy; }
           finish();
         },
         () => finish(),
@@ -13171,7 +13475,7 @@ async function applyPhotoShot(url, shot){
   if (!shot || !url) return;
   try { await shot.ready; } catch {}
   if (!photoShotEnabled() || !(photoUrls || []).includes(url)) return;
-  __photoShots.set(url, { dir: shot.dir, lat: shot.lat, lng: shot.lng });
+  __photoShots.set(url, { dir: shot.dir, lat: shot.lat, lng: shot.lng, accuracy: shot.accuracy });
   if (refreshPhotoShotLocation()) toast(t('photoShotApplied'), 'success', 2500);
 }
 
@@ -13211,13 +13515,18 @@ function refreshPhotoShotLocation(){
   if (sh && Number.isFinite(sh.lat) && Number.isFinite(sh.lng)) {
     if (!__gpsAddLatLng) {
       const la = parseFloat(qs('#lat')?.value), ln = parseFloat(qs('#lng')?.value);
-      if (Number.isFinite(la) && Number.isFinite(ln)) __gpsAddLatLng = { lat: la, lng: ln };
+      if (Number.isFinite(la) && Number.isFinite(ln)) __gpsAddLatLng = { lat: la, lng: ln, ...locationMetaFor(la, ln) };
     }
     _setFormLatLng(sh.lat, sh.lng);
+    setLocationMeta(sh.lat, sh.lng, 'gps', sh.accuracy);
     return true;
   }
   // Fotoğraf yok ya da çekim anında konum alınamadı → konum butonuyla alınan konum geçerli
-  if (__gpsAddLatLng) _setFormLatLng(__gpsAddLatLng.lat, __gpsAddLatLng.lng);
+  if (__gpsAddLatLng) {
+    const g = __gpsAddLatLng;
+    _setFormLatLng(g.lat, g.lng);
+    setLocationMeta(g.lat, g.lng, g.source, g.accuracy);
+  }
   return false;
 }
 
@@ -14673,6 +14982,7 @@ function attachMapClickForLoggedIn(){
    Haritaya tıklama ve (aggregation layer + restrictGNSS=false iken) grid sorusundaki
    "Yeni kayıt eklemek ister misiniz? ✓" aynı akışı kullanır. */
 function startAddAtPoint(lat, lng){
+    setLocationMeta(lat, lng, 'manual');
     if (liveMarker) { try { map.removeLayer(liveMarker); } catch {} ; liveMarker = null; }
     if (liveAccuracyCircle) { try { map.removeLayer(liveAccuracyCircle); } catch {} ; liveAccuracyCircle = null; }
     const latlng = L.latLng(lat, lng);
@@ -15352,7 +15662,7 @@ async function changeLanguage(lang) {
     // Safety net: after all async ops AND the 80ms resetAllTableFilters timeout,
     // do a final re-sync of events map markers + layer panel language.
     // This catches any race conditions between wrappedSetLanguage timeout,
-    // async API calls, and markerCluster chunked rendering.
+    // and async API calls.
     setTimeout(() => {
       try {
         // Re-sync events map markers
@@ -15752,13 +16062,14 @@ function updateTableHeaders() {
   if (typeHeaders) {
     const headers = typeHeaders.querySelectorAll('th');
     
-    // Sütunlar: Tür adı | Tür adı çevirisi (EN) | Public/Private | Ekleyen | Zamana bağlı | İşlemler
+    // Sütunlar: Tür adı | Tür adı çevirisi (EN) | Public/Private | Ekleyen | Zamana bağlı | Nesne türü | İşlemler
     rebuildHeader(headers[0], t('typeName'), true);
     rebuildHeader(headers[1], t('typeNameTranslation'), true);
     rebuildHeader(headers[2], t('publicPrivate'), true);
     rebuildHeader(headers[3], t('addedBy'), true);
     rebuildHeader(headers[4], t('timeDependentColumn'), true);
-    rebuildHeader(headers[5], t('actions'), false);
+    rebuildHeader(headers[5], t('objectKindColumn'), false);
+    rebuildHeader(headers[6], t('actions'), false);
   }
   
   // Users Table
@@ -16409,13 +16720,6 @@ function pfEnsureMap(){
   // Harita üzerinde kendi +/- zoom kontrolü OLMAYACAK (zoomControl: false)
   __pf.map = L.map(el, { zoomControl: false, worldCopyJump: false });
   // ÖNEMLİ SIRALAMA: görünüm (center/zoom) HER ZAMAN katmanlardan ÖNCE kurulmalı.
-  // MarkerClusterGroup.onAdd(), eklendiği anda `map._zoom` ve `map.getBounds()`
-  // değerlerini okuyup kendi iç durumunu (`_zoom`, `_currentShownBounds`) kurar.
-  // setView() henüz çağrılmamışsa `map._zoom` UNDEFINED olur; cluster `_zoom = NaN`
-  // ve geçersiz bir görünüm sınırı ile başlar. Bu durumda sonradan eklenen her
-  // marker "görünür alanın dışında" sayılıp HİÇ çizilmez — profil haritasının ilk
-  // açılışta BOŞ gelmesinin, geri dönüp tekrar açınca (harita artık kurulu olduğu
-  // için) dolu gelmesinin kök nedeni tam olarak budur.
   __pf.map.setView([39.0, 35.0], 5);
   __pf.tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors', noWrap: true
@@ -16426,7 +16730,7 @@ function pfEnsureMap(){
     __pf.tileLayer._isValidTile = function(){ return false; };
   }
   __pf.tileLayer.addTo(__pf.map);
-  // Kullanıcı girişindeki gibi clustering katmanı
+  // Kullanıcı girişindeki gibi işaret katmanı
   __pf.markersLayer = makeMarkersLayer().addTo(__pf.map);
   try { pfApplyBoundary(__pf.map); } catch (e) { console.warn('pfApplyBoundary', e); }
   return __pf.map;
@@ -16712,17 +17016,14 @@ function pfOpenMap(focusEventId){
   const m = pfEnsureMap();
   if (!m) return;
 
-  // Konteyner AZ ÖNCE görünür oldu. Leaflet'in boyutu ölçmesi ŞART: MarkerClusterGroup
-  // eklenen her marker için "şu anki görünür alanın içinde mi?" kontrolü yapar ve
-  // dışarıda sandıklarını hiç çizmez. Boyut 0 / eski iken eklenen markerlar bu yüzden
-  // ilk açılışta görünmüyordu.
+  // Konteyner AZ ÖNCE görünür oldu; Leaflet güncel boyutu ölçmeli.
   try { m.invalidateSize(); } catch {}
 
   // Haritaya geçildiğinde tablodaki kırmızı vurgu temizlenir; vurgu YALNIZCA marker
   // pop-up'ındaki harita logosundan tabloya geçişte (pfGotoTableForEvent) yeniden kurulur.
   __pf.highlightId = null;
 
-  // Markerları (yeniden) çiz — kullanıcı girişindeki cluster katmanına ekle
+  // Markerları (yeniden) çiz — kullanıcı girişindeki gibi işaret katmanına ekle
   try { if (__pf.markersLayer) __pf.markersLayer.clearLayers(); } catch {}
   __pf.markers = {};
 
@@ -16738,47 +17039,30 @@ function pfOpenMap(focusEventId){
     const mk = markerFor(p);
     mk.bindPopup('<div></div>');
     mk.on('popupopen', () => pfPopupOnOpen(p, mk));
+    bindUncertaintyCircle(mk, p);
     if (__pf.markersLayer) __pf.markersLayer.addLayer(mk); else mk.addTo(m);
     __pf.markers[p.event_id] = mk;
     pts.push([lat, lng]);
   });
   window.FORCE_BLUE_MARKERS = _savedForceBlue;
 
-  // Cluster katmanını, görünüm kesinleştikten SONRA baştan kurar. onAdd() sırasında
-  // cluster kendi `_zoom` ve `_currentShownBounds` değerlerini GÜNCEL haritadan
-  // yeniden hesaplar ve tüm markerları yeniden yerleştirir. Bu, "markerlar ilk
-  // açılışta görünmüyor" durumuna karşı kesin güvencedir (yeniden indirme/istek yok).
-  const resyncClusters = () => {
-    try {
-      const cl = __pf.markersLayer;
-      if (!cl || !m.hasLayer(cl)) return;
-      m.removeLayer(cl);
-      m.addLayer(cl);
-    } catch (e) { console.warn('pf cluster resync', e); }
-  };
-
   const applyView = () => {
     if (focusEventId != null && __pf.markers[focusEventId]){
       const mk = __pf.markers[focusEventId];
       const openIt = () => { try { mk.openPopup(); } catch {} };
-      if (__pf.markersLayer && typeof __pf.markersLayer.zoomToShowLayer === 'function'){
-        __pf.markersLayer.zoomToShowLayer(mk, openIt);
-      } else {
-        m.setView(mk.getLatLng(), 15, { animate: false });
-        openIt();
-      }
+      m.setView(mk.getLatLng(), 15, { animate: false });
+      openIt();
     } else if (pts.length){
       try { m.fitBounds(L.latLngBounds(pts).pad(0.2)); } catch { m.setView(pts[0], 12); }
     }
   };
 
-  // Boyutu düzelt, görünümü kur, cluster'ı tazele
+  // Boyutu düzelt, görünümü kur
   setTimeout(() => {
     try { m.invalidateSize(); } catch {}
     // Boyut kesinleşti → zoom/pan sınırlarını GÜNCEL boyuta göre yeniden hesapla.
     try { pfRefreshZoomLimits(m); } catch (e) {}
     applyView();
-    resyncClusters();
     // Profil haritası GİZLİ bir konteynerde oluşturuluyor; görünür olduğunda gerçek
     // boyutuna kavuşur. Ana haritadakiyle AYNI eksik-hücre tamamlama turlarını burada
     // da çalıştırıyoruz ki sınır içindeki hiçbir bölge beyaz kalmasın.
@@ -16790,7 +17074,6 @@ function pfOpenMap(focusEventId){
     setTimeout(() => {
       try { m.invalidateSize(); } catch {}
       try { pfRefreshZoomLimits(m); } catch (e) {}
-      resyncClusters();
     }, 400);
   }, 60);
 }
@@ -17809,6 +18092,7 @@ function initProfileOverlay(){
       sortEventTypePickerOptions(qs('#event_type'));
     } catch {}
     try { if (map && markersLayer) rebuildEventTypeLayerPanel(map); } catch {}
+    if (qs('#duplicates-tab')?.classList.contains('active')) loadDuplicatePairs();
     try { if (typeof fillBufferTypeFilter === 'function' && qs('#buffer-type-filter')) fillBufferTypeFilter(); } catch {}
     try {
       const ov = pfEl('profile-overlay');

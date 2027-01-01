@@ -1,0 +1,84 @@
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: ci-only
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create a CI-only .env
+        run: |
+          sed -e "s/^EMAIL_ENCRYPTION_KEY=.*/EMAIL_ENCRYPTION_KEY=$(openssl rand -hex 32)/" .env.example > .env
+      - name: Build the image and start it with PostGIS
+        env:
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: docker compose -f docker-compose.app.yml up -d --build --wait --wait-timeout 180
+      - name: Check that the application answers and the tables exist
+        run: |
+          curl --fail --silent --show-error http://localhost:3000/api/config > /dev/null
+          curl --fail --silent --show-error http://localhost:3000/ | grep -q "<title>"
+          docker compose -f docker-compose.app.yml exec -T db psql -U dide -d dide_db -c "SELECT count(*) FROM event_measurement"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.app.yml logs
+      - name: Publish the image to GitHub Container Registry
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IMAGE="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag dide-app "$IMAGE:$GITHUB_SHA"
+          docker tag dide-app "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    needs: docker
+    if: github.event_name == 'push' && (github.ref_name == 'main' || startsWith(github.ref_name, '2210674007'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Render deployment
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL is not set, deployment skipped"
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$HOOK" > /dev/null
