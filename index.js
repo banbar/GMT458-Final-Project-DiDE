@@ -692,6 +692,7 @@ ensureDbConnectionWithRetry()
     } catch (e) {
       // ignore
     }
+    restoreMissingUploads().catch((e) => console.warn('[UPLOADS] restore error:', e.message));
     try { await initBoundary(); } catch (e) { console.warn('[BOUNDARY] init error:', e.message); }
     // HIZ: mekânsal indeksler (GIST) + grid önbelleğini arka planda ısıt
     try { await ensureAggSpatialIndexes(); } catch (e) { console.warn('[GRID] index error:', e.message); }
@@ -953,12 +954,46 @@ const upload = multer({
   },
 });
 
-app.get(/^\/uploads\/(.+)$/, (req, res) => {
+/* Fotoğraflar diske ek olarak veritabanında da (upload_file) tutulur: kalıcı diski olmayan
+   sunucularda (ör. Render ücretsiz plan) yeniden başlatmada silinen dosya buradan geri yazılır. */
+async function storeUploads(urls) {
+  for (const u of urls) {
+    const name = path.basename(u);
+    try {
+      const data = await fs.promises.readFile(path.join(UPLOAD_DIR, name));
+      await pool.query(`INSERT INTO public.upload_file (name, data) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING`, [name, data]);
+    } catch (e) {
+      console.error('[UPLOADS] photo is on disk only, database copy failed:', name, e.message);
+    }
+  }
+}
+async function restoreUpload(name) {
+  if (name !== path.basename(name)) return;
+  const { rows } = await pool.query(`SELECT data FROM public.upload_file WHERE name = $1`, [name]);
+  if (!rows.length) return;
+  // Önce geçici dosya: aynı anda gelen başka bir istek yarım dosyayı okumasın
+  const abs = path.join(UPLOAD_DIR, name);
+  const tmp = `${abs}.${crypto.randomUUID()}.tmp`;
+  await fs.promises.writeFile(tmp, rows[0].data);
+  await fs.promises.rename(tmp, abs);
+}
+// Açılışta eksik dosyalar tek tek geri yazılır (ZIP dışa aktarımları dosyaları diskten okur)
+async function restoreMissingUploads() {
+  const { rows } = await pool.query(`SELECT name FROM public.upload_file`);
+  for (const { name } of rows) {
+    if (!fs.existsSync(path.join(UPLOAD_DIR, name))) await restoreUpload(name);
+  }
+}
+
+app.get(/^\/uploads\/(.+)$/, async (req, res) => {
   const rest = req.params[0] || '';
   const rel = path.posix.join('uploads', rest).replace(/^\/+/, ''); // uploads/...
   const abs = path.join(PUBLIC_DIR, rel);
   if (!abs.startsWith(UPLOAD_DIR)) {
     return res.status(403).end();
+  }
+  if (!fs.existsSync(abs)) {
+    try { await restoreUpload(rest); } catch (e) { console.error('[UPLOADS] restore error:', e.message); }
   }
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
     return res.status(404).end();
@@ -2692,6 +2727,7 @@ function saveDataUrlToUploads(dataUrl, kind /* 'photo'|'video' */) {
   const fname = `${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`;
   const fp = path.join(UPLOAD_DIR, fname);
   fs.writeFileSync(fp, buf);
+  if (kind === 'photo') storeUploads([fname]);
   return `/uploads/${fname}`;
 }
 
@@ -3634,6 +3670,14 @@ async function ensureDbSqlHelpers() {
       reviewed_at      timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (event_id_a, event_id_b),
       CHECK (event_id_a < event_id_b)
+    )`);
+
+  // Yüklenen fotoğrafların veritabanı kopyası (bkz. storeUploads)
+  await run('create upload_file', `
+    CREATE TABLE IF NOT EXISTS public.upload_file (
+      name       text PRIMARY KEY,
+      data       bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
     )`);
 
   // Eski event.agreed_ids verisini agrees tablosuna taşı ve sütunu SİL (tek seferlik, idempotent).
@@ -9033,10 +9077,11 @@ app.post('/api/company/order', requireAuth, requireAnyRole(['company']), async (
 });
 
 /* ===================== Upload Uçları ===================== */
-app.post('/api/upload/photo', requireAuth, upload.array('files', 10), (req, res) => {
+app.post('/api/upload/photo', requireAuth, upload.array('files', 10), async (req, res) => {
   try {
     if (req.files && req.files.length) {
       const urls = (req.files || []).map((f) => `/uploads/${path.basename(f.path)}`);
+      await storeUploads(urls);
       return res.json({ ok: true, urls, url: urls[0] || null });
     }
     if (req.is('application/json') && req.body && req.body.dataUrl) {

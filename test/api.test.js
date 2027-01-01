@@ -82,6 +82,25 @@ test.after(async () => {
   await db?.end();
 });
 
+test('an uploaded photo missing on the disk is restored from the database', async () => {
+  const data = Buffer.from('89504e470d0a1a0a', 'hex');
+  const form = new FormData();
+  form.append('files', new Blob([data], { type: 'image/png' }), 'a.png');
+  const r = await fetch(BASE + '/api/upload/photo', { method: 'POST', headers: { Authorization: USER }, body: form });
+  assert.equal(r.status, 200);
+  const { url } = await r.json();
+  const file = path.join(ROOT, 'public', url);
+  try {
+    fs.unlinkSync(file);                                // what a restart does on a server without a persistent disk
+    const photo = await fetch(BASE + url);
+    assert.equal(photo.status, 200);
+    assert.deepEqual(Buffer.from(await photo.arrayBuffer()), data);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+  assert.equal((await fetch(BASE + '/uploads/none.png')).status, 404);
+});
+
 test('geometry and geography indexes both exist', async () => {
   let rows = [];
   for (let i = 0; i < 50 && rows.length < 2; i++) {      // created in the background after start-up

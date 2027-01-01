@@ -141,6 +141,13 @@ CREATE TABLE IF NOT EXISTS public.event_duplicate_review (
   CHECK (event_id_a < event_id_b)
 );
 
+-- 1.7) upload_file (database copy of uploaded photos; files missing on the disk are restored from it)
+CREATE TABLE IF NOT EXISTS public.upload_file (
+  name       text PRIMARY KEY,
+  data       bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 2) Indexes
 -- distance queries in metres use geom::geography; an index on geom alone is not used by them
 CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography));

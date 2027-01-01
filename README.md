@@ -174,7 +174,7 @@ The application is online at <https://dide-gmt458.onrender.com>. On the free pla
 5. Add a supervisor and a user with your own passwords ([manual SQL](#adding-supervisors-and-users)). The registration form needs an SMTP server, which is not configured here.
 6. Copy the service's deploy hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
 
-On the free plan, uploaded photos are lost when the service restarts because it has no persistent disk.
+The free plan has no persistent disk, so files written by the service are lost when it restarts. Uploaded photos are therefore also saved in the database (table `upload_file`) and restored from there. Videos are not, because the free database is limited to 1 GB.
 
 The records on the site whose description starts with "Örnek kayıt" are examples, not real reports.
 
