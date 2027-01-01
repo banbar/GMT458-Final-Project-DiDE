@@ -1,5 +1,6 @@
 # GMT 458 – Web GIS Final Assignment: Security Hardening & DevSecOps Extension for DiDE
 
+> **Name, Surname:** `Mervan Özgönül`  
 > **Student ID:** `2210674022`  
 > **Branch:** `2210674022-security-hardening`  
 > **Upstream Repository:** [banbar/GMT458-Final-Project-DiDE](https://github.com/banbar/GMT458-Final-Project-DiDE)  
