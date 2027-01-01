@@ -69,13 +69,25 @@ A full static and behavioral audit of `index.js` (8,700+ lines) uncovered **7 co
 
 ### Automated Security Regression Verification (`npm test`)
 
-All controls are verified automatically via Node's built-in test runner (`tests/security.test.js`):
-- **Suite A (5/5 pass):** Rejects fake `.png` containing `<script>`, rejects `.svg` XSS, rejects >10 MB uploads (`413`), re-encodes valid PNG via `sharp` and verifies appended polyglot script is completely stripped, forces `sandbox` + `attachment` headers for legacy `.svg`/`.html`.
-- **Suite B (3/3 pass):** Validates WGS84 bounds & rejects SQLi payloads in coordinates, enforces strong `JWT_SECRET`, validates safe CORS behavior.
-- **Suite C (2/2 pass):** Verifies Helmet headers (`CSP`, `nosniff`, `SAMEORIGIN`, `Referrer-Policy`, no `X-Powered-By`) and HTTP `429 Too Many Requests` rate limiting.
-- **Suite D (3/3 pass):** Verifies IDOR protection on event deletion and GeoJSON export across `expert`, `solver`, `supervisor`, and `company` roles.
+Every security fix was verified with automated attack-simulation tests in [tests/security.test.js](tests/security.test.js) (executed both locally and on every push in GitHub Actions):
 
-**Result:** `13/13 passing, 0 failing` (run locally and automatically on every GitHub Actions push).
+| Test Suite | Attack / Verification Scenario | Expected Behavior | Result |
+| :--- | :--- | :--- | :---: |
+| **A. File Upload** | Upload fake `.png` containing `<script>alert("xss")</script>` | Rejected via magic-byte check (`400`) | **PASS** |
+| **A. File Upload** | Upload `.svg` with `onload="alert(1)"` XSS payload | Rejected (`400`) | **PASS** |
+| **A. File Upload** | Upload image larger than 10 MB (`MAX_PHOTO_BYTES`) | Rejected (`413`) | **PASS** |
+| **A. File Upload** | Upload valid PNG with appended polyglot `<script>` payload | Re-encoded via `sharp`; script & EXIF completely stripped | **PASS** |
+| **A. File Upload** | Request legacy `.svg`/`.html` from `/uploads/` | Forced `attachment` + `nosniff` + `sandbox` CSP | **PASS** |
+| **B. SQL & Config** | Submit invalid / SQLi coordinates (`91`, `-181`, `DROP TABLE`) | Rejected by `isValidCoordinate()` | **PASS** |
+| **B. SQL & Config** | Startup with empty or weak `JWT_SECRET` (<16 chars) | Rejected by `validateJwtSecret()` | **PASS** |
+| **B. SQL & Config** | Request from unauthorized Origin or empty `CORS_ORIGIN` | Blocked (`403`) without server crash | **PASS** |
+| **C. Headers & DoS** | Inspect HTTP response headers on `/health` | `CSP` (`object-src 'none'`), `nosniff`, `SAMEORIGIN`, no `X-Powered-By` | **PASS** |
+| **C. Headers & DoS** | Repeated `POST /api/auth/login` beyond threshold | Throttled with HTTP `429 Too Many Requests` | **PASS** |
+| **D. RBAC / IDOR** | Expert B tries to `DELETE` Expert A's event | Blocked (`403 Forbidden`) | **PASS** |
+| **D. RBAC / IDOR** | Solver tries to close non-time-dependent event | Blocked (`403`); time-dependent & supervisor allowed | **PASS** |
+| **D. RBAC / IDOR** | Expert requests `POST /api/export/geojson` | Scoped strictly to `ownerOnly: true` (`created_by_id`); supervisor full access | **PASS** |
+
+**Total Verification Result:** `13/13 passing, 0 failing, 0 warnings` (verified locally and in GitHub Actions `DiDE Security CI/CD`).
 
 ---
 
@@ -153,6 +165,8 @@ The CI/CD pipeline ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)) 
 2. **`jmeter-load-test`**: Downloads **Apache JMeter 5.6.3**, starts the hardened DiDE target server, executes `performance/dide-load-test.jmx` (50 concurrent users), and uploads the **JMeter HTML Dashboard** as a downloadable artifact.
 3. **`docker-build-and-publish`**: Builds the `Dockerfile` via Buildx and pushes `ghcr.io/mervanozg/gmt458-final-project-dide:latest` to GitHub Container Registry.
 4. **`deploy`**: Triggers the hosted service webhook (`RENDER_DEPLOY_HOOK_URL`) once all tests, load checks, and Docker builds succeed.
+
+![GitHub Actions CI/CD Successful Runs](images/ss/github-actions-ci-cd.png)
 
 ---
 
