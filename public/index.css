@@ -5625,7 +5625,7 @@ body.supervisor-mode-form #map{
       soluk kalır. Modallerdeki "Vazgeç" gibi hayalet butonlar da aynı dili kullanır. */
 :root.theme-dark #btn-add-type,
 :root.theme-dark .tab-content .btn.ghost,
-:root.theme-dark .modal .btn.ghost{
+:root.theme-dark .modal .btn:not(.primary):not(.danger){
   background: var(--dk-btn-bg, #0b1324) !important;
   color: var(--dk-neon-text, #67e8f9) !important;
   border: 1.5px solid var(--dk-neon, #22d3ee) !important;
