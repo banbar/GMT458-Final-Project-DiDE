@@ -1,0 +1,26 @@
+{
+  "name": "DiDE — Digital Detectives of Environment",
+  "short_name": "DiDE GIS",
+  "description": "Offline-first participatory Web-GIS platform with native OGC API – Features and PostGIS Vector Tiles.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["navigation", "utilities", "education"],
+  "icons": [
+    {
+      "src": "/DiDe-Logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/DiDe-Logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

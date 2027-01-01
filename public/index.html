@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Loading…</title>
   <link id="site-favicon" rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
 
   <!-- Preload icon assets -->
   <link rel="preload" as="image" href="/camera.svg" />
@@ -1356,6 +1359,7 @@
   </script>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
   <script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
   <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
@@ -1444,6 +1448,9 @@
 
   <script src="/i18n/main.js"></script>
   <script src="/app.js"></script>
+  <script src="/js/offline-pwa.js"></script>
+  <script src="/js/ogc-mvt-panel.js"></script>
+  <script src="/js/geofence-panel.js"></script>
   
   <script>
     window.addEventListener('languagechange', function(e) {

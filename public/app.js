@@ -231,6 +231,7 @@ function createOrUpdateMapFromConfig() {
       maxBoundsViscosity: 1.0,
       worldCopyJump: false
     }).setView([lat, lng], zoom);
+    window.__dideMainMap = map;
 
     osmTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:'© OpenStreetMap contributors',

@@ -1,0 +1,66 @@
+# docker-compose.app.yml
+# Full peer-review & instructor stack (DiDE + PostGIS 15):
+#   1) cp .env.example .env   (set PGPASSWORD, JWT_SECRET, EMAIL_ENCRYPTION_KEY)
+#   2) docker compose -f docker-compose.app.yml up --build
+# Opens DiDE at http://localhost:3000 with PostGIS, OGC API - Features (/api/ogc),
+# Swagger UI (/api/docs), PostGIS Vector Tiles (/api/tiles/events/{z}/{x}/{y}.mvt),
+# Geofence Watch Zones (/api/geofences), and Offline-First PWA field sync.
+
+services:
+  postgis:
+    image: postgis/postgis:15-3.4
+    container_name: dide-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - dide_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-dide_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  dide-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/erkocaer2/gmt458-final-project-dide:latest
+    container_name: dide-web
+    restart: unless-stopped
+    depends_on:
+      postgis:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      PGHOST: postgis
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-postgres}
+      PGDATABASE: ${PGDATABASE:-dide_db}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      CASE_STUDY: ${CASE_STUDY:-Hacettepe}
+      DEFAULT_LANG: ${DEFAULT_LANG:-EN}
+      MAP_INITIAL_LAT: ${MAP_INITIAL_LAT:-39.8700}
+      MAP_INITIAL_LNG: ${MAP_INITIAL_LNG:-32.7340}
+      MAP_INITIAL_ZOOM: ${MAP_INITIAL_ZOOM:-15}
+      restrictGNSS: ${restrictGNSS:-false}
+      OPEN_DATA: ${OPEN_DATA:-true}
+      OSRM_AUTOSTART: "false"
+      EVENT_TYPE_VALIDITY_UNITS: ${EVENT_TYPE_VALIDITY_UNITS:-days;months;seconds}
+      AUTO_BOOTSTRAP_DB: "true"
+      AUTO_SEED_DEMO: "true"
+    volumes:
+      - dide_uploads:/app/public/uploads
+
+volumes:
+  dide_pgdata:
+  dide_uploads:
