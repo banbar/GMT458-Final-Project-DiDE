@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -271,7 +270,7 @@ Go to the site and click the **Sign Up** button to create a new user.
 *On localhost (pgAdmin 4):*
 1. Open pgAdmin 4 → select `dide_db` → open the **Query Tool**
 2. Click **File** → **Open File**, navigate to `docs/initial_setup/2_example_experts.sql`, and open it
-3. Click **▶ Execute** to run. This adds 8 test users (default password: `12345Aa`).
+3. Click **▶ Execute** to run. This adds 21 test users (default password: `12345Aa!.`).
 
 *On Ubuntu Server (terminal):*
 ```bash
@@ -326,14 +325,14 @@ Note down the BASE32 code from the output.
 
 ```sql
 INSERT INTO public.users (
-    username, password_hash, role, name, surname, email,
+    username, password_hash, role, name, email,
     email_verified, is_verified, is_active,
     two_factor_secret, two_factor_enabled
 ) VALUES (
     'supervisor_name',
     crypt('StrongPassword123.', gen_salt('bf', 10)),
     'supervisor',
-    'FirstName', 'LastName', 'supervisor@example.com',
+    'FirstName', 'supervisor@example.com',
     TRUE, TRUE, TRUE,
     'GENERATED_BASE32_CODE',
     TRUE
@@ -344,14 +343,14 @@ INSERT INTO public.users (
 ```bash
 sudo -u postgres psql -d dide_db -c "
 INSERT INTO public.users (
-    username, password_hash, role, name, surname, email,
+    username, password_hash, role, name, email,
     email_verified, is_verified, is_active,
     two_factor_secret, two_factor_enabled
 ) VALUES (
     'supervisor_name',
     crypt('StrongPassword123.', gen_salt('bf', 10)),
     'supervisor',
-    'FirstName', 'LastName', 'supervisor@example.com',
+    'FirstName', 'supervisor@example.com',
     TRUE, TRUE, TRUE,
     'GENERATED_BASE32_CODE',
     TRUE
@@ -625,6 +624,3 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4

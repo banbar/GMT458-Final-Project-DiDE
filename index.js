@@ -1734,6 +1734,11 @@ async function ensureAggSpatialIndexes() {
       console.log('[GRID] Spatial index created on event(geom).');
     }
   } catch (e) { console.warn('[GRID] event geom index:', e.message); }
+    // ST_DWithin(geom::geography, ...) cannot use the plain geom index,
+  // so the "nearby records" search needs its own geography index.
+  try {
+    await pool.query(`CREATE INDEX IF NOT EXISTS event_geog_gix ON public.event USING GIST ((geom::geography))`);
+  } catch (e) { console.warn('[GRID] event geography index:', e.message); }
   if (POLYGON_TABLE && POLYGON_PKS.length) {
     try {
       const t = assertSafeIdent(POLYGON_TABLE, 'table');
@@ -4732,6 +4737,74 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
   } catch (e) {
     console.error('GET /api/event_types error:', e);
     res.status(500).json({ error: 'sunucu_hatasi', message: getErrorMessage(req, 'sunucu_hatasi') });
+  }
+});
+
+/* ===================== Weather at a report (Open-Meteo) ===================== */
+// Shown in the report popup. The browser asks this server, not Open-Meteo:
+// the answer is cached, and only the rounded position (about 1 km) is sent out.
+const WEATHER_API_URL = process.env.WEATHER_API_URL || 'https://api.open-meteo.com/v1/forecast';
+const WEATHER_CACHE_MS = 10 * 60 * 1000;
+const weatherCache = new Map(); // "lat,lng" -> { at, promise }
+
+async function fetchWeather(lat, lng) {
+  const url = new URL(WEATHER_API_URL);
+  url.search = new URLSearchParams({
+    latitude: lat,
+    longitude: lng,
+    current: 'temperature_2m,weather_code,wind_speed_10m',
+    hourly: 'precipitation',
+    past_hours: '24',
+    forecast_hours: '1',
+  });
+  const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error(`Open-Meteo HTTP ${r.status}`);
+  const { current, hourly } = await r.json();
+  if (!Number.isFinite(current?.temperature_2m)) throw new Error('Open-Meteo: unexpected answer');
+
+  // Hourly values are sums of the hour before; "time" values are ISO strings in GMT
+  const past = (hourly?.time || [])
+    .map((time, i) => ({ time, mm: hourly.precipitation?.[i] }))
+    .filter((h) => h.time <= current.time && Number.isFinite(h.mm))
+    .slice(-24);
+
+  return {
+    temperature: current.temperature_2m,
+    weather_code: current.weather_code,
+    wind_speed: current.wind_speed_10m,
+    precipitation_24h: past.length ? Math.round(past.reduce((sum, h) => sum + h.mm, 0) * 10) / 10 : null,
+  };
+}
+
+function getWeather(latitude, longitude) {
+  const lat = Number(latitude).toFixed(2), lng = Number(longitude).toFixed(2);
+  const key = `${lat},${lng}`;
+  const hit = weatherCache.get(key);
+  if (hit && Date.now() - hit.at < WEATHER_CACHE_MS) return hit.promise;
+  if (weatherCache.size >= 500) weatherCache.clear();
+  const promise = fetchWeather(lat, lng);
+  weatherCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => weatherCache.delete(key)); // a failed call is not remembered
+  return promise;
+}
+
+app.get('/api/event/:id/weather', tryAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(404).json({ error: 'not_found' });
+  try {
+    // Visitors can only ask about reports that they can see on the map
+    const { rows } = await pool.query(
+      `SELECT e.latitude, e.longitude
+         FROM event e LEFT JOIN event_type et ON et.event_type_id = e.event_type
+        WHERE e.event_id = $1 AND COALESCE(e.active, true) = true
+          AND ($2::boolean OR COALESCE(et.public_, false) = true)`,
+      [id, Boolean(req.user)]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    res.json(await getWeather(rows[0].latitude, rows[0].longitude));
+  } catch (e) {
+    console.warn('[WEATHER]', e.message);
+    res.status(502).json({ error: 'weather_unavailable' });
   }
 });
 

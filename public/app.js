@@ -11522,7 +11522,61 @@ function _onEditLatLngInput() {
 ['#lat','#lng'].forEach(id => qs(id)?.addEventListener('input', _onEditLatLngInput));
 
 // DB media populate
+/* ==================== WEATHER IN THE REPORT POPUP ==================== */
+// WMO weather code -> [icon, translation key]
+function weatherLook(code){
+  if (code === 0) return ['☀️', 'weatherClear'];
+  if (code <= 2)  return ['🌤️', 'weatherPartlyCloudy'];
+  if (code === 3) return ['☁️', 'weatherCloudy'];
+  if (code <= 48) return ['🌫️', 'weatherFog'];
+  if (code <= 57) return ['🌦️', 'weatherDrizzle'];
+  if (code <= 67) return ['🌧️', 'weatherRain'];
+  if (code <= 77) return ['🌨️', 'weatherSnow'];
+  if (code <= 82) return ['🌧️', 'weatherRain'];
+  if (code <= 86) return ['🌨️', 'weatherSnow'];
+  return ['⛈️', 'weatherStorm'];
+}
+
+// Adds the current weather under the description. If the weather cannot be
+// loaded, nothing is added and the popup works as before.
+async function addWeatherToPopup(container, evt){
+  const body = container.querySelector('.popup-body');
+  if (!body || container.querySelector('.popup-weather')) return;
+  const box = document.createElement('div');
+  box.className = 'popup-weather';
+  box.hidden = true;
+  body.after(box);
+  try {
+    const r = await fetch(`/api/event/${evt.event_id}/weather`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const w = await r.json();
+    const [icon, key] = weatherLook(w.weather_code);
+    const label = document.createElement('b');
+    label.textContent = `${t('weatherNow')}:`;
+    box.append(`${icon} `, label, ` ${Math.round(w.temperature)}°C, ${t(key)}, ${t('weatherWind')} ${Math.round(w.wind_speed)} ${t('weatherKmh')}`);
+    if (w.precipitation_24h != null) {
+      const rain = document.createElement('div');
+      rain.textContent = `${t('weatherRain24h')}: ${w.precipitation_24h} mm`;
+      box.append(rain);
+    }
+    // Open-Meteo asks for a link next to its data (CC BY 4.0)
+    const link = document.createElement('a');
+    link.href = 'https://open-meteo.com/';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Weather data by Open-Meteo.com';
+    const source = document.createElement('div');
+    source.className = 'muted';
+    source.append(link);
+    box.append(source);
+    box.hidden = false;
+  } catch (err) {
+    box.remove(); // the next opening tries again
+  }
+}
+
 async function populateEventMedia(container, evt){
+  addWeatherToPopup(container, evt);
   try {
     const photoBox = container.querySelector(`[data-ph="${evt.event_id}"]`);
     const videoBox = container.querySelector(`[data-vd="${evt.event_id}"]`);

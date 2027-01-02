@@ -2250,6 +2250,10 @@ th:has(#btn-add-type){
   line-height: 1.35;
 }
 
+.popup-weather{
+  margin: 6px 0;
+}
+
 .popup-meta{ 
   color: var(--muted); 
   font-size: clamp(11px, 2vw, 13px);
