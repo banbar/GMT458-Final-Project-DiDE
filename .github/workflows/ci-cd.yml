@@ -1,0 +1,100 @@
+name: DiDe CI-CD
+
+on:
+  push:
+    branches:
+      - 2210674054-spatial-temporal-analysis
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax
+        run: node --check index.js
+
+      - name: Prepare test environment
+        run: |
+          cat > .env <<EOF
+          PGUSER=postgres
+          PGPASSWORD=$(openssl rand -hex 24)
+          PGDATABASE=dide_db
+          PGPOOL_MAX=5
+          DEFAULT_LANG=TR
+          CASE_STUDY=Hacettepe
+          restrictGNSS=False
+          OPEN_DATA=False
+          EVENT_TYPE_VALIDITY_UNITS=days;months;seconds
+          JWT_SECRET=$(openssl rand -hex 32)
+          EMAIL_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          SHOW_GOOD_EVENTS_ON_LOGIN=true
+          SHOW_BAD_EVENTS_ON_LOGIN=true
+          EOF
+
+      - name: Build and start Docker containers
+        run: docker compose -f compose.analysis.yml up -d --build
+
+      - name: Test spatial and temporal API
+        run: |
+          python3 - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          base = "http://localhost:3001"
+
+          def events(query=""):
+              with urllib.request.urlopen(
+                  base + "/api/events_all" + query, timeout=10
+              ) as response:
+                  return json.load(response)
+
+          for attempt in range(60):
+              try:
+                  all_events = events()
+                  if isinstance(all_events, list) and len(all_events) == 100:
+                      break
+              except Exception:
+                  pass
+              time.sleep(2)
+          else:
+              raise RuntimeError("Application did not become ready")
+
+          assert len(all_events) == 100
+          print("PASS: All events")
+
+          assert len(events("?startDate=2026-12-01&endDate=2026-12-07")) == 28
+          print("PASS: Temporal query")
+
+          assert len(events("?eventType=1")) == 20
+          print("PASS: Category query")
+
+          bbox = events("?bbox=32.730,39.865,32.735,39.870")
+          assert 0 < len(bbox) < 100
+          assert all(
+              32.730 <= float(e["longitude"]) <= 32.735
+              and 39.865 <= float(e["latitude"]) <= 39.870
+              for e in bbox
+          )
+          print("PASS: Spatial query")
+
+          with urllib.request.urlopen(base + "/analysis.html") as response:
+              assert response.status == 200
+          print("PASS: Analysis dashboard")
+          PY
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f compose.analysis.yml logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose -f compose.analysis.yml down -v
