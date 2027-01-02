@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DiDe
 
 <div align="center">
@@ -625,6 +624,315 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 
 </div>
-=======
-# GMT458-Final-Project-DiDE
->>>>>>> f9c8b80fdbf87a3a44210d82f4b835f37bbbded4
+---
+
+# GMT 458 – Web GIS Final Project
+
+## Spatial and Temporal Event Analysis in DiDe
+
+**Student ID:** 2210674054
+
+**University:** Hacettepe University
+
+**Department:** Geomatics Engineering
+
+**Course:** GMT 458 – Web GIS
+
+**GitHub Repository:** https://github.com/uykundilara/GMT458-Final-Project-DiDE
+
+**Development Branch:** 2210674054-spatial-temporal-analysis
+
+**Live Application:** https://dide-spatial-analysis.onrender.com
+
+**Analysis Dashboard:** https://dide-spatial-analysis.onrender.com/analysis.html
+
+## 1. Project Objective
+
+The aim of this project is to extend the existing DiDe
+Web GIS application by adding spatial and temporal
+querying capabilities and an interactive event statistics
+dashboard.
+
+The developed features allow users to investigate reported
+events according to their geographical locations, dates,
+and categories without changing the main structure of DiDe.
+
+## 2. Literature Review
+
+Goodchild (2007) discusses volunteered geographic
+information and how citizens contribute geographical
+observations through web-based platforms. This concept
+is relevant to DiDe because the application collects
+and displays geographically referenced event reports.
+
+Jing et al. (2021) investigate the spatial and temporal
+distribution of city service demand. Their research
+demonstrates the value of examining geographical event
+patterns together with changes over time.
+
+Andrienko et al. (2017) present interactive temporal
+filtering and visual summaries for exploring event data.
+
+These studies provide an academic basis for combining
+spatial queries, temporal filtering, thematic categories,
+and statistical visualization within DiDe. The present
+project implements a simpler approach using rectangular
+spatial queries, date intervals, and interactive charts.
+
+## 3. Developed Features
+
+### 3.1. Spatial and Temporal Querying
+
+The existing `/api/events_all` endpoint was extended
+with optional query parameters:
+
+- `startDate`: Beginning of the selected date interval.
+- `endDate`: End of the selected date interval.
+- `eventType`: Event category identifier.
+- `bbox`: Bounding box coordinates.
+
+Spatial filtering was implemented using PostGIS
+ST_Intersects and ST_MakeEnvelope functions.
+
+Date filtering uses event creation dates and the
+Europe/Istanbul time zone.
+
+Parameterized SQL queries were used to handle the
+filtering parameters.
+
+### 3.2. Event Statistics Dashboard
+
+A separate analysis page was developed using HTML,
+CSS, JavaScript, and Leaflet.
+
+The dashboard includes:
+
+- Total event count.
+- Filtered event count.
+- Number of event categories.
+- Date range filtering.
+- Category filtering.
+- Interactive spatial area selection.
+- Color-coded event visualization.
+- Category distribution charts.
+- Daily event frequency charts.
+
+The dashboard is accessible through the Analysis and
+Statistics button on the main DiDe interface.
+
+## 4. Study Area and Sample Dataset
+
+Hacettepe University Beytepe Campus was selected as
+the demonstration area.
+
+A synthetic dataset containing 100 geographically
+referenced events was generated using PostGIS.
+
+| Event Category | Count |
+|---|---:|
+| Environmental Pollution | 20 |
+| Road Damage | 20 |
+| Lighting Failure | 20 |
+| Green Area Issue | 20 |
+| Water Leakage | 20 |
+| Total | 100 |
+
+The events were created for testing and demonstration.
+They do not represent verified real-world incidents.
+
+![Sample events](images/ss/03_test_events.png)
+
+## 5. Functional Testing
+
+The API was tested using PowerShell HTTP requests.
+
+| Test | Returned Events |
+|---|---:|
+| All events | 100 |
+| December 1–7, 2026 | 28 |
+| Event category ID 1 | 20 |
+| Selected bounding box | 17 |
+
+The results demonstrated that the implemented date,
+category, and spatial filtering functions returned
+different subsets of the sample dataset.
+
+![API tests](images/ss/04_api_tests.png)
+
+## 6. Performance Testing
+
+Apache JMeter 5.6.3 was used to evaluate the performance
+of the event query endpoints.
+
+### Test Configuration
+
+| Parameter | Value |
+|---|---:|
+| Virtual users | 20 |
+| Ramp-up period | 5 seconds |
+| Loop count | 5 |
+| Request types | 4 |
+| Total requests | 400 |
+
+### Performance Results
+
+| Metric | Result |
+|---|---:|
+| Average response time | 10 ms |
+| Minimum response time | 2 ms |
+| Maximum response time | 356 ms |
+| Throughput | 82.1 requests/second |
+| Error rate | 0% |
+| Successful requests | 100% |
+| APDEX | 1.000 |
+
+All requests completed successfully during the local
+performance test.
+
+These results represent a short test with 100 synthetic
+events and should not be interpreted as a large-scale
+production performance benchmark.
+
+The JMeter test plan and generated report are available
+in the `performance` directory.
+
+![JMeter terminal](images/ss/05_jmeter_terminal.png)
+
+![JMeter dashboard](images/ss/06_jmeter_dashboard.png)
+
+![JMeter statistics](images/ss/07_jmeter_statistics.png)
+
+## 7. Docker Containerization
+
+The application was packaged using Docker with a
+Node.js 22 base image.
+
+A separate Docker Compose configuration was developed
+to run the application together with PostgreSQL 16
+and PostGIS 3.5.
+
+The database initialization scripts automatically
+create the required tables and demonstration dataset.
+
+Docker image: `dide-spatial-analysis:1.0`
+
+To build the image:
+
+    docker build -t dide-spatial-analysis:1.0 .
+
+After preparing a local .env configuration containing
+the required database and application settings, start
+the application using:
+
+    docker compose -f compose.analysis.yml up -d --build
+
+Local dashboard:
+
+http://localhost:3001/analysis.html
+
+![Docker image](images/ss/08_docker_image.png)
+
+![Docker containers](images/ss/09_docker_containers.png)
+
+![Docker application](images/ss/10_docker_application.png)
+
+## 8. Cloud Deployment and HTTPS
+
+The application was deployed on Render using Docker.
+
+A separate PostgreSQL database with PostGIS was
+configured for the cloud environment.
+
+The application is accessible through an HTTPS
+connection provided by Render.
+
+Database credentials and application security keys
+are stored as environment variables and are not
+included in the repository.
+
+The free hosting plan is intended for demonstration
+and has resource and availability limitations.
+The free Render database expires on February 1, 2027.
+
+![Live analysis dashboard](images/ss/11_render_analysis_https.png)
+
+## 9. Continuous Integration and Deployment
+
+GitHub Actions was configured to automatically build
+and test the application.
+
+The workflow performs the following operations:
+
+1. Checkout the source code.
+2. Check JavaScript syntax.
+3. Prepare an isolated test environment.
+4. Build and start Docker containers.
+5. Test the event query endpoints.
+6. Verify the analysis dashboard.
+7. Remove the test containers.
+
+The first workflow execution completed successfully
+in 42 seconds.
+
+Render was configured to deploy new changes after
+successful CI checks.
+
+Workflow configuration: `.github/workflows/ci-cd.yml`
+
+![Successful CI workflow](images/ss/12_ci_cd_success.png)
+
+![Automated test details](images/ss/13_ci_cd_test_details.png)
+
+![Render automatic deployment](images/ss/14_render_auto_deploy.png)
+
+## 10. Main Contributions
+
+| File | Contribution |
+|---|---|
+| index.js | Spatial and temporal API filtering |
+| public/index.html | Dashboard navigation button |
+| public/analysis.html | Interactive analysis dashboard |
+| Dockerfile | Application containerization |
+| .dockerignore | Docker build exclusions |
+| compose.analysis.yml | Application and database services |
+| docker/demo_data.sql | Synthetic demonstration dataset |
+| performance/test_plan.jmx | JMeter performance test |
+| .github/workflows/ci-cd.yml | Automated CI testing |
+
+## 11. Conclusion and Limitations
+
+The existing DiDe application was extended with
+spatial and temporal event analysis and an interactive
+statistics dashboard.
+
+The developed features were tested locally, packaged
+using Docker, and deployed on Render with HTTPS access.
+Automated Docker builds and API tests were integrated
+through GitHub Actions.
+
+The demonstration uses synthetic event data from
+Beytepe Campus. Further testing with larger datasets,
+different study areas, and authenticated user scenarios
+would be necessary before production use.
+
+## 12. References
+
+Goodchild, M. F. (2007). Citizens as sensors:
+The world of volunteered geography.
+GeoJournal, 69(4), 211–221.
+https://doi.org/10.1007/s10708-007-9111-y
+
+Jing, C., Zhu, Y., Du, M., & Liu, X. (2021).
+Visualizing spatiotemporal patterns of city service
+demand through a space-time exploratory approach.
+Transactions in GIS, 25(4), 1766–1783.
+https://doi.org/10.1111/tgis.12820
+
+Scopus record:
+https://www.scopus.com/pages/publications/85111679843
+
+Andrienko, N., et al. (2017).
+Visual exploration of movement and event data
+with interactive time masks.
+Visual Informatics, 1(1), 25–39.
+https://doi.org/10.1016/j.visinf.2017.01.004
