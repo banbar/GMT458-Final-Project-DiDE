@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_DB: dide_db
       POSTGRES_USER: dide
-      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:-dide_local_only}
+      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:?copy .env.docker.example to .env and set DOCKER_DB_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
       # These run once, when the database volume is empty.
@@ -34,10 +34,13 @@ services:
       PGHOST: db
       PGPORT: 5432
       PGUSER: dide
-      PGPASSWORD: ${DOCKER_DB_PASSWORD:-dide_local_only}
+      PGPASSWORD: ${DOCKER_DB_PASSWORD:?copy .env.docker.example to .env and set DOCKER_DB_PASSWORD}
       PGDATABASE: dide_db
       JWT_SECRET: ${JWT_SECRET:?copy .env.docker.example to .env and set JWT_SECRET}
       EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:?copy .env.docker.example to .env and set EMAIL_ENCRYPTION_KEY}
+      # Optional expert account for testing (created by docker/start.js when both are set).
+      DEMO_EXPERT_USERNAME: ${DEMO_EXPERT_USERNAME:-}
+      DEMO_EXPERT_PASSWORD: ${DEMO_EXPERT_PASSWORD:-}
       NODE_ENV: development   # plain http on localhost; production cookies need https
       restrictGNSS: "false"
       OPEN_DATA: "true"

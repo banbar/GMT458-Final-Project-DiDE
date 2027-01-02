@@ -30,6 +30,7 @@ jobs:
         run: |
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
           echo "EMAIL_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+          echo "DOCKER_DB_PASSWORD=$(openssl rand -hex 16)" >> .env
       - run: docker compose -f docker-compose.app.yml up --build --wait --wait-timeout 180
       - run: node test/smoke.mjs http://localhost:3000
       - if: failure()
