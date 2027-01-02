@@ -3782,7 +3782,7 @@ path.live-buffer-circle{
 .gps-heading{ display:none !important; }
 
 /* Konum izni yardım bandı: çok satırlı adım adım metin */
-.grid-warning-banner.loc-help{ align-items:flex-start; max-height:70vh; overflow-y:auto; }
+.grid-warning-banner.loc-help{ top:auto; bottom:0; align-items:flex-start; max-height:70vh; overflow-y:auto; }
 .grid-warning-banner.loc-help > span:not(.banner-icon){ white-space:pre-line; text-align:left; line-height:1.45; }
 
 /* ==================== Canlı konum butonu ==================== */

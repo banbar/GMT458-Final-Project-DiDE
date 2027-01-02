@@ -1,0 +1,73 @@
+name: DiDE checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check syntax and unit tests
+        run: |
+          node --check public/app.js
+          node --check index.js
+          npm test
+      - name: Build and start the isolated Docker stack
+        run: |
+          node scripts/setup-local.js
+          docker compose -f compose.dide.yml up --build -d --wait --wait-timeout 120
+      - name: Verify registration and the severity lifecycle
+        run: node tests/local-api.js
+      - name: Show startup diagnostics if the stack fails
+        if: failure()
+        run: docker compose -f compose.dide.yml logs --tail=30 web
+      - name: Stop the runner's temporary stack
+        if: always()
+        run: docker compose -f compose.dide.yml down
+      - name: Package the tested image for a classroom release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-gmt458') && github.repository == 'ahmtuna1453-netizen/GMT458-Final-Project-DiDE'
+        run: |
+          dest="$RUNNER_TEMP/DiDE-Docker"
+          mkdir "$dest"
+          docker image save -o "$dest/dide-web.tar" dide-web:local
+          sed '/^    build: \.$/d' compose.dide.yml > "$dest/compose.dide.yml"
+          cp docs/START-HERE.txt "$dest/"
+          cp --parents LICENSE scripts/setup-local.js docs/initial_setup/1_database_tables.sql \
+            case_study/Hacettepe/existing_data/boundary.geojson "$dest/"
+          cd "$dest"
+          docker compose --env-file "$GITHUB_WORKSPACE/.env" -f compose.dide.yml config --quiet
+          zip -qr "$RUNNER_TEMP/2220674024-DiDE-Docker.zip" .
+      - name: Transfer the Docker ZIP to the release job
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-gmt458') && github.repository == 'ahmtuna1453-netizen/GMT458-Final-Project-DiDE'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-bundle
+          path: ${{ runner.temp }}/2220674024-DiDE-Docker.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-gmt458') && github.repository == 'ahmtuna1453-netizen/GMT458-Final-Project-DiDE'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-bundle
+      - name: Publish the tested Docker image and startup instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" 2220674024-DiDE-Docker.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "DiDE | Environmental severity for campus reports" \
+            --notes "Download 2220674024-DiDE-Docker.zip for Linux AMD64. Extract it and follow START-HERE.txt. You need Docker Compose v2 and Node.js 22. The setup generates a private local login. For other architectures use the source build in the README."

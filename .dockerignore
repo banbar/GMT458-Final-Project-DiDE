@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!index.js
+!public/
+!public/**
+!i18n/
+!i18n/**
+!deployment.js
+!environmental-severity.js
+!docs/initial_setup/1_database_tables.sql
+public/uploads/

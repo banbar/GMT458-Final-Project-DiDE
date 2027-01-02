@@ -1,0 +1,28 @@
+DiDE | GMT458 | Environmental severity
+Source and report
+https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/tree/2220674024-docker
+
+Windows, Linux or Mac with Docker Compose v2 and Node.js 22. The supplied
+web image targets Linux amd64. Use the source build on other architectures.
+Unzip first. Open a terminal here. Keep ports 3000 and 8025 free.
+Run these commands one at a time.
+
+docker load -i dide-web.tar
+node scripts/setup-local.js
+docker compose -f compose.dide.yml up -d --wait
+
+The first run downloads PostGIS and Mailpit. The web image is already in
+this archive. An internet connection is also needed for external map tiles.
+Open http://localhost:3000 and sign in as dide_demo with the value after
+DIDE_DEMO_PASSWORD= in the newly generated .env file. Never share .env.
+Alternatively register and verify locally at http://localhost:8025.
+Choose EN or TR. Click a point inside the campus. Select Environmental
+observation, choose High, add a test note and submit. Reload the map,
+open the red pin and select Update to check the saved value.
+This lightweight bundle includes the campus boundary. Optional OSRM
+routing, third-party integrations and pre-existing observations are omitted.
+
+To stop without deleting saved data
+docker compose -f compose.dide.yml stop
+To restart
+docker compose -f compose.dide.yml up -d --wait

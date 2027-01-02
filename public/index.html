@@ -403,6 +403,7 @@
           <div class="muted" data-i18n="verificationCodeRequired">Required for Admin/Supervisor.</div>
         </div>
         <button id="btn-login" class="btn primary" style="margin-top:10px;" data-i18n="login">Login</button>
+        <p class="muted" id="mail-disabled" data-i18n="mailDisabled" hidden>Email verification is unavailable. Use an existing account.</p>
         <div class="muted" style="margin-top:8px;">
           <a href="#" id="goto-forgot" data-i18n="forgotPassword">Forgot Password?</a> •
           <span data-i18n="dontHaveAccount">Don't have an account?</span> <a href="#" id="toggle-register" data-i18n="signUp">Sign Up</a>
@@ -556,6 +557,15 @@
 
         <label for="event_type" data-i18n="eventType">Event Type</label>
         <select id="event_type"><option value="" data-i18n="pleaseSelect">-- Select --</option></select>
+
+        <label for="environmental_severity" data-i18n="severityTitle" style="margin-top:6px;">Environmental severity</label>
+        <select id="environmental_severity" aria-describedby="severity-hint">
+          <option value="low" data-i18n="severityLow">Low</option>
+          <option value="medium" selected data-i18n="severityMedium">Medium</option>
+          <option value="high" data-i18n="severityHigh">High</option>
+        </select>
+
+        <small id="severity-hint" class="muted" data-i18n="severityHint">Choose a level based on your observation.</small>
 
         <label for="aciklama" style="margin-top:6px;" data-i18n="description">Description</label>
         <textarea id="aciklama" rows="4" data-i18n-placeholder="enterDescriptionPlaceholder" style="resize:none;"></textarea>

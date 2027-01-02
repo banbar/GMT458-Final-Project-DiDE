@@ -188,6 +188,12 @@ async function loadAppConfig() {
       config.multimedia = (config.multimedia === true);
       config.contacts = Array.isArray(config.contacts) ? config.contacts : [];
       APP_CONFIG = { ...APP_CONFIG, ...config };
+      const mailNotice = document.getElementById('mail-disabled');
+      const mailLinks = document.getElementById('toggle-register')?.parentElement;
+      if (mailNotice && mailLinks) {
+        mailNotice.hidden = config.mailEnabled !== false;
+        mailLinks.hidden = config.mailEnabled === false;
+      }
       console.log('[CONFIG] polygonTable =', APP_CONFIG.polygonTable, '| polygonPk1 =', APP_CONFIG.polygonPk1);
       // HIZ: grid (aggregation layer) GeoJSON'u config gelir gelmez arka planda indirilmeye
       // başlar; olaylar / katmanlar yüklenirken hazır olur (bir kez indirilir, giriş-çıkışta
@@ -4554,14 +4560,21 @@ function ensureExportControl() {
   __exportCtrlAdded = false;
 }
 
-/* Harita lejantı KALDIRILDI (tüm haritalarda: ana harita, olaylar haritası,
-   aggregation/bölge haritası, profil haritası). Lejant üreten kod silindi;
-   bu fonksiyon yalnızca eski/önbellekten kalmış bir lejant varsa onu temizler.
-   Çağrı yerleri korunduğu için mevcut akışlar bozulmaz. */
+/* Main map legend for the environmental severity marker colours. */
 function ensureMapLegend(mapInstance) {
-  if (!mapInstance || typeof mapInstance.getContainer !== 'function') return;
+  if (!mapInstance || mapInstance !== map || typeof mapInstance.getContainer !== 'function') return;
   try {
-    mapInstance.getContainer().querySelectorAll('.map-legend').forEach(el => el.remove());
+    const host = mapInstance.getContainer();
+    if (host.querySelector('.map-legend')) return;
+    const legend = document.createElement('div');
+    legend.className = 'map-legend';
+    legend.style.cssText = 'position:absolute;right:10px;bottom:18px;z-index:700;background:rgba(255,255,255,.95);padding:8px 10px;border-radius:7px;box-shadow:0 1px 5px rgba(0,0,0,.25);font:12px/1.6 Arial,sans-serif;color:#222;';
+    legend.innerHTML = `<div data-i18n="severityTitle" style="font-weight:700;margin-bottom:3px;">${t('severityTitle')}</div>` +
+      Object.entries(severityColors).map(([level, color]) =>
+        `<div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:6px;"></span><span data-i18n="${severityKeys[level]}">${environmentalSeverityLabel(level)}</span></div>`
+      ).join('');
+    L.DomEvent.disableClickPropagation(legend);
+    host.appendChild(legend);
   } catch {}
 }
 
@@ -4800,11 +4813,19 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
-function iconForEvent(evt){
-  const forceBlue = (window.FORCE_BLUE_MARKERS === true);
+const severityKeys = { low: 'severityLow', medium: 'severityMedium', high: 'severityHigh' };
+const severityColors = { low: '#16a34a', medium: '#f59e0b', high: '#dc2626' };
 
-  const mine = forceBlue ? false : !!evt.is_mine;
-  const color = mine ? COLOR_MINE : COLOR_OTHER;
+function environmentalSeverityLabel(value) {
+  return t(severityKeys[value] || 'severityMedium');
+}
+
+function severityRow(evt) {
+  return `<div class="popup-meta severity-row"><b>${t('severityTitle')}:</b> ${environmentalSeverityLabel(evt.environmental_severity)}</div>`;
+}
+
+function iconForEvent(evt){
+  const color = severityColors[String(evt.environmental_severity || 'medium').toLowerCase()] || COLOR_OTHER;
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
   const hasVideos = Array.isArray(evt.video_urls) && evt.video_urls.length > 0;
@@ -4816,7 +4837,10 @@ function iconForEvent(evt){
 }
 
 function markerFor(e){
-  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  const label = `${t('eventID')} ${e.event_id} · ${environmentalSeverityLabel(e.environmental_severity)}`;
+  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], {
+    icon: iconForEvent(e), title: label, alt: label
+  });
 }
 
 let __lightbox = null;
@@ -6992,6 +7016,7 @@ function addEventMarkerToLayer(e){
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
     ${mediaHtml}
+    ${severityRow(e)}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
     <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7164,6 +7189,7 @@ function syncEventsMapWithFilteredEvents(){
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7543,6 +7569,7 @@ function syncRegionsEventMarkers() {
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7746,6 +7773,7 @@ function syncEventsMapWithSelection() {
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -11598,6 +11626,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
       <span class="badge ${evt.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${evt.is_mine ? t('mine') : t('other')}</span>
     </div>
     ${turHtml}
+    ${severityRow(evt)}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
@@ -11749,6 +11778,7 @@ async function loadExistingEvents(opts = {}) {
           <span class="badge ${e2.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e2.is_mine ? t('mine') : t('other')}</span>
         </div>
         ${turHtml}
+        ${severityRow(e2)}
         <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}
@@ -11819,11 +11849,13 @@ function beginEdit(evt){
   editingEventId = evt.event_id;
   const sel = qs('#event_type');
   const ac  = qs('#aciklama');
+  const severity = qs('#environmental_severity');
   const lat = qs('#lat');
   const lng = qs('#lng');
 
   if (sel) sel.value = evt.event_type_id ? String(evt.event_type_id) : '';
   if (ac)  ac.value  = evt.description || '';
+  if (severity) severity.value = evt.environmental_severity || 'medium';
   if (lat) lat.value = String(Number(evt.latitude));
   if (lng) lng.value = String(Number(evt.longitude));
 
@@ -11898,10 +11930,12 @@ function resetEdit(){
   const eid = qs('#edit-id'); 
   if (eid) eid.textContent = '';
   const ac = qs('#aciklama'); 
+  const severity = qs('#environmental_severity');
   const lat = qs('#lat'); 
   const lng = qs('#lng'); 
   const sel = qs('#event_type');
   if (ac) ac.value = ''; 
+  if (severity) severity.value = 'medium';
   if (lat) lat.value = ''; 
   if (lng) lng.value = '';
   if (sel) {
@@ -11957,6 +11991,7 @@ async function submitOlay(){
   const payload = {
     event_type: sel && sel.value ? parseInt(sel.value, 10) : null,
     description: ac ? ac.value.trim() : '',
+    environmental_severity: qs('#environmental_severity')?.value || 'medium',
     latitude: lat ? parseFloat(lat.value) : NaN,
     longitude: lng ? parseFloat(lng.value) : NaN,
     photo_urls: Array.isArray(photoUrls) ? photoUrls : (photoUrls ? [photoUrls] : []),

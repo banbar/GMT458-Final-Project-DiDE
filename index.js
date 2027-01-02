@@ -1,5 +1,7 @@
 // index.js 
 require('dotenv').config();
+const { configureRender, installEmptyDatabase, provisionDemo } = require('./deployment');
+configureRender(process.env);
 const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
@@ -12,6 +14,7 @@ const zlib = require('zlib');
 const https = require('https');
 const nodemailer = require('nodemailer');
 const speakeasy = require('speakeasy');
+const { normalizeEnvironmentalSeverity } = require('./environmental-severity');
 
 const fs = require('fs');
 const multer = require('multer');
@@ -651,8 +654,14 @@ async function ensureDbConnectionWithRetry(retry = 6, delayMs = 1500) {
 // belli olmadan hesaplanmasın diye bunu bekler.
 let __bootResolve = null;
 const __bootDone = new Promise((r) => { __bootResolve = r; });
-ensureDbConnectionWithRetry()
-  .then(() => ensureDbSqlHelpers())
+const databaseReady = ensureDbConnectionWithRetry()
+  .then(async () => {
+    if (process.env.RENDER === 'true' || process.env.DIDE_INIT_EMPTY_DB === 'true') {
+      await installEmptyDatabase(pool);
+    }
+    await ensureOlaylarSchema();
+    await ensureDbSqlHelpers();
+  })
   .then(async () => {
     try {
       await pool.query(`ALTER TABLE public.event DROP COLUMN IF EXISTS photo_url CASCADE`);
@@ -680,10 +689,14 @@ ensureDbConnectionWithRetry()
     try { await migrateUserPrivacy(); } catch (e) { console.warn('[PRIVACY] migration error:', e.message); }
     // Bülten (haber / etkinlik) tablosu
     try { await ensureNewsletterSchema(); } catch (e) { console.warn('[NEWSLETTER] schema error:', e.message); }
+    // The user insert trigger needs dependent_company, created by ensureCompanyUsernameScope above.
+    await migratePlainTotpOnBoot();
+    await provisionDemo(pool, process.env.DIDE_DEMO_PASSWORD, encryptEmail);
   })
   .catch((e) => {
     try { __bootResolve && __bootResolve(); } catch {}
-    console.error('[FATAL] Database startup error:', e && e.message ? e.message : e);
+    console.error('[FATAL] Database startup error:', e.message);
+    process.exit(1);
   });
 
 
@@ -771,15 +784,27 @@ async function migrateUserPrivacy() {
 /* ===================== SMTP (opsiyonel) ===================== */
 let transporter = null;
 const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
-if (CAN_SEND_MAIL) {
+if (process.env.RESEND_API_KEY && process.env.SMTP_FROM_EMAIL) {
+  transporter = {
+    async sendMail({ from, to, subject, html }) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, html }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw new Error('Mail service returned ' + response.status);
+    }
+  };
+} else if (CAN_SEND_MAIL || (process.env.SMTP_HOST === 'mailpit' && !process.env.RENDER)) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT, 10),
     secure: false,                                   // hardcoded – STARTTLS (port 587); removed from .env
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
   });
 }
-const MAIL_FROM = `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
+const MAIL_FROM = `"${process.env.SMTP_FROM_NAME || 'DiDE'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
 
 
 /* ===================== ORTA KATMANLAR ===================== */
@@ -2778,7 +2803,6 @@ async function migratePlainTotpOnBoot() {
     client.release();
   }
 }
-migratePlainTotpOnBoot();
 
 /* ===================== BOUNDARY (sınır) yükleme ===================== */
 function _findBoundaryFile() {
@@ -3469,6 +3493,9 @@ async function ensureDbSqlHelpers() {
   //    ve cihaz yön bilgisi verebildiğinde dolar; aksi halde NULL (yön bilinmiyor).
   //  - Enlem/boylam (geom) noktanın KONUMUNU, direction ise o noktadan BAKILAN yönü tarif eder.
   await run('event add direction', `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS direction double precision`);
+  await run('event add environmental severity', `ALTER TABLE public.event ADD COLUMN IF NOT EXISTS environmental_severity text NOT NULL DEFAULT 'medium'`);
+  await run('event environmental severity default', `UPDATE public.event SET environmental_severity='medium' WHERE environmental_severity IS NULL OR environmental_severity NOT IN ('low','medium','high')`);
+  await run('event environmental severity check', `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='event_environmental_severity_chk') THEN ALTER TABLE public.event ADD CONSTRAINT event_environmental_severity_chk CHECK (environmental_severity IN ('low','medium','high')); END IF; END $$;`);
   await run('event direction check', `
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'event_direction_range_chk') THEN
@@ -4166,6 +4193,7 @@ app.get('/api/config', (_req, res) => {
   const mapZoom = parseInt(process.env.MAP_INITIAL_ZOOM, 10);
 
   res.json({
+    mailEnabled: Boolean(transporter),
     siteTitle: process.env.SITE_TITLE,
     siteLogoUrl: process.env.SITE_LOGO_URL,
     allowedDomains: ALLOWED_EMAIL_DOMAINS.length > 0 ? ALLOWED_EMAIL_DOMAINS : null,
@@ -4240,6 +4268,9 @@ async function failIfAnyDuplicate(usernameRaw, emailRaw) {
 }
 
 app.post('/api/auth/register', async (req, res) => {
+  if (!transporter) {
+    return res.status(503).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
+  }
   const username = norm(req.body?.username);
   const password = req.body?.password;
   // İsim isteğe bağlıdır (boş bırakılabilir); soyisim artık alınmıyor.
@@ -4301,17 +4332,9 @@ app.post('/api/auth/register', async (req, res) => {
       [username, password, name, encryptEmail(email), verifyToken, verifyExpires]
     );
 
-    await client.query('COMMIT');
-
-    if (!transporter) {
-      return res.status(500).json({
-        error: 'eposta_gonderilemedi',
-        message: getErrorMessage(req, 'eposta_gonderilemedi'),
-      });
-    }
-
     try {
-      const verifyLink = `${req.protocol}://${req.get('host')}/api/auth/verify?token=${verifyToken}`;
+      const baseUrl = process.env.RENDER_EXTERNAL_URL || FRONTEND_ORIGIN.split(',')[0].trim();
+      const verifyLink = `${baseUrl}/api/auth/verify?token=${verifyToken}`;
       const lang = _detectLang(req);
       // Selamlama: isim girildiyse "Merhaba <isim>", boşsa "Merhaba <kullanıcı adı>"
       const greetName = escapeMailHtml(name || username);
@@ -4362,13 +4385,15 @@ app.post('/api/auth/register', async (req, res) => {
         html: defaultHtml + customHtml,
       });
     } catch (mailErr) {
-      console.error('[register] mail send error:', mailErr);
+      await client.query('ROLLBACK');
+      console.error('[register] mail send error:', mailErr.message);
       return res.status(500).json({
         error: 'eposta_gonderilemedi',
         message: getErrorMessage(req, 'eposta_gonderilemedi'),
       });
     }
 
+    await client.query('COMMIT');
     return res.json({
       ok: true,
       message: 'dogrulama_epostasi_gonderildi',
@@ -4769,6 +4794,7 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         COALESCE(l.time_dependent, false) AS event_type_time_dependent,
         l.valid_time          AS event_type_valid_time,
         o.description,
+        o.environmental_severity,
         o.direction,
         o.created_by_id              AS created_by_id,
         o.created_by_name            AS created_by_username,
@@ -5318,6 +5344,7 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
               o.longitude,
               l.event_type_name              AS event_type_name,
               o.description,
+              o.environmental_severity,
               ST_AsGeoJSON(o.geom)           AS geom_json,
               COALESCE(o.active, true)       AS active,
               o.deactivated_by_name,
@@ -5375,6 +5402,7 @@ app.get('/api/me/export', requireAuth, async (req, res) => {
           ...locProps,
           event_type: r.event_type_name || null,   // ham ID değil, okunabilir tür adı
           description: r.description ?? null,
+          environmental_severity: r.environmental_severity || 'medium',
           active: r.active === true,
           deactivated_by_name: r.deactivated_by_name ?? null,
           deactivated_at: r.deactivated_at ?? null,
@@ -5621,6 +5649,7 @@ app.get('/api/open-data/export', async (req, res) => {
               e.longitude,
               o.event_type_name           AS event_type_name,
               e.description,
+              e.environmental_severity,
               e.created_at,
               e.photo_urls,
               COALESCE(e.num_agrees, 0)   AS num_agrees,
@@ -5657,6 +5686,7 @@ app.get('/api/open-data/export', async (req, res) => {
       const common = {
         event_type: r.event_type_name || null,   // ID değil, okunabilir tür adı
         description: r.description ?? null,
+        environmental_severity: r.environmental_severity || 'medium',
         created_at: r.created_at ?? null,
         photo_urls: photos,                      // ZIP içindeki photos/ dosya adları
         num_agrees: r.num_agrees,
@@ -6163,6 +6193,10 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     }
 
     const { p_id, event_type, description, latitude, longitude } = req.body || {};
+    const environmentalSeverity = normalizeEnvironmentalSeverity(req.body?.environmental_severity);
+    if (!environmentalSeverity) {
+      return res.status(400).json({ error: 'invalid_environmental_severity', message: 'Environmental severity must be low, medium, or high.' });
+    }
     // Yön (azimut, derece): yalnızca restrictGNSS=true iken (olay SADECE konum butonuyla
     // eklenebildiğinde) kaydedilir. Aksi halde haritaya tıklanan noktanın yönü anlamsızdır → NULL.
     // İstemci: fotoğraf çekildiyse FOTOĞRAFIN ÇEKİLDİĞİ ANDAKİ yön (ve konum) gönderilir;
@@ -6210,7 +6244,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     let pkColumns = '';
     let pkPlaceholders = '';
     const pkVals = [];
-    let pkIdx = 11; // next placeholder index after $10 (direction)
+    let pkIdx = 12; // next placeholder index after $11 (environmental severity)
 
     if (POLYGON_PKS.length > 0 && POLYGON_TABLE) {
       // Find which polygon contains this point and get its PK values
@@ -6244,12 +6278,12 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
     const ins = await pool.query(
       `INSERT INTO event (latitude, longitude, event_type, description, geom,
                          created_by_name, created_by_role_name, created_by_id, active,
-                         photo_urls, video_urls, last_agreed_date, direction${pkColumns})
+                         photo_urls, video_urls, last_agreed_date, direction, environmental_severity${pkColumns})
        VALUES ($1,$2,$3,$4, ST_SetSRID(ST_MakePoint($2,$1),4326),
                $5, $6, $7, true,
-               $8::text, $9::text, now(), $10${pkPlaceholders})
+               $8::text, $9::text, now(), $10, $11${pkPlaceholders})
        RETURNING event_id`,
-      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, ...pkVals]
+      [lat, lng, olayTuruId, description ?? null, req.user.username, req.user.role, req.user.id, toJsonText(photoUrls), toJsonText(videoUrls), direction, environmentalSeverity, ...pkVals]
     );
     const event_id = ins.rows[0].event_id;
 
@@ -6345,6 +6379,12 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
   if (description !== undefined) {
     fields.push(`description=$${idx++}`);
     vals.push(description ?? null);
+  }
+  if (req.body?.environmental_severity !== undefined) {
+    const severity = normalizeEnvironmentalSeverity(req.body.environmental_severity);
+    if (!severity) return res.status(400).json({ error: 'invalid_environmental_severity', message: 'Environmental severity must be low, medium, or high.' });
+    fields.push(`environmental_severity=$${idx++}`);
+    vals.push(severity);
   }
   if (fields.length === 0) return res.status(400).json({ error: 'alan_yok', message: getErrorMessage(req, 'alan_yok') });
 
@@ -7225,6 +7265,7 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
               o.longitude,
               l.event_type_name              AS event_type_name,
               o.description,
+              o.environmental_severity,
               o.created_by_name,
               o.created_by_id,
               o.created_at,
@@ -7271,6 +7312,7 @@ app.post('/api/admin/events/export', adminOnly, async (req, res) => {
         longitude: lng,
         event_type: r.event_type_name || null,             // ID değil, olay türünün ADI
         description: r.description ?? null,
+        environmental_severity: r.environmental_severity || 'medium',
         created_by_name: r.created_by_name ?? null,
         created_by_id: r.created_by_id ?? null,
         created_at: r.created_at ?? null,
@@ -8633,7 +8675,7 @@ app.post('/api/upload/video', requireAuth, upload.array('files', 10), (req, res)
 
 app.get('/health', async (_req, res) => {
   try {
-    await pool.query('select 1');
+    await pool.query('select environmental_severity from public.event limit 0');
     res.set('Content-Type', 'text/plain').send('OK');
   } catch {
     res.status(500).send('DB NOK');
@@ -8686,7 +8728,7 @@ async function ensureOlaylarSchema(){
   }
 }
 
-ensureOlaylarSchema().then(() => {
+databaseReady.then(() => {
   // Rotalama (OSRM) konteynerlerini Docker açıksa otomatik başlat
   try { autoStartOsrmContainers(); } catch (e) { console.warn('[ROUTE] autostart error:', e.message); }
   // Harita dosyasının durumunu (yol verisi var mı?) konsola yaz
