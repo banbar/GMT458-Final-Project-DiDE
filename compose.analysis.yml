@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD is required}
+      POSTGRES_DB: ${PGDATABASE:-dide_db}
+    volumes:
+      - dide_db_data:/var/lib/postgresql/data
+      - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20-schema.sql:ro
+      - ./docker/demo_data.sql:/docker-entrypoint-initdb.d/30-demo-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: dide-spatial-analysis:1.0
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ""
+      PGHOST: db
+      PGPORT: 5432
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:3001
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dide_db_data:
